@@ -1,5 +1,5 @@
 // Simulated Bot Framework transport for the native-facilitator tests
-// (byte5ai/omadia#2043, issues #43 / #44).
+// (byte5ai/idaria#2043, issues #43 / #44).
 //
 // There is no Teams test tenant. The activities below follow the payload
 // shapes Microsoft documents for the Teams channel (field names, id prefixes,
@@ -10,8 +10,8 @@
 
 import type { Activity, TurnContext } from 'botbuilder';
 
-import { TeamsBot, TeamsConversationMessages } from '@omadia/channel-teams';
-import type { TeamsMeetingSessions } from '@omadia/channel-teams';
+import { TeamsBot, TeamsConversationMessages } from '@idaria/channel-teams';
+import type { TeamsMeetingSessions } from '@idaria/channel-teams';
 import type { ConversationMessageEvent } from '../../src/kernel-types.js';
 
 export const TENANT_ID = '72f988bf-86f1-41af-91ab-2d7cd011db47';
@@ -591,8 +591,8 @@ const MEETING_RSC = [
 /** The template of 0.36.0 / 0.36.1 (TEMPLATE_REVISION 2): eleven permissions. */
 export const REVISION_2_TEMPLATE_RSC = [...LEGACY_TEMPLATE_RSC, ...MEETING_RSC];
 
-/** The RSC set of this repo's app package template (TEMPLATE_REVISION 3):
- *  revision 2 without `FileStorageContainer.Selected.Group`. */
+/** The RSC set of this repo's app package template (TEMPLATE_REVISION 3, unchanged
+ *  in 4): revision 2 without `FileStorageContainer.Selected.Group`. */
 export const TEMPLATE_RSC = REVISION_2_TEMPLATE_RSC.filter(
   (permission) => permission !== 'FileStorageContainer.Selected.Group',
 );

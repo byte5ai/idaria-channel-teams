@@ -1,8 +1,8 @@
 /**
- * Per-bot identity for the multi-bot Teams channel (epic byte5ai/omadia#860,
+ * Per-bot identity for the multi-bot Teams channel (epic byte5ai/idaria#860,
  * wave W0a).
  *
- * One omadia agent = one Entra app registration = one Azure bot = one entry
+ * One idaria agent = one Entra app registration = one Azure bot = one entry
  * in the `teams_bots[]` plugin config. This module owns exactly three
  * things:
  *

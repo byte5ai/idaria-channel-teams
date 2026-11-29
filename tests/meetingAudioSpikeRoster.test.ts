@@ -1,4 +1,4 @@
-// Spike S3' (byte5ai/omadia#584): participant identifier → roster, and T1
+// Spike S3' (byte5ai/idaria#584): participant identifier → roster, and T1
 // attribution from dominant-speaker changes. The spike modules are not part
 // of the package entry point, so they are imported from source (esbuild
 // bundles them into the test).

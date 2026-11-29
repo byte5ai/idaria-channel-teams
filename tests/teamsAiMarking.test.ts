@@ -13,7 +13,7 @@ import {
   PROACTIVE_POSTS_CARRY_AI_LABEL,
   resolveNativeAiLabel,
   TeamsConversationReferenceCache,
-} from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
 
 import {
   ANNA,
@@ -28,7 +28,7 @@ import {
 } from './support/teamsSimulation.js';
 
 /**
- * byte5ai/omadia#2043, kernel #2098, rollout defect D24 — EVERY MESSAGE OF AN
+ * byte5ai/idaria#2043, kernel #2098, rollout defect D24 — EVERY MESSAGE OF AN
  * AGENT CARRIES A VISIBLE AI MARKING.
  *
  * Three things exist: the platform label (the `AIGeneratedContent` entity,

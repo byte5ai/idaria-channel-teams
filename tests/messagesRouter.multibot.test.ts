@@ -6,7 +6,7 @@ import { strict as assert } from 'node:assert';
 // runtime values come via the package entry — bundling `messagesRouter.ts`
 // relatively would drag botbuilder's CJS into the ESM test bundle. Type-only
 // imports are erased by esbuild and may stay relative.
-import { createTeamsRouter } from '@omadia/channel-teams';
+import { createTeamsRouter } from '@idaria/channel-teams';
 import type { TeamsRouterDeps } from '../src/messagesRouter.js';
 import type { TeamsBotIdentity } from '../src/teamsBotIdentity.js';
 import type { TeamsBot } from '../src/teamsBot.js';

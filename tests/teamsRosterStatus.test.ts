@@ -7,7 +7,7 @@ import {
   createTeamsRosterAdapter,
   TeamsConversationReferenceCache,
   TeamsRosterProvider,
-} from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
 
 import {
   ANNA,
@@ -21,7 +21,7 @@ import {
 } from './support/teamsSimulation.js';
 
 /**
- * Kernel spec B §5.5, byte5ai/omadia#2091, issue #43 — ROSTER STATUS.
+ * Kernel spec B §5.5, byte5ai/idaria#2091, issue #43 — ROSTER STATUS.
  *
  * A roster answer says how complete it is (`complete`, `partial`, `unknown`)
  * and when it was read; `fresh: true` bypasses the cache. An unreadable

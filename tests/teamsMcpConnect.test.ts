@@ -8,12 +8,12 @@ import {
   mcpConnectTaskModule,
   readMcpConnectValue,
   MCP_CONNECT_VALUE_TYPE,
-} from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
 
-// omadia#2312 (ADR-0301): a Connect card opens the connect dialog via task/fetch; no
+// idaria#2312 (ADR-0301): a Connect card opens the connect dialog via task/fetch; no
 // link is posted, the dialog URL is built from the deployment's own https origin.
 
-describe('teams MCP connect (omadia#2312)', () => {
+describe('teams MCP connect (idaria#2312)', () => {
   it('the card opens a task/fetch dialog and carries no URL', () => {
     const card = buildMcpConnectCard({ serverId: 'srv-1', serverName: 'Notion' });
     const content = card.content as { actions: Array<{ data: Record<string, unknown> }> };

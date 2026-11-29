@@ -64,7 +64,7 @@ import type {
  * directly.
  */
 export interface TeamsAgentAppTarget {
-  /** Omadia agent (conductor) slug — label/status surface only, NOT a
+  /** idaria agent (conductor) slug — label/status surface only, NOT a
    *  `teams_bots[].botSlug`; drives no routing in this wave. */
   readonly agentSlug: string;
   /** Manifest id (`externalId`) — catalog lookup key when

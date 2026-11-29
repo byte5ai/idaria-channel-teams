@@ -1,13 +1,13 @@
 import type {
   ChannelKeyDirectory,
   ChannelKeyEntry,
-} from '@omadia/channel-sdk';
+} from '@idaria/channel-sdk';
 
 import { teamsBotKey } from './teamsBotIdentity.js';
 import type { TeamsConversationObserver } from './teamsConversationObserver.js';
 import type { TeamsGraphResolver } from './teamsGraphResolver.js';
 
-const PLUGIN_ID = '@omadia/channel-teams';
+const PLUGIN_ID = '@idaria/channel-teams';
 
 /** Names carried per directory entry — the SDK asks plugins to cap. */
 const MEMBER_CAP = 8;

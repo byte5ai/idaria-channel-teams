@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 
 // #860 W2 — installer error mapping. Imported relatively (not via the
-// `@omadia/channel-teams` package entry) because the `src/index.ts` export
+// `@idaria/channel-teams` package entry) because the `src/index.ts` export
 // line is owned by the wiring unit; the module only has type imports, so
 // esbuild bundles it straight from src/ (precedent: teamsBotIdentity.test.ts).
 import {
@@ -47,7 +47,7 @@ const APP_ACCOUNTING: TeamsAgentAppTarget = {
 };
 
 // Test doubles for the connector's typed errors: the real classes live in
-// `@omadia/integration-microsoft365` (peer-only, not installed), and the
+// `@idaria/integration-microsoft365` (peer-only, not installed), and the
 // installer's guards branch on `name` + structure — exactly what these
 // doubles replicate.
 class FakeConsentMissingError extends Error {

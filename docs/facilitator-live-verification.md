@@ -1,7 +1,7 @@
 # Live verification of native facilitators in Teams
 
-Owner checklist for byte5ai/omadia-channel-teams#43 and #44 (epic
-byte5ai/omadia#2043, kernel spec §6.2, §6.3 and acceptance criterion 13).
+Owner checklist for byte5ai/idaria-channel-teams#43 and #44 (epic
+byte5ai/idaria#2043, kernel spec §6.2, §6.3 and acceptance criterion 13).
 
 There is no Teams test tenant. The automated tests run against a simulated Bot
 Framework, Bot Connector and Graph, and the evaluation of 2026-11-18 collected
@@ -16,7 +16,7 @@ mobile) and who ran it.
 
 ## Preparation
 
-1. An omadia instance with the kernel of #2043, `@omadia/channel-teams` ≥ 0.36.1 and the
+1. An idaria instance with the kernel of #2043, `@idaria/channel-teams` ≥ 0.36.1 and the
    facilitator engine plugin.
 2. Two facilitators with their own Teams identity, here **Mira** and **Jonas**, and one
    ordinary agent with its own identity, here **Otto**.
@@ -423,7 +423,7 @@ machine and are **not** in this repository.
 |---|---|
 | Date | 2026-11-18, 17:30 to 19:20 UTC |
 | Instance | Fly `odoo-bot-middleware` / `odoo-bot-harness`, kernel `sha-4e490e2f` for the runs that passed |
-| Plugins | `@omadia/channel-teams` 0.36.4 (0.36.1 to 0.36.3 for the earlier attempts), `@omadia/agent-facilitator` 1.0.1, `@omadia/integration-microsoft365` 0.9.1 |
+| Plugins | `@idaria/channel-teams` 0.36.4 (0.36.1 to 0.36.3 for the earlier attempts), `@idaria/agent-facilitator` 1.0.1, `@idaria/integration-microsoft365` 0.9.1 |
 | Teams client | Teams web in Chrome |
 | Who | Marcel Wege's session, driven by the rollout agent session; the only human participant was Marcel |
 | Facilitator | "Mona (Test)" with its own Teams identity, Claude Sonnet 5.5 |
@@ -487,7 +487,7 @@ meeting event was seen.
 ## After the run
 
 - Every "Expected" that did not hold becomes an issue in
-  `byte5ai/omadia-channel-teams` with the log lines.
+  `byte5ai/idaria-channel-teams` with the log lines.
 - Still open: from M5 the consent upgrade and the participant join / leave events with
   the portal subscription (meeting start and end were seen on 2026-11-19), and the
   scenarios marked "Not run" above:

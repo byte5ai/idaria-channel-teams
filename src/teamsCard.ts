@@ -1,6 +1,6 @@
 import type { Attachment } from 'botbuilder';
 import { CardFactory } from 'botbuilder';
-import type { AnswerDetails } from '@omadia/channel-sdk';
+import type { AnswerDetails } from '@idaria/channel-sdk';
 import type {
   AiDisclosure,
   Contribution,
@@ -115,7 +115,7 @@ export interface BuildAnswerCardInput {
    * Draw the card's discreet "✨ AI-generated" chip (decoration
    * `ai_disclosure_chip`). `false` means the kernel did not ask for a visible
    * marker on this answer: the operator turned the disclosure off, or the
-   * frequency setting says it is not due (byte5ai/omadia#2087). Absent or
+   * frequency setting says it is not due (byte5ai/idaria#2087). Absent or
    * `true`: the chip is drawn (a caller without kernel disclosure data keeps
    * the card of old). {@link aiChipDue} derives the value from a kernel
    * answer.
@@ -180,7 +180,7 @@ export interface BuildAnswerCardInput {
 
 /**
  * Whether the card draws its AI chip for this kernel answer (decoration
- * `ai_disclosure_chip`, byte5ai/omadia#2087). Fail-safe in the direction of
+ * `ai_disclosure_chip`, byte5ai/idaria#2087). Fail-safe in the direction of
  * marking:
  *
  *  - no `aiDisclosure` at all: the operator turned the disclosure `off`, no

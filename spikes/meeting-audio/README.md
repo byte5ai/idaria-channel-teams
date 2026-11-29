@@ -1,4 +1,4 @@
-# Meeting-audio spikes (byte5ai/omadia#584, omadia ADR-0287)
+# Meeting-audio spikes (byte5ai/idaria#584, idaria ADR-0287)
 
 Prototype code for the spikes S1', S4', A-S1 and S3'. Results:
 [`docs/meeting-audio-spikes.md`](../../docs/meeting-audio-spikes.md).
@@ -42,7 +42,7 @@ does a device-code login; later runs use the stored refresh token with no person
 ```sh
 TEAMS_MEETING_AUDIO_SPIKE=1 TENANT_ID=… CLIENT_ID=… USER_OID=… \
   ACS_ENDPOINT=https://….communication.azure.com node out/live-token.mjs
-ACS_TOKEN="$(security find-generic-password -s omadia-w44-acs-token -w)" SPIKE_EVENTS=1 … node out/run.mjs
+ACS_TOKEN="$(security find-generic-password -s idaria-w44-acs-token -w)" SPIKE_EVENTS=1 … node out/run.mjs
 ```
 
 The helper calls `refreshEntraToken` and then `exchangeForAcsToken` from `src/teamsUserToken.ts`,

@@ -15,7 +15,7 @@ import {
   TeamsConversationReferenceCache,
   TeamsMeetingSessions,
   TeamsQuestionCards,
-} from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
 import type { ConversationMessageEvent, SessionEvent } from '../src/kernel-types.js';
 
 import {
@@ -27,12 +27,12 @@ import {
   SimulatedConnector,
 } from './support/teamsSimulation.js';
 
-// byte5ai/omadia#2043 — the kernel only uses a send option a provider
+// byte5ai/idaria#2043 — the kernel only uses a send option a provider
 // DECLARES, and only accepts events that carry the emitting plugin's own
 // catalog id and channel type. These tests look at the objects that are
 // registered, not at copies.
 
-const CATALOG_ID = '@omadia/channel-teams';
+const CATALOG_ID = '@idaria/channel-teams';
 
 function register(withCards = false): {
   registered: { kind: string; channelId: string; provider: Record<string, unknown> }[];

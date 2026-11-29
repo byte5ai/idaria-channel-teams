@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { isNotFound, type TigrisStore } from '@omadia/diagrams';
+import { isNotFound, type TigrisStore } from '@idaria/diagrams';
 import { verifyAttachmentSig } from './attachmentSigning.js';
 
 interface AttachmentsRouterDeps {

@@ -31,14 +31,14 @@ import {
   runPacedTurn,
   speakerLine,
   unsharedConversationScope,
-} from '@omadia/channel-sdk';
+} from '@idaria/channel-sdk';
 import type {
   ChannelUserRef,
   ConversationMembershipEvent,
   ScopeId,
   StoredTurnAttachment,
   TurnOrigin,
-} from '@omadia/channel-sdk';
+} from '@idaria/channel-sdk';
 import { attributeGroupMessage, toSdkConversationType } from './teamsGroupPrimitives.js';
 import { inboundMessageId, isBotMentioned, readQuoteInfo, type TeamsConversationMessages } from './teamsConversationMessages.js';
 import type { TeamsMeetingSessions } from './teamsMeetingSessions.js';
@@ -68,7 +68,7 @@ interface TurnAgentResolution {
   readonly speaker?: AgentSpeaker;
   readonly identityBotKey?: string;
   /**
-   * byte5ai/omadia#1598 — the platform resolver is wired but gave nothing to
+   * byte5ai/idaria#1598 — the platform resolver is wired but gave nothing to
    * answer with (it threw, or a platform without the management layer sent a
    * `reject` with neither agent nor notice). The turn is refused with a fixed
    * text: the `defaultOrchestrator` fallback is the kernel's legacy bundle,
@@ -82,7 +82,7 @@ interface TurnAgentResolution {
 export const POLL_ANSWER_SENT_TEXT = 'Antwort übermittelt.';
 export const POLL_NOT_ACTIVE_TEXT = 'Diese Abstimmung ist nicht mehr aktiv.';
 
-/** byte5ai/omadia#1598 — what a user sees when no agent serves the chat. */
+/** byte5ai/idaria#1598 — what a user sees when no agent serves the chat. */
 export const NO_AGENT_FOR_CONVERSATION_TEXT =
   'Diesem Chat ist kein Agent zugeordnet. Bitte wende dich an deinen Administrator.';
 
@@ -544,7 +544,7 @@ export class TeamsBot extends TeamsActivityHandler {
       action: 'pause' | 'resume' | 'trigger_now' | 'delete';
       id: string;
       /**
-       * byte5ai/omadia#1029 — the principal this click belongs to, so the
+       * byte5ai/idaria#1029 — the principal this click belongs to, so the
        * kernel can scope the mutation instead of trusting the card's id.
        *
        * The card path is dispatched out-of-band and never reaches
@@ -594,7 +594,7 @@ export class TeamsBot extends TeamsActivityHandler {
      * contract.
      */
     /**
-     * Asks the management layer about one key (byte5ai/omadia#2055):
+     * Asks the management layer about one key (byte5ai/idaria#2055):
      * `decision: 'bound'` when an explicit binding, a selection or the agent's
      * own provisioned identity matches the key, `'reject'` when nothing does
      * (or the agent is disabled, deleted or not available to the sender). There
@@ -1311,7 +1311,7 @@ export class TeamsBot extends TeamsActivityHandler {
     // without a Graph lookup for its sender), before anything is stored.
     const turnAgent = await this.resolveChatAgentForTurn(context);
 
-    // byte5ai/omadia#1598 — the platform serves nothing for this chat: say so
+    // byte5ai/idaria#1598 — the platform serves nothing for this chat: say so
     // instead of answering with the grant-less default bundle.
     if (turnAgent.refused) {
       console.error(
@@ -1642,7 +1642,7 @@ export class TeamsBot extends TeamsActivityHandler {
           this.history.markPending(sessionScope, {
             userMessage,
             askedAt: Date.now(),
-            // omadia#2304 — the click starts the turn these files belong to.
+            // idaria#2304 — the click starts the turn these files belong to.
             ...(pendingUploads.length > 0 ? { storedAttachments: pendingUploads } : {}),
           });
           console.error(
@@ -1986,7 +1986,7 @@ export class TeamsBot extends TeamsActivityHandler {
     }
     const priorTurns =
       decision.choice === 'reset' ? [] : this.history.get(sessionScope);
-    // omadia#2304 (ADR-0178) — the uploads of the asked message come from the
+    // idaria#2304 (ADR-0178) — the uploads of the asked message come from the
     // server-side pending entry, and only when the card names that very
     // message: the card payload is client-controlled and never states keys.
     const storedAttachments = topicDecisionUploads(pending, decision.originalMessage);
@@ -2061,7 +2061,7 @@ export class TeamsBot extends TeamsActivityHandler {
    * original turn can be retried; the next message will find the token
    * silently via `extractSsoAssertion`.
    */
-  /** omadia#2312 — the Connect button of an MCP connect card opens the connect dialog. */
+  /** idaria#2312 — the Connect button of an MCP connect card opens the connect dialog. */
   protected override async handleTeamsTaskModuleFetch(
     _context: TurnContext,
     taskModuleRequest: TaskModuleRequest,
@@ -2203,7 +2203,7 @@ export class TeamsBot extends TeamsActivityHandler {
       userId: string | undefined;
       userMessage: string;
       priorTurns: ReturnType<ConversationHistoryStore['get']>;
-      /** omadia#2304 — uploads of a message a topic card held back. */
+      /** idaria#2304 — uploads of a message a topic card held back. */
       storedAttachments?: readonly StoredTurnAttachment[];
     },
   ): Promise<void> {
@@ -2264,14 +2264,14 @@ export class TeamsBot extends TeamsActivityHandler {
        *  from the live activity below. */
       origin?: TurnOrigin;
       /**
-       * omadia#1962 (ADR-0178) — the files persisted from THIS activity, as
+       * idaria#1962 (ADR-0178) — the files persisted from THIS activity, as
        * structured data. The kernel ingests and binds storage keys only from
        * here; the `[attachments-info]` text in the message is for the model.
        */
       storedAttachments?: readonly StoredTurnAttachment[];
     },
   ): Promise<void> {
-    // byte5ai/omadia#1598 — card clicks and detached turns resolve here, not
+    // byte5ai/idaria#1598 — card clicks and detached turns resolve here, not
     // in handleMessage, so the refusal has to hold here too: a wired resolver
     // that serves nothing is never answered by the default orchestrator.
     const resolved = input.resolution ?? (await this.resolveChatAgentForTurn(context));
@@ -2480,7 +2480,7 @@ export class TeamsBot extends TeamsActivityHandler {
         // Delivery of the answer: through the live turn, or, when the work
         // outlived the reply window, as a follow-up on a proactive
         // continuation of the same conversation (spec 2042 §6 criterion 10,
-        // byte5ai/omadia-channel-teams#42).
+        // byte5ai/idaria-channel-teams#42).
         const deliver = async (target: TurnContext): Promise<void> => {
           // Cross-session KG-recall — surface what the per-turn probe pulled
           // from PRIOR sessions as a read-only card ABOVE the answer (context
@@ -2592,12 +2592,12 @@ export class TeamsBot extends TeamsActivityHandler {
 }
 
 /**
- * omadia#1962 — the structured form of what `persistAttachmentsIfAny` stored
+ * idaria#1962 — the structured form of what `persistAttachmentsIfAny` stored
  * for this activity. Only these keys are ingested (and bound to the
  * conversation) by the kernel.
  */
 /**
- * omadia#2304 (ADR-0178) — the uploads a topic-decision click hands to its
+ * idaria#2304 (ADR-0178) — the uploads a topic-decision click hands to its
  * turn: those of the server-side pending entry, and only when the card names
  * the message that entry holds. The card payload is client-controlled; a
  * mismatching or missing entry hands over nothing.
@@ -2680,7 +2680,7 @@ interface AnswerDelivery {
   readonly pendingChoice: OutgoingChoiceCard | undefined;
   readonly pendingSlots: OutgoingSlotPicker | undefined;
   readonly consentConnectionName: string | undefined;
-  /** omadia#2312 — MCP servers this turn could not use until the person connects them. */
+  /** idaria#2312 — MCP servers this turn could not use until the person connects them. */
   readonly mcpConnects?: readonly McpConnectRequest[];
   /** The kernel's disclosure settings ask for a visible marker on this answer. */
   readonly chipDue: boolean;
@@ -2838,7 +2838,7 @@ async function sendSidecarCards(
   consentConnectionName: string | undefined,
   mcpConnects?: readonly McpConnectRequest[],
 ): Promise<void> {
-  // omadia#2312 — one Connect card per server, only where the connect page can be reached.
+  // idaria#2312 — one Connect card per server, only where the connect page can be reached.
   if (mcpConnects && mcpConnects.length > 0 && connectBaseUrl()) {
     for (const request of mcpConnects) {
       await context.sendActivity(MessageFactory.attachment(buildMcpConnectCard(request)));
@@ -3292,7 +3292,7 @@ export async function handleTeamsAgentAppsRecheck(
   return 'posted-card';
 }
 
-/** omadia#2312 — `SemanticAnswer.mcpConnectRequired` on kernels that send it (channel-sdk >= 0.3.23). */
+/** idaria#2312 — `SemanticAnswer.mcpConnectRequired` on kernels that send it (channel-sdk >= 0.3.23). */
 function mcpConnectsOf(answer: SemanticAnswer): readonly McpConnectRequest[] | undefined {
   const raw = (answer as { mcpConnectRequired?: unknown }).mcpConnectRequired;
   if (!Array.isArray(raw)) return undefined;

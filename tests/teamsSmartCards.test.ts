@@ -8,7 +8,7 @@ import {
   FOLLOW_UP_VALUE_TYPE,
   parseChoiceAskValue,
   parseFollowUpValue,
-} from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
 
 type Action = {
   type?: string;

@@ -7,7 +7,7 @@ import {
   DEFAULT_TEAMS_BOT_APP_TYPE,
   parseTeamsBotsConfig,
   TeamsBotsConfigError,
-} from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
 import type { TeamsBotIdentity } from '../src/teamsBotIdentity.js';
 
 const FULL_ENTRY = {
@@ -38,7 +38,7 @@ describe('parseTeamsBotsConfig — empty / absent surfaces', () => {
 describe('parseTeamsBotsConfig — valid input shapes', () => {
   it('accepts a real array (install-registry value) and keeps order', () => {
     const bots = parseTeamsBotsConfig([
-      { ...FULL_ENTRY, botSlug: 'default', appId: 'app-a', displayName: 'Omadia' },
+      { ...FULL_ENTRY, botSlug: 'default', appId: 'app-a', displayName: 'idaria' },
       FULL_ENTRY,
     ]);
     assert.equal(bots.length, 2);

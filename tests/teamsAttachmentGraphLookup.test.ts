@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 
-import { TeamsAttachmentStore, graphMessageLookup } from '@omadia/channel-teams';
+import { TeamsAttachmentStore, graphMessageLookup } from '@idaria/channel-teams';
 
 // Live finding 2026-11-21: at a facilitation start in a channel thread the
 // attachment lookup asked Graph `/chats/{id}/messages/{id}` with the channel

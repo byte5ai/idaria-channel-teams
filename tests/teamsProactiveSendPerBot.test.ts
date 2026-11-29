@@ -4,7 +4,7 @@ import { strict as assert } from 'node:assert';
 // #860 W0a — per-bot proactive dispatch. Runtime values via the package entry
 // (messagesRouter value-imports CJS botbuilder — see messagesRouter.multibot.test.ts),
 // type-only imports relative (erased by esbuild).
-import { createTeamsRouter } from '@omadia/channel-teams';
+import { createTeamsRouter } from '@idaria/channel-teams';
 import type { ConversationReference } from 'botbuilder';
 import type { TeamsBotIdentity } from '../src/teamsBotIdentity.js';
 import type { TeamsBotRuntime } from '../src/messagesRouter.js';

@@ -45,7 +45,7 @@ const PURGE_INTERVAL_MS = 60 * 60 * 1000;
 /**
  * The table, as `migrations/0002_meeting_states.sql` creates it. The kernel applies that
  * file before activate() when the operator granted `permissions.sql`
- * (omadia#838). The statements also run at first use, as a no-op after the
+ * (idaria#838). The statements also run at first use, as a no-op after the
  * migration, so a kernel that runs no channel migrations keeps working.
  * `tests/sqlMigrations.test.ts` keeps both equal.
  */

@@ -1,4 +1,4 @@
-// A bot's own reaction on a message (spec 2043 §5.14, omadia #2061).
+// A bot's own reaction on a message (spec 2043 §5.14, idaria #2061).
 //
 // Teams lets an agent attach reactions to any message of a conversation it is
 // in: `PUT {serviceUrl}/v3/conversations/{conversationId}/activities/

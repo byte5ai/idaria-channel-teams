@@ -2,7 +2,7 @@ import type {
   PeopleDirectoryEntry,
   PeopleDirectoryLookup,
   PeopleDirectoryProvider,
-} from '@omadia/channel-sdk';
+} from '@idaria/channel-sdk';
 
 import type { TeamsGraphResolver, GraphUser } from './teamsGraphResolver.js';
 

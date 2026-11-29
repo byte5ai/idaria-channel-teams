@@ -7,9 +7,9 @@
 // MFA included). Every later run: the refresh token from the macOS keychain,
 // no person needed — which is exactly what A-S1 has to prove.
 // Secrets live only in the macOS keychain (`security`): the ACS key
-// (service omadia-w44-acs-key), the rolling refresh token
-// (omadia-w44-refresh-token) and the resulting ACS token
-// (omadia-w44-acs-token, read by run.ts via ACS_TOKEN=$(security …)).
+// (service idaria-w44-acs-key), the rolling refresh token
+// (idaria-w44-refresh-token) and the resulting ACS token
+// (idaria-w44-acs-token, read by run.ts via ACS_TOKEN=$(security …)).
 // Printed are only non-secret claims and expiry times.
 
 import { execFileSync } from 'node:child_process';
@@ -23,9 +23,9 @@ import {
 } from '../src/teamsUserToken.js';
 
 const KEYCHAIN = {
-  acsKey: 'omadia-w44-acs-key',
-  refresh: 'omadia-w44-refresh-token',
-  acsToken: 'omadia-w44-acs-token',
+  acsKey: 'idaria-w44-acs-key',
+  refresh: 'idaria-w44-refresh-token',
+  acsToken: 'idaria-w44-acs-token',
 } as const;
 const DEVICE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code';
 

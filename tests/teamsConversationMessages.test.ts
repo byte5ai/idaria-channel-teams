@@ -10,7 +10,7 @@ import {
   POLL_ANSWER_VERB,
   readQuoteInfo,
   validatePollInput,
-} from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
 
 import {
   ANNA,
@@ -32,7 +32,7 @@ import {
   undeleteActivity,
 } from './support/teamsSimulation.js';
 
-// byte5ai/omadia#2043 §5.3 / §6.2, issue #43 — message events and the
+// byte5ai/idaria#2043 §5.3 / §6.2, issue #43 — message events and the
 // mention gate. Simulated transport: see tests/support/teamsSimulation.ts.
 
 describe('#43 mention gate under a message subscription', () => {

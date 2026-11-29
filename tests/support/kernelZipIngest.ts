@@ -1,4 +1,4 @@
-// The kernel's plugin zip ingest, mirrored (byte5ai/omadia
+// The kernel's plugin zip ingest, mirrored (byte5ai/idaria
 // `middleware/src/plugins/zipExtractor.ts`, default plugin-package limits).
 //
 // 0.36.0 shipped `appPackage/TEMPLATE_REVISION`, a file without an extension,

@@ -1,13 +1,13 @@
 import { CardFactory, type Attachment } from 'botbuilder';
 
 /**
- * byte5ai/omadia#2312 (omadia ADR-0301) — a Connect action for an MCP server a
+ * byte5ai/idaria#2312 (idaria ADR-0301) — a Connect action for an MCP server a
  * turn could not use because the person has not connected it
  * (`SemanticAnswer.mcpConnectRequired`). The button opens a Teams dialog
  * (`task/fetch`) on the connect page; the kernel binds the connection to the
  * person's Teams SSO token. No link that could be forwarded is posted.
  */
-export const MCP_CONNECT_VALUE_TYPE = 'omadia.mcp.connect';
+export const MCP_CONNECT_VALUE_TYPE = 'idaria.mcp.connect';
 
 export interface McpConnectRequest {
   readonly serverId: string;

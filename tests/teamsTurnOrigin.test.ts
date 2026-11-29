@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { teamsSessionScope, teamsTurnOrigin } from '@omadia/channel-teams';
+import { teamsSessionScope, teamsTurnOrigin } from '@idaria/channel-teams';
 
 /**
  * W5 memory-ACL (#870 §4, Teams row) — the Teams channel states WHERE a turn
@@ -282,7 +282,7 @@ describe('W5 teamsTurnOrigin — fail-closed inputs', () => {
 });
 
 /**
- * byte5ai/omadia#2043 — GROUP OR DIRECT, STATED ON THE ORIGIN.
+ * byte5ai/idaria#2043 — GROUP OR DIRECT, STATED ON THE ORIGIN.
  *
  * 0.36.0 to 0.36.2 built the origin without `conversationType`. The kernel's
  * facilitator wrapper tells a group turn from a private request by exactly

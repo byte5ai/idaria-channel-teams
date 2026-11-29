@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// byte5ai/omadia#1620 — the Hub / Tab-Config shells are mounted
+// byte5ai/idaria#1620 — the Hub / Tab-Config shells are mounted
 // `auth:'public'`, the catalogue `auth:'teams-sso'` (the KERNEL verifies the
 // Teams SSO token). These tests pin the plugin's half of that contract: the
 // shells carry no data, and the catalogue fails closed without the kernel's
@@ -14,7 +14,7 @@ import {
   createTeamsUiShellRouter,
   TAB_CONFIG_HUB_VALUE,
   tabConfigChoices,
-} from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
 
 const pkgRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -112,7 +112,7 @@ describe('Teams catalogue router (auth:teams-sso)', () => {
     discover: () => {
       discoverCalls += 1;
       return [
-        { pluginId: '@omadia/agent-odoo-hr', routeId: 'absences', path: '/teams/absences', title: SECRET_TITLE },
+        { pluginId: '@idaria/agent-odoo-hr', routeId: 'absences', path: '/teams/absences', title: SECRET_TITLE },
       ];
     },
   });
@@ -227,7 +227,7 @@ async function runTabConfigPage(catalog: { status: number; routes?: unknown[] })
 
   const elements: Record<string, FakeElement> = {
     'tab-config-select': fakeElement('tab-config-select'),
-    'omadia-status': fakeElement('omadia-status'),
+    'idaria-status': fakeElement('idaria-status'),
   };
   const validity: boolean[] = [];
   let saveHandler: ((event: { notifySuccess(): void; notifyFailure(reason?: string): void }) => void) | undefined;
@@ -276,7 +276,7 @@ async function runTabConfigPage(catalog: { status: number; routes?: unknown[] })
   const select = elements['tab-config-select'] as FakeElement;
   return {
     validity,
-    status: (elements['omadia-status'] as FakeElement).textContent,
+    status: (elements['idaria-status'] as FakeElement).textContent,
     options: select.options.map((o) => ({ value: o.value, title: o.textContent })),
     save: async () => {
       let result = 'no-handler';
@@ -312,10 +312,10 @@ describe('Teams tab configuration page enables Save', () => {
   it('for an agent with plugin surfaces: they come first, the overview last', async () => {
     const page = await runTabConfigPage({
       status: 200,
-      routes: [{ pluginId: '@omadia/agent-odoo-hr', path: '/teams/absences', title: 'Absences', href: '/p/agent-odoo-hr/teams/absences' }],
+      routes: [{ pluginId: '@idaria/agent-odoo-hr', path: '/teams/absences', title: 'Absences', href: '/p/agent-odoo-hr/teams/absences' }],
     });
 
-    assert.deepEqual(page.options.map((o) => o.value), ['@omadia/agent-odoo-hr::/teams/absences', TAB_CONFIG_HUB_VALUE]);
+    assert.deepEqual(page.options.map((o) => o.value), ['@idaria/agent-odoo-hr::/teams/absences', TAB_CONFIG_HUB_VALUE]);
     assert.deepEqual(page.validity, [true]);
     assert.equal(page.status, '');
     const saved = await page.save();

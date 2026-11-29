@@ -11,7 +11,7 @@ import {
   TEAMS_CARD_CAPABILITY,
   TeamsConversationReferenceCache,
   TeamsQuestionCards,
-} from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
 
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -39,7 +39,7 @@ import {
 } from './support/teamsSimulation.js';
 
 /**
- * byte5ai/omadia#2043 §6.1, #2089 — QUESTION CARDS.
+ * byte5ai/idaria#2043 §6.1, #2089 — QUESTION CARDS.
  *
  * Votes and structured input as Adaptive Cards: one card per step, the
  * person's own answer shown only to them, one update when the step closes.

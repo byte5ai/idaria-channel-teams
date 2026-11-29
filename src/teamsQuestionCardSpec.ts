@@ -1,4 +1,4 @@
-// Question cards: what this adapter accepts (byte5ai/omadia#2043 §6.1, #2089).
+// Question cards: what this adapter accepts (byte5ai/idaria#2043 §6.1, #2089).
 //
 // The engine sends a `QuestionCard`; this module says whether it can be
 // rendered and holds the limits. Nothing here talks to Teams.

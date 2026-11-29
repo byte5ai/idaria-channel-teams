@@ -8,8 +8,8 @@ import {
   createTeamsTargetedSendAdapter,
   parsePollAnswerValue,
   TeamsConversationReferenceCache,
-} from '@omadia/channel-teams';
-import type { TeamsRosterProvider } from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
+import type { TeamsRosterProvider } from '@idaria/channel-teams';
 import type { ChatParticipant } from '../src/kernel-types.js';
 
 import {
@@ -32,7 +32,7 @@ import {
   type SimUser,
 } from './support/teamsSimulation.js';
 
-// byte5ai/omadia#2043 §6.2, issue #43 — proactive posts and DMs as the
+// byte5ai/idaria#2043 §6.2, issue #43 — proactive posts and DMs as the
 // facilitator's own bot. The Bot Connector is simulated.
 
 const ROSTER: ChatParticipant[] = [ANNA, BERT].map((user) => ({
@@ -196,7 +196,7 @@ describe('#43 sendToConversation as the own bot', () => {
     assert.deepEqual(outcome, { outcome: 'delivered', messageId: connector.sent[0]?.id, cardMessageId: connector.sent[0]?.id });
   });
 
-  it('a multiple-answer poll (omadia#2155) is posted as text, never as the single-answer card', async () => {
+  it('a multiple-answer poll (idaria#2155) is posted as text, never as the single-answer card', async () => {
     const { connector, send } = groupHarness();
     const poll = {
       pollId: 'approval-1',

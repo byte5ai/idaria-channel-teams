@@ -1,11 +1,11 @@
 <div align="center">
 
-# @omadia/channel-teams
+# @idaria/channel-teams
 
-### Microsoft Teams as a first-class channel for omadia's agents — Bot Framework adapter, Adaptive Cards, roster resolution, signed attachment proxy.
+### Microsoft Teams as a first-class channel for idaria's agents — Bot Framework adapter, Adaptive Cards, roster resolution, signed attachment proxy.
 
-A **Microsoft Teams** channel plugin for [omadia](https://github.com/byte5ai/omadia).
-It implements [`@omadia/channel-sdk`](https://github.com/byte5ai/omadia)'s
+A **Microsoft Teams** channel plugin for [idaria](https://github.com/byte5ai/idaria).
+It implements [`@idaria/channel-sdk`](https://github.com/byte5ai/idaria)'s
 `ChannelPlugin` contract: CloudAdapter inbound/reply, Adaptive-Card rendering,
 roster + @mention resolution, HMAC-signed attachment persistence, and the
 `/api/messages` + `/attachments` HTTP routes.
@@ -13,7 +13,7 @@ roster + @mention resolution, HMAC-signed attachment persistence, and the
 [![License: MIT](https://img.shields.io/badge/License-MIT-black.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/built%20with-TypeScript-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 
-[**omadia**](https://github.com/byte5ai/omadia) · [**M365 connector**](https://github.com/byte5ai/omadia-m365-connector) · [**Website**](https://omadia.ai) · [**Setup**](#setup-one-time)
+[**idaria**](https://github.com/byte5ai/idaria) · [**M365 connector**](https://github.com/byte5ai/idaria-m365-connector) · [**Website**](https://idaria.ai) · [**Setup**](#setup-one-time)
 
 </div>
 
@@ -36,7 +36,7 @@ roster + @mention resolution, HMAC-signed attachment persistence, and the
 | Sender | The routing principal is `user:<email>` once Graph verified the address, else `user:teams-aad:<id>`. `TurnOrigin.principal` stays the Entra object id on purpose: the facilitation engine matches participants by it, and `turnPrincipal` would prefer it over the address |
 | Pace | Typing from the start; ONE acknowledgement after 8 s under the answering agent's speaker (its own bot, or with a name line where one bot serves several agents) |
 | Events | Emits `teams.message.posted` / `teams.mention` on the deny-by-default event catalog |
-| Shared credentials | Reuses the Azure AD app registration owned by [`@omadia/integration-microsoft365`](https://github.com/byte5ai/omadia-m365-connector) — install that first |
+| Shared credentials | Reuses the Azure AD app registration owned by [`@idaria/integration-microsoft365`](https://github.com/byte5ai/idaria-m365-connector) — install that first |
 
 This channel is a pure consumer of the agent runtime's `chatAgent` service
 and optionally the `microsoft365.graph` service (for attachment downloads and
@@ -45,7 +45,7 @@ roster lookups); it doesn't publish services of its own.
 ## Setup (one time)
 
 Teams runs as an Azure Bot reusing the **same Azure AD app** as the Microsoft
-365 integration — install [`@omadia/integration-microsoft365`](https://github.com/byte5ai/omadia-m365-connector)
+365 integration — install [`@idaria/integration-microsoft365`](https://github.com/byte5ai/idaria-m365-connector)
 first.
 
 1. [Azure Portal](https://portal.azure.com) → create an **Azure Bot** resource, using the existing app registration (same Microsoft App ID).
@@ -113,7 +113,7 @@ for the owner steps M1 to M6 that are still open.
 ### Optional: auto-invite agent apps into a team (Graph consent)
 
 With `teams_agent_apps` configured (see [`manifest.yaml`](manifest.yaml)),
-the channel installs the listed omadia agent apps into a team automatically
+the channel installs the listed idaria agent apps into a team automatically
 when one of its bots is added there. The install path goes through the
 `teamsProvisioner@1` service of the M365 connector and needs two additional
 Graph **application permissions** on the shared app registration (admin
@@ -179,11 +179,11 @@ npm run build        # tsc
 npm test             # esbuild-transpile tests/ → node --test
 ```
 
-The `@omadia/*` peers (`plugin-api`, `plugin-ui-helpers`, `channel-sdk`,
+The `@idaria/*` peers (`plugin-api`, `plugin-ui-helpers`, `channel-sdk`,
 `orchestrator`, `diagrams`, `integration-microsoft365`) are provided by the
-omadia host at runtime. For local typechecking, `tsconfig.json` maps them to
+idaria host at runtime. For local typechecking, `tsconfig.json` maps them to
 sibling checkouts — `../odoo-bot/middleware/packages/*` and
-`../omadia-m365-connector` — so check those out alongside this repo, or
+`../idaria-m365-connector` — so check those out alongside this repo, or
 adjust the `paths` entries to your local sources.
 
 ## Manifest

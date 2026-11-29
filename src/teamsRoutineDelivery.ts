@@ -14,8 +14,8 @@
 //     text with nothing folded in: the entity only.
 
 import type { Activity, Attachment, ConversationReference, TurnContext } from 'botbuilder';
-import { isNoReply, logNoReplyDrop } from '@omadia/channel-sdk';
-import type { RoutinesIntegration } from '@omadia/plugin-api';
+import { isNoReply, logNoReplyDrop } from '@idaria/channel-sdk';
+import type { RoutinesIntegration } from '@idaria/plugin-api';
 
 import type { TeamsProactiveSend } from './messagesRouter.js';
 import { aiLabelEntity, buildApprovalCard, stripFoldedAiDisclosure } from './teamsCard.js';

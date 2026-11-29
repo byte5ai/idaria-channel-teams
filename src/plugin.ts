@@ -7,7 +7,7 @@ import {
   type ConductorAwaitResolver,
   type PluginContext,
   type RoutinesIntegration,
-} from '@omadia/plugin-api';
+} from '@idaria/plugin-api';
 import {
   CHANNEL_RESOLVER_SERVICE,
   InMemoryConversationHistoryStore,
@@ -20,7 +20,7 @@ import {
   type ChannelKeyEntry,
   type ChatAgent,
   type CoreApi,
-} from '@omadia/channel-sdk';
+} from '@idaria/channel-sdk';
 
 import { resolveGraphPool } from './graphPoolAccess.js';
 import { buildTeamsChannelKeyDirectory } from './channelKeyDirectory.js';
@@ -44,7 +44,7 @@ import { createTeamsPeopleDirectoryProvider } from './teamsPeopleDirectory.js';
 
 /**
  * Narrow shim for the kernel's `channelDirectoryRegistry@1` service so
- * the plugin doesn't drag in `@omadia/middleware` types. The kernel-side
+ * the plugin doesn't drag in `@idaria/middleware` types. The kernel-side
  * surface has more methods (size, types, listAll) — we only consume
  * register / unregister.
  */
@@ -53,9 +53,9 @@ interface ChannelDirectoryRegistryShim {
   unregister(channelType: string): void;
 }
 
-import type { TigrisStore } from '@omadia/diagrams';
-import type { Microsoft365Accessor } from '@omadia/integration-microsoft365';
-import type { ChatAgentBundle } from '@omadia/orchestrator';
+import type { TigrisStore } from '@idaria/diagrams';
+import type { Microsoft365Accessor } from '@idaria/integration-microsoft365';
+import type { ChatAgentBundle } from '@idaria/orchestrator';
 
 import type {
   EmbeddingClient,
@@ -108,7 +108,7 @@ const TEAMS_CATALOG_MOUNT_PATH = `${TEAMS_UI_MOUNT_PATH}/catalog`;
 
 /**
  * Minimal shape of the kernel's UiRouteCatalog service. Declared here
- * so the plugin doesn't need a hard dep on @omadia/plugin-api's
+ * so the plugin doesn't need a hard dep on @idaria/plugin-api's
  * UiRouteDescriptor type — keeps the plugin compilable in isolation
  * even if the host's plugin-api version skews ahead.
  */
@@ -124,7 +124,7 @@ interface UiRouteCatalogShim {
 /**
  * Microsoft Teams as a first-class ChannelPlugin. The Bot Framework App
  * credentials (app_id, tenant_id, app_password) flow in via ctx — pulled
- * from the `@omadia/integration-microsoft365` integration the plugin
+ * from the `@idaria/integration-microsoft365` integration the plugin
  * depends on, not from `.env`. The same integration publishes a
  * `Microsoft365Accessor` service (`ctx.services.get('microsoft365.graph')`)
  * which owns the shared Graph client used for attachment downloads.
@@ -352,7 +352,7 @@ export async function activate(
   }
   const embeddingClient = ctx.services.get<EmbeddingClient>('embeddingClient');
   const diagramStore = ctx.services.get<TigrisStore>('tigrisStore');
-  // omadia#838 — the pool needs the operator's `permissions.sql` grant (C7,
+  // idaria#838 — the pool needs the operator's `permissions.sql` grant (C7,
   // ADR-0050). Without it the kernel refuses the pool with a
   // SqlPermissionError; the channel then runs without a database (cards,
   // meeting state and conversation references in memory) instead of failing
@@ -562,7 +562,7 @@ export async function activate(
   const channelResolver = ctx.services.get<ChannelBindingResolver>(
     CHANNEL_RESOLVER_SERVICE,
   );
-  // The management layer's answer for one key (byte5ai/omadia#2055): `bound`
+  // The management layer's answer for one key (byte5ai/idaria#2055): `bound`
   // or `reject`, never a fallback agent. `chatAgent` is set on `reject` too: it
   // handles `/agent` and answers a refusal with the `system` notice. The
   // sender (`principal`, from `turnPrincipal`) and the notice locale ride along.
@@ -812,7 +812,7 @@ export async function activate(
     ctx.agentId,
     createTeamsPeopleDirectoryProvider({ resolver: graphResolver, log: (m: string) => core.log('warn', m) }),
   );
-  // ADR-0300 (omadia#2335) — the tenant's directory of people for the kernel (Graph
+  // ADR-0300 (idaria#2335) — the tenant's directory of people for the kernel (Graph
   // `/users/delta`, same grant). Colleagues without a web login become the anchor for
   // their channel identities and per-person MCP tokens; the kernel deprovisions leavers.
   // A refused registration (no GUID tenant, a tenant another plugin reads) must not stop the channel.
@@ -1005,7 +1005,7 @@ export async function activate(
         // Don't list channel-teams' OWN surfaces in the Hub/Tab-Config —
         // the operator pins those via the App-Manifest's staticTabs[]
         // entry, not as targets-of-itself.
-        .filter((r) => r.pluginId !== '@omadia/channel-teams')
+        .filter((r) => r.pluginId !== '@idaria/channel-teams')
         .map((r) => ({
           pluginId: r.pluginId,
           routeId: r.routeId,
@@ -1013,7 +1013,7 @@ export async function activate(
           title: r.title,
         })),
   });
-  // byte5ai/omadia#1596 / #1620: Teams loads these pages WITHOUT the omadia
+  // byte5ai/idaria#1596 / #1620: Teams loads these pages WITHOUT the idaria
   // session cookie, so the kernel's default `auth:'session'` answers 401
   // there. Both prefixes sit beneath the manifest's granted
   // `permissions.public_paths` entry `/p/channel-teams`:

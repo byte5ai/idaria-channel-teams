@@ -7,7 +7,7 @@ import {
   createTeamsRosterAdapter,
   TeamsConversationReferenceCache,
   TeamsRosterProvider,
-} from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
 
 import {
   ANNA,
@@ -25,7 +25,7 @@ import {
 } from './support/teamsSimulation.js';
 
 /**
- * byte5ai/omadia#2043 — THE ROSTER IS ONE BOT'S VIEW.
+ * byte5ai/idaria#2043 — THE ROSTER IS ONE BOT'S VIEW.
  *
  * First live facilitation (2026-11-18): the handshake listed no participants.
  * The roster adapter looked the conversation up without a bot, i.e. as the

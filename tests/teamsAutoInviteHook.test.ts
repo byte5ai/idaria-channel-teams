@@ -11,7 +11,7 @@ import {
   teamsTeamScopeFromActivity,
   AGENT_APPS_RECHECK_UNSCOPED_MESSAGE,
   AGENT_APPS_RECHECK_VALUE_TYPE,
-} from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
 import type { Activity, Attachment } from 'botbuilder';
 import type {
   TeamsAutoInviteDeps,
@@ -39,8 +39,8 @@ const INSTALLED_OUTCOME: AgentAppInstallOutcome = {
 function teamActivity(over: Record<string, unknown> = {}): Activity {
   return {
     type: 'conversationUpdate',
-    membersAdded: [{ id: BOT_ID, name: 'Omadia' }],
-    recipient: { id: BOT_ID, name: 'Omadia' },
+    membersAdded: [{ id: BOT_ID, name: 'idaria' }],
+    recipient: { id: BOT_ID, name: 'idaria' },
     from: { id: '29:user-1', name: 'Alice' },
     conversation: {
       id: THREAD_ID,

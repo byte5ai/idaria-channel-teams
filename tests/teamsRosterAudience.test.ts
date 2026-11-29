@@ -8,7 +8,7 @@ import { strict as assert } from 'node:assert';
 
 import { TeamsInfo, type TurnContext } from 'botbuilder';
 
-import { TeamsRosterProvider } from '@omadia/channel-teams';
+import { TeamsRosterProvider } from '@idaria/channel-teams';
 
 const original = TeamsInfo.getPagedMembers;
 
@@ -54,7 +54,7 @@ describe('TeamsRosterProvider — the roster as audience', () => {
   });
 
   it('marks bot ids (28:) as agents and leaves people unmarked', async () => {
-    stubMembers([[marcel, { id: '28:bot-app', name: 'Omadia' }]]);
+    stubMembers([[marcel, { id: '28:bot-app', name: 'idaria' }]]);
     const participants = await new TeamsRosterProvider().list(context);
     assert.equal(participants.find((p) => p.channelUserId === '29:marcel')?.kind, undefined);
     assert.equal(participants.find((p) => p.channelUserId === '28:bot-app')?.kind, 'agent');

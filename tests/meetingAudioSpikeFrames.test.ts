@@ -1,4 +1,4 @@
-// Spike S1' (byte5ai/omadia#584): the sidecar → plugin frame stream.
+// Spike S1' (byte5ai/idaria#584): the sidecar → plugin frame stream.
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 

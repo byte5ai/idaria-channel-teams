@@ -13,7 +13,7 @@ import type {
   ConversationType,
   TargetedMessage,
   TargetedSendProvider,
-} from '@omadia/channel-sdk';
+} from '@idaria/channel-sdk';
 
 import type { TeamsOpenDirectConversation, TeamsProactiveSend } from './messagesRouter.js';
 import {
@@ -65,7 +65,7 @@ const MAX_CACHED_REFERENCES = 500;
  *  plugin that survives a restart, and the readiness check of a channel
  *  needs the team before any new activity arrives. Stripped again on load:
  *  the in-memory reference stays a plain Bot Framework reference. */
-const PERSISTED_TEAM_ID_KEY = 'omadiaTeamAadGroupId';
+const PERSISTED_TEAM_ID_KEY = 'idariaTeamAadGroupId';
 const AAD_GROUP_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Splits a persisted reference into the plain reference and the team id it
@@ -555,7 +555,7 @@ function buildQuestionCardActivity(card: QuestionCard): Partial<Activity> {
 
 /**
  * The declared capabilities, built by functions and not as object literals at
- * the provider: the plugin is compiled against whatever `@omadia/channel-sdk`
+ * the provider: the plugin is compiled against whatever `@idaria/channel-sdk`
  * is installed, and a literal with a key that SDK does not know yet
  * (`aiLabel` before 0.3.2) is an excess-property error there. 0.36.6 did not
  * typecheck against the kernel's main branch for exactly that reason. The
@@ -791,7 +791,7 @@ export function createTeamsConversationSendAdapter(deps: {
   reactionFetch?: TeamsReactionFetch;
   // The declared return type is a SUPERSET of the SDK interface, for the same
   // reason the send method takes a rest tuple: this plugin ships independently
-  // and is compiled against whatever `@omadia/channel-sdk` is installed, which
+  // and is compiled against whatever `@idaria/channel-sdk` is installed, which
   // may predate `sendTyping`. Declaring the extra method here keeps the object
   // assignable to the narrower contract without a cast and without a version
   // floor; a kernel that does not know about it simply never calls it.
@@ -823,7 +823,7 @@ export function createTeamsConversationSendAdapter(deps: {
     supports: conversationCapabilities(deps.roster !== undefined, deps.cards !== undefined, deps.nativeAiLabel === true),
     // Rest tuple, not three named parameters, ON PURPOSE: the plugin ships
     // independently of the kernel and is compiled against whatever
-    // `@omadia/channel-sdk` is installed. On an SDK that predates
+    // `@idaria/channel-sdk` is installed. On an SDK that predates
     // `ConversationSendOptions` a three-parameter method is not assignable to
     // the two-parameter contract, while this shape is — so the plugin
     // implements the superset without a cast and without a version floor. On

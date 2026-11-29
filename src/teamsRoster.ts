@@ -1,7 +1,7 @@
 import { TeamsInfo, type TurnContext } from 'botbuilder';
 import type { ChatParticipant } from './kernel-types.js';
 
-/** How complete a member list is (kernel spec B §5.5, byte5ai/omadia#2091). */
+/** How complete a member list is (kernel spec B §5.5, byte5ai/idaria#2091). */
 export type TeamsRosterStatus = 'complete' | 'partial' | 'unknown';
 
 /**

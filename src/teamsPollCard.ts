@@ -1,4 +1,4 @@
-// Live poll card for native facilitators (byte5ai/omadia#2043 §6.3, #44).
+// Live poll card for native facilitators (byte5ai/idaria#2043 §6.3, #44).
 //
 // A poll is an Adaptive Card with one `Action.Execute` per option. A click
 // arrives as an `adaptiveCard/action` invoke whose `value.action.data` is a
@@ -37,7 +37,7 @@ export interface BuildPollCardInput {
   /** Optional line under the question (e.g. the rule or the deadline). */
   hint?: string;
   /**
-   * Kernel omadia#2155 (approval votes; not in the plugin-api 1.82 type): a
+   * Kernel idaria#2155 (approval votes; not in the plugin-api 1.82 type): a
    * person may choose several options. The card's one-click-per-option
    * actions are single-answer (a click would replace a written multi-option
    * ballot), so such a poll is posted as text: {@link buildPollText}.

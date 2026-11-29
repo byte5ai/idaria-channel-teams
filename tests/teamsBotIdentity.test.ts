@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 
 // #860 W0a — per-bot identity surface. Imported relatively (not via the
-// `@omadia/channel-teams` package entry) because the `src/index.ts` export
+// `@idaria/channel-teams` package entry) because the `src/index.ts` export
 // line is owned by the config-wiring unit; the module itself is
 // dependency-free, so esbuild bundles it straight from src/.
 import {
@@ -25,7 +25,7 @@ const BOTS: readonly TeamsBotIdentity[] = [
     tenantId: 'tenant-1',
     appPasswordSecretRef: 'microsoft_app_password',
     appType: 'MultiTenant',
-    displayName: 'Omadia',
+    displayName: 'idaria',
   },
   {
     botSlug: 'hr-agent',
