@@ -1,9 +1,9 @@
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 
-import { createTeamsDirectorySource, TeamsGraphResolver } from '@omadia/channel-teams';
+import { createTeamsDirectorySource, TeamsGraphResolver } from '@idaria/channel-teams';
 
-// ADR-0300 (omadia#2335): Graph /users/delta pages → kernel directory changes;
+// ADR-0300 (idaria#2335): Graph /users/delta pages → kernel directory changes;
 // guests and @removed users leave, 410 asks for a full read, foreign links are refused.
 
 function jsonResponse(status: number, body: unknown): Response {

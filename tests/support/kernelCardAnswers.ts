@@ -1,5 +1,5 @@
 // The kernel's check of a `card_answer` event's typed part, COPIED from
-// `middleware/src/channels/questionCard.ts` (byte5ai/omadia#2089, PR #2105).
+// `middleware/src/channels/questionCard.ts` (byte5ai/idaria#2089, PR #2105).
 //
 // The kernel refuses the whole event when `answers` is not in the contract's
 // form (unknown kind, missing value, two answers for one question, an id

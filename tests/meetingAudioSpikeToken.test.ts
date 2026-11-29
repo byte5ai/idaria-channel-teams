@@ -1,4 +1,4 @@
-// Spike A-S1 (byte5ai/omadia#584): token path for the agent's tenant user,
+// Spike A-S1 (byte5ai/idaria#584): token path for the agent's tenant user,
 // against a simulated Entra token endpoint and ACS identity service.
 import { after, before, describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';

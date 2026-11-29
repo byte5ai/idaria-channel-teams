@@ -3,13 +3,13 @@ import { strict as assert } from 'node:assert';
 
 import type { TurnContext } from 'botbuilder';
 
-import { parseCardReply, renderCardAsText } from '@omadia/channel-sdk';
+import { parseCardReply, renderCardAsText } from '@idaria/channel-sdk';
 import {
   createTeamsConversationSendAdapter,
   QUESTION_CARD_ANSWER_VERB,
   TeamsConversationReferenceCache,
   TeamsQuestionCards,
-} from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
 
 import type { CardQuestion, QuestionCard } from '../src/kernel-types.js';
 import {

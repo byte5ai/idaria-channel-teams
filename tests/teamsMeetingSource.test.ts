@@ -3,11 +3,11 @@ import { strict as assert } from 'node:assert';
 
 import type { TurnContext } from 'botbuilder';
 
-import { createTeamsMeetingSource, isTeamsMeetingChat, TeamsConversationReferenceCache } from '@omadia/channel-teams';
+import { createTeamsMeetingSource, isTeamsMeetingChat, TeamsConversationReferenceCache } from '@idaria/channel-teams';
 
 import { ANNA, GROUP_CHAT_ID, JONAS, MEETING_CHAT_ID, messageActivity, MIRA } from './support/teamsSimulation.js';
 
-// byte5ai/omadia#2043 §6.1, issue #44 — the capability snapshot.
+// byte5ai/idaria#2043 §6.1, issue #44 — the capability snapshot.
 
 function sourceWith(seen: { conversationId: string; personal?: boolean }[]): ReturnType<typeof createTeamsMeetingSource> {
   const refs = new TeamsConversationReferenceCache();

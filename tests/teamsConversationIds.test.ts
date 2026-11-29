@@ -7,9 +7,9 @@ import {
   isChannelConversationId,
   teamsTurnOrigin,
   threadRootMessageId,
-} from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
 
-// byte5ai/omadia#2043 — ids as captured live on 2026-11-18.
+// byte5ai/idaria#2043 — ids as captured live on 2026-11-18.
 const CHANNEL = '19:fdsWodnEDi7J3FI5tgPf1_4KxrURUShMFpNJrmcN8ns1@thread.tacv2';
 const THREAD = `${CHANNEL};messageid=1795023950656`;
 const MEETING_CHAT = '19:meeting_Mzc1OTg2YjctYmNkMC00Nzk4LTk3MjQtN2M1Y2M5NmU1MDlh@thread.v2';

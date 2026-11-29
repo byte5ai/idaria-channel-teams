@@ -10,7 +10,7 @@
 // THE TABLE is `teams_question_cards`, next to `teams_conversation_refs` on
 // the same pool. Unlike that one (a kernel migration), this table is the
 // plugin's own: `migrations/0001_question_cards.sql`, applied by the kernel
-// under the granted `permissions.sql` (omadia#838). The same DDL also runs
+// under the granted `permissions.sql` (idaria#838). The same DDL also runs
 // idempotently on first use, a no-op after the migration, for kernels that
 // run no channel migrations.
 //
@@ -60,7 +60,7 @@ const PURGE_INTERVAL_MS = 60 * 60 * 1000;
 /**
  * The table, as `migrations/0001_question_cards.sql` creates it. The kernel applies that
  * file before activate() when the operator granted `permissions.sql`
- * (omadia#838). The statements also run at first use, as a no-op after the
+ * (idaria#838). The statements also run at first use, as a no-op after the
  * migration, so a kernel that runs no channel migrations keeps working.
  * `tests/sqlMigrations.test.ts` keeps both equal.
  */

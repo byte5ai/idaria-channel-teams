@@ -1,5 +1,5 @@
 // Simulated Bot Framework transport for the native-facilitator tests
-// (byte5ai/omadia#2043, issues #43 / #44).
+// (byte5ai/idaria#2043, issues #43 / #44).
 //
 // There is no Teams test tenant. The activities below follow the payload
 // shapes Microsoft documents for the Teams channel (field names, id prefixes,
@@ -10,8 +10,8 @@
 
 import type { Activity, TurnContext } from 'botbuilder';
 
-import { TeamsBot, TeamsConversationMessages } from '@omadia/channel-teams';
-import type { TeamsMeetingSessions } from '@omadia/channel-teams';
+import { TeamsBot, TeamsConversationMessages } from '@idaria/channel-teams';
+import type { TeamsMeetingSessions } from '@idaria/channel-teams';
 import type { ConversationMessageEvent } from '../../src/kernel-types.js';
 
 export const TENANT_ID = '72f988bf-86f1-41af-91ab-2d7cd011db47';

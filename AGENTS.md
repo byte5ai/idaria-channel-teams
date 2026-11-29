@@ -14,10 +14,10 @@ Rules for agents working in this repository.
 
 ## Decisions
 
-### Bot reactions (spec 2043 §5.14, omadia ADR 0027)
+### Bot reactions (spec 2043 §5.14, idaria ADR 0027)
 
 `react` is implemented and `supports.reactions: true` is declared
-(`@omadia/channel-sdk` 0.3.9, `@omadia/plugin-api` 1.82.0).
+(`@idaria/channel-sdk` 0.3.9, `@idaria/plugin-api` 1.82.0).
 
 - Platform route: Bot Connector
   `PUT {serviceUrl}/v3/conversations/{conversationId}/activities/{activityId}/reactions/{reactionType}`,

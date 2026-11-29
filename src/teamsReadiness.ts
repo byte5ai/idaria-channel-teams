@@ -1,4 +1,4 @@
-// Readiness check for native facilitators (byte5ai/omadia#2043 §6.2, issue
+// Readiness check for native facilitators (byte5ai/idaria#2043 §6.2, issue
 // #43): can THIS bot moderate THIS conversation?
 //
 //   installed           an installation row for the bot's Teams app exists in

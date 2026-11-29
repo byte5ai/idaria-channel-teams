@@ -14,9 +14,9 @@ import {
   TeamsConversationReferenceCache,
   TeamsGraphResolver,
   TeamsMeetingSessions,
-} from '@omadia/channel-teams';
-import type { TeamsSessionEvent } from '@omadia/channel-teams';
-import type { StoredMeetingState, TeamsConversationRefPersistence, TeamsMeetingStatePersistence } from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
+import type { TeamsSessionEvent } from '@idaria/channel-teams';
+import type { StoredMeetingState, TeamsConversationRefPersistence, TeamsMeetingStatePersistence } from '@idaria/channel-teams';
 
 import {
   ANNA,
@@ -56,7 +56,7 @@ function channelConversationIdOf(origin: unknown): string | undefined {
 }
 
 /**
- * The contract scenarios of byte5ai/omadia#2043 §6.2 and issues #43 / #44,
+ * The contract scenarios of byte5ai/idaria#2043 §6.2 and issues #43 / #44,
  * end to end through the real bot, adapters and providers.
  *
  * THERE IS NO TEAMS TEST TENANT. Bot Framework, the Bot Connector and Graph

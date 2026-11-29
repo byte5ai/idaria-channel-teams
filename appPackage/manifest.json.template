@@ -41,8 +41,8 @@
   ],
   "staticTabs": [
     {
-      "entityId": "omadia-hub",
-      "name": "Omadia Hub",
+      "entityId": "idaria-hub",
+      "name": "idaria Hub",
       "contentUrl": "{{TAB_BASE_URL}}/hub",
       "websiteUrl": "{{TAB_BASE_URL}}/hub",
       "scopes": [
@@ -69,7 +69,7 @@
     "activityTypes": [
       {
         "type": "pluginEvent",
-        "description": "Notification from an Omadia plugin",
+        "description": "Notification from an idaria plugin",
         "templateText": "{pluginId}: {title}"
       }
     ]

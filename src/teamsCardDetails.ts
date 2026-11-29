@@ -1,4 +1,4 @@
-import { answerDetailsText, type AnswerDetails } from '@omadia/channel-sdk';
+import { answerDetailsText, type AnswerDetails } from '@idaria/channel-sdk';
 
 /**
  * The one collapsed "Details" element of an answer card (spec 2042 §5.14,

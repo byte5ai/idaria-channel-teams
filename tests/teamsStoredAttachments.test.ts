@@ -1,9 +1,9 @@
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 
-import { toStoredTurnAttachments, topicDecisionUploads } from '@omadia/channel-teams';
+import { toStoredTurnAttachments, topicDecisionUploads } from '@idaria/channel-teams';
 
-// omadia#1962 (ADR-0178): the kernel ingests storage keys only from the
+// idaria#1962 (ADR-0178): the kernel ingests storage keys only from the
 // structured `storedAttachments` field, never from the `[attachments-info]`
 // text. The bot states exactly what it persisted from the activity.
 
@@ -50,7 +50,7 @@ describe('toStoredTurnAttachments', () => {
   });
 });
 
-// omadia#2304: a message that triggered the topic card keeps its uploads on the
+// idaria#2304: a message that triggered the topic card keeps its uploads on the
 // server-side pending entry; the click's turn gets them, never from the card.
 describe('topicDecisionUploads', () => {
   const upload = {

@@ -9,8 +9,8 @@ import {
   MEETING_PARTICIPANT_RSC_PERMISSION,
   TeamsConversationReferenceCache,
   TeamsMeetingSessions,
-} from '@omadia/channel-teams';
-import type { TeamsSessionEvent } from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
+import type { TeamsSessionEvent } from '@idaria/channel-teams';
 
 import {
   ANNA,
@@ -27,7 +27,7 @@ import {
   simulatedBot,
 } from './support/teamsSimulation.js';
 
-// byte5ai/omadia#2043 §6.3, issue #44 — meeting lifecycle and participant
+// byte5ai/idaria#2043 §6.3, issue #44 — meeting lifecycle and participant
 // events. Payload shapes follow Microsoft Learn "meeting-apps-apis"; none of
 // it was observed on a live tenant.
 

@@ -1,4 +1,4 @@
-// Spike S3' / attribution T1 (byte5ai/omadia#584, omadia ADR-0287): attribute
+// Spike S3' / attribution T1 (byte5ai/idaria#584, idaria ADR-0287): attribute
 // a transcript segment of the MIXED meeting stream to a participant, from the
 // SDK's dominant-speaker changes.
 //

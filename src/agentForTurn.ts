@@ -20,7 +20,7 @@ import type { AgentSpeaker, ChatAgent, SystemNotice } from './kernel-types.js';
  * order it always had. Kept as a pure function so the rule is testable
  * without a Bot-Framework adapter, and so it has one place to be read.
  *
- * Contract of the management layer (byte5ai/omadia#2055, spec 2042 INV-7):
+ * Contract of the management layer (byte5ai/idaria#2055, spec 2042 INV-7):
  * there is no fallback agent. A key yields `bound` (an agent answers) or
  * `reject`, and BOTH carry a `chatAgent`: the management layer, which handles
  * `/agent`, `/agents` and, on `reject`, answers with the `notice` as `system`.

@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { Attachment } from 'botbuilder';
-import type { TigrisStore } from '@omadia/diagrams';
+import type { TigrisStore } from '@idaria/diagrams';
 import { signAttachmentUrl } from './attachmentSigning.js';
-import type { GraphClient } from '@omadia/integration-microsoft365';
+import type { GraphClient } from '@idaria/integration-microsoft365';
 import { bareConversationId, isChannelConversationId, threadRootMessageId } from './teamsConversationIds.js';
 
 /**

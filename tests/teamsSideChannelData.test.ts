@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 
-import { buildAnswerCard } from '@omadia/channel-teams';
+import { buildAnswerCard } from '@idaria/channel-teams';
 
 import { readSideChannelData, SIDE_CHANNEL_MAX_ROWS } from '../src/teamsSideChannelData.js';
 import { ANNA, messageActivity, MIRA, SimulatedKernel, simulatedBot } from './support/teamsSimulation.js';

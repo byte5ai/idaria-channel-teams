@@ -8,7 +8,7 @@
 //   - an emitted message or session event is accepted only when its
 //     `channelId` and `channelType` belong to the plugin that emits it.
 
-import type { CoreApi } from '@omadia/channel-sdk';
+import type { CoreApi } from '@idaria/channel-sdk';
 
 import type { TeamsOpenDirectConversation, TeamsProactiveSend } from './messagesRouter.js';
 import {

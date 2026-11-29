@@ -7,7 +7,7 @@
  * Teams clears the typing indicator after a few seconds, so it is renewed every
  * {@link TEAMS_TYPING_INTERVAL_MS}.
  *
- * Reply window (byte5ai/omadia-channel-teams#42, decided): the Bot Framework
+ * Reply window (byte5ai/idaria-channel-teams#42, decided): the Bot Framework
  * answers an inbound activity's HTTP request within about 15 seconds, and the
  * live turn context is only good for that request. A card click is therefore
  * already detached and continues proactively. A message turn that outlives
@@ -19,7 +19,7 @@
  */
 
 import { ActivityTypes, type TurnContext } from 'botbuilder';
-import { DEFAULT_PACE_PROFILE, type ChannelPaceProfile, type PaceHooks } from '@omadia/channel-sdk';
+import { DEFAULT_PACE_PROFILE, type ChannelPaceProfile, type PaceHooks } from '@idaria/channel-sdk';
 
 export const TEAMS_TYPING_INTERVAL_MS = 5_000;
 /** The Bot Framework's reply window for an inbound activity. */

@@ -1,6 +1,6 @@
 # Meeting audio: spike results S1', S4', A-S1, S3'
 
-Spikes for byte5ai/omadia#584, gating omadia ADR-0287 (Proposed). The owner approved
+Spikes for byte5ai/idaria#584, gating idaria ADR-0287 (Proposed). The owner approved
 these four spikes on 2026-11-27 and nothing else. No production code and no licence
 decision. For the live runs the owner approved one test user in the byte5 tenant (see
 "Live runs" below). Code: [`spikes/meeting-audio/`](../spikes/meeting-audio/README.md).
@@ -82,7 +82,7 @@ When UDP is blocked, the SDK falls back to TCP. Microsoft calls that a last reso
 ```sh
 B64=$(base64 -i spikes/meeting-audio/webrtc-egress/probe.mjs | tr -d '\n')
 fly ssh console -a odoo-bot-harness -C "sh -c 'echo $B64 | base64 -d > /tmp/p.mjs && node /tmp/p.mjs; rm /tmp/p.mjs'"
-az vm run-command invoke -g RG-OMADIA-PROD-WEU -n vm-omadia-prod-weu --command-id RunShellScript \
+az vm run-command invoke -g RG-IDARIA-PROD-WEU -n vm-idaria-prod-weu --command-id RunShellScript \
   --scripts "echo $B64 | base64 -d > /tmp/p.mjs && node /tmp/p.mjs; rm /tmp/p.mjs"
 ```
 
@@ -140,7 +140,7 @@ The prototype is `spikes/meeting-audio/src/participantIdentity.ts` and `speakerA
 **Set up**, all marked as spike and to be removed afterwards:
 
 - **Cloud-only test user**, with one unused Teams (EEA) seat (service plan `TEAMS1`). Nothing was bought.
-- **App registration** "omadia meeting-audio spike (#584)": a single-tenant public client with `Teams.ManageCalls` and `Teams.ManageChats`. Consent is per user (`consentType: Principal`) for the test user only, not tenant-wide.
+- **App registration** "idaria meeting-audio spike (#584)": a single-tenant public client with `Teams.ManageCalls` and `Teams.ManageChats`. Consent is per user (`consentType: Principal`) for the test user only, not tenant-wide.
 - **ACS resource** with data location Europe, in its own resource group.
 - **Secrets** (password, ACS key, refresh token, ACS token) live only in the operator's macOS keychain. `sidecar/live-token.ts` reads and writes them there.
 

@@ -1,4 +1,4 @@
-// Spike S1' (byte5ai/omadia#584, omadia ADR-0287): the localhost hand-off
+// Spike S1' (byte5ai/idaria#584, idaria ADR-0287): the localhost hand-off
 // between the headless-Chromium sidecar and the plugin.
 //
 // SPIKE CODE, not wired. The sidecar (spikes/meeting-audio/sidecar) captures

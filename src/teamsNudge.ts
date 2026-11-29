@@ -1,6 +1,6 @@
 import { CardFactory, type Attachment } from 'botbuilder';
 
-import type { ParsedNudge } from '@omadia/plugin-api';
+import type { ParsedNudge } from '@idaria/plugin-api';
 
 /**
  * Palaia Phase 8 (OB-77 Slice 4) — Teams Adaptive-Card builder for

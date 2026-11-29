@@ -1,6 +1,6 @@
 # Teams APIs for native facilitators: chat, direct messages and meetings
 
-Evaluation for byte5ai/omadia-channel-teams#43 and #44 (epic byte5ai/omadia#2043,
+Evaluation for byte5ai/idaria-channel-teams#43 and #44 (epic byte5ai/idaria#2043,
 kernel spec §6.1 to §6.3): which Teams API delivers which input or output to a
 facilitator, and what this plugin implements in 0.36.x.
 
@@ -25,7 +25,7 @@ statement carries one label:
 |---|---|
 | With RSC `ChatMessage.Read.Chat` a bot receives "all user messages in the group chat where the app is installed"; with `ChannelMessage.Read.Group` those of the team's channels. | Docs [D1] |
 | Non-mention messages arrive today: 97 `drop non-mention … type=groupChat` log lines in 100 minutes against 7 mention turns. | Live |
-| Every chat with an omadia agent app shows the grants `ChatMessage.Read.Chat`, `ChatMember.Read.Chat`, `TeamsActivity.Send.Chat` for that app. The age of the chat does not matter, the install does. | Live |
+| Every chat with an idaria agent app shows the grants `ChatMessage.Read.Chat`, `ChatMember.Read.Chat`, `TeamsActivity.Send.Chat` for that app. The age of the chat does not matter, the install does. | Live |
 | Channel delivery: a message without mention in a team channel reached the bot two seconds later (`drop non-mention … type=channel`). The team shows the grants `ChannelMessage.Read.Group` and `TeamsActivity.Send.Group` for the app; an install through the Teams app dialog granted them without a separate consent step. | Docs [D1]; **Live** (M1 done) |
 | A 1:1 between two people with an agent app (`19:…@unq.gbl.spaces`, Graph `chatType: oneOnOne`) arrives as `conversationType=groupChat`. | Live |
 | Only user messages are delivered. Messages written by other bots never are, also with RSC. | Docs [D1][D5]; Live (after each of 7 bot replies no other bot logged anything) |
@@ -111,7 +111,7 @@ the channel. Each read logs one `[teams-roster] roster …` line with the outcom
 *Simulated* for the status logic. *Docs* and *SDK type* for the fields; which of them a
 real tenant fills was **not** captured.
 
-**Status** (kernel spec B §5.5, byte5ai/omadia#2091). `getRoster(conversationId,
+**Status** (kernel spec B §5.5, byte5ai/idaria#2091). `getRoster(conversationId,
 { asChannelKey, fresh })` answers with:
 
 | `status` | Meaning | `participants` | `partial` |
@@ -301,7 +301,7 @@ for a diagnosis, not for normal operation.
 
 *Docs* and *Simulated*. Nothing here was seen in a Teams client; the open points are
 the items Q1 to Q13 in `facilitator-live-verification.md`. Design: task note "Design:
-questionnaire cards in Teams" (2026-11-19); kernel spec B §6.1 and byte5ai/omadia#2089.
+questionnaire cards in Teams" (2026-11-19); kernel spec B §6.1 and byte5ai/idaria#2089.
 
 **What a card is.** The engine sends `TargetedMessage.card` (a `QuestionCard`: id,
 proposal id and version, title, one to five questions, closing time). The adapter posts

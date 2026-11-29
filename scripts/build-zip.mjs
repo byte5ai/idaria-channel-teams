@@ -14,12 +14,12 @@
  *
  * ## Why it does NOT bundle, unlike the Telegram connector's build-zip
  *
- * `omadia-channel-telegram` esbuild-bundles `src/plugin.ts` into a single
- * `dist/plugin.js`, because it pulls in dependencies the Omadia host does not
+ * `idaria-channel-telegram` esbuild-bundles `src/plugin.ts` into a single
+ * `dist/plugin.js`, because it pulls in dependencies the idaria host does not
  * ship. This connector deliberately keeps plain `tsc` output and ships `dist/`
  * as-is: `botbuilder` and friends are resolved from the host's own
  * `node_modules` at runtime, exactly as every previously published
- * `@omadia/channel-teams` release did. Bundling here would change dependency
+ * `@idaria/channel-teams` release did. Bundling here would change dependency
  * resolution for a connector that has been installed in production for months,
  * which is not something a packaging script should decide.
  *
@@ -27,7 +27,7 @@
  *
  * The archive root holds `manifest.yaml`, `package.json` and `dist/` directly —
  * no wrapping `<id>-<version>-package/` directory. This matches every
- * `@omadia/channel-teams` ZIP published so far (verified against the live
+ * `@idaria/channel-teams` ZIP published so far (verified against the live
  * 0.12.7 artifact). The Telegram script nests its payload one level deeper; the
  * two shapes are not interchangeable, so this one is pinned to what the hub has
  * always received from this connector.
@@ -42,7 +42,7 @@ const pkgRoot = process.cwd();
 /** Everything the host needs at runtime. `node_modules` must never be in here. */
 const REQUIRED_FILES = ['manifest.yaml'];
 // `appPackage/` is the versioned Teams app-package template (#19, epic
-// byte5ai/omadia#860 W0): the middleware's per-agent ZIP generator reads it
+// byte5ai/idaria#860 W0): the middleware's per-agent ZIP generator reads it
 // out of the INSTALLED plugin, so a release artifact without it would leave
 // the provisioner with nothing to render. Required, not optional — a template
 // that silently drops out of the ZIP is exactly the unversioned manual

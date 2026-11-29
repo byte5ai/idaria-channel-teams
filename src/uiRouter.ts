@@ -5,7 +5,7 @@ import {
   renderRoute,
   safe,
   withIframeSafeHeaders,
-} from '@omadia/plugin-ui-helpers';
+} from '@idaria/plugin-ui-helpers';
 
 
 /**
@@ -86,7 +86,7 @@ export interface TeamsCatalogRouterOptions {
 }
 
 /** Shape the kernel's `auth:'teams-sso'` mode leaves on the request
- *  (`TeamsSsoUser` in `@omadia/plugin-api` >= 1.51.0). Declared locally so
+ *  (`TeamsSsoUser` in `@idaria/plugin-api` >= 1.51.0). Declared locally so
  *  the guard below compiles against older plugin-api typings too. */
 interface TeamsSsoRequest {
   teamsSsoUser?: unknown;
@@ -103,7 +103,7 @@ const TEAMS_JS_URL =
  */
 function catalogLoaderJs(catalogUrl: string): string {
   return `
-    var omadiaLoadCatalog = function () {
+    var idariaLoadCatalog = function () {
       var sdk = new Promise(function (resolve, reject) {
         var s = document.createElement('script');
         s.src = ${JSON.stringify(TEAMS_JS_URL)};
@@ -138,8 +138,8 @@ function catalogLoaderJs(catalogUrl: string): string {
         });
       });
     };
-    var omadiaShowError = function (err) {
-      var box = document.getElementById('omadia-status');
+    var idariaShowError = function (err) {
+      var box = document.getElementById('idaria-status');
       if (box) box.textContent = (err && err.message) || String(err);
     };
   `;
@@ -158,7 +158,7 @@ function catalogLoaderJs(catalogUrl: string): string {
  *                     `pages.config.setConfig({ contentUrl, entityId })`
  *                     when the user picks a target route + clicks Save.
  *
- * Teams iframes these pages without the omadia session cookie and without a
+ * Teams iframes these pages without the idaria session cookie and without a
  * bearer, so they are DATA-FREE shells: this factory has no access to the
  * catalogue at all. They fetch it from {@link createTeamsCatalogRouter}.
  */
@@ -176,8 +176,8 @@ export function createTeamsUiShellRouter(
         (function () {
           ${catalogLoaderJs(catalogUrl)}
           var render = function (result) {
-            var status = document.getElementById('omadia-status');
-            var list = document.getElementById('omadia-hub-list');
+            var status = document.getElementById('idaria-status');
+            var list = document.getElementById('idaria-hub-list');
             if (result.routes.length === 0) {
               status.textContent = 'No plugin UIs registered yet.';
               return;
@@ -206,7 +206,7 @@ export function createTeamsUiShellRouter(
               list.appendChild(li);
             });
           };
-          var start = function () { omadiaLoadCatalog().then(render, omadiaShowError); };
+          var start = function () { idariaLoadCatalog().then(render, idariaShowError); };
           if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', start);
           } else {
@@ -215,7 +215,7 @@ export function createTeamsUiShellRouter(
         })();
       `;
       return htmlDoc({
-        title: 'Omadia — Plugin Hub',
+        title: 'idaria — Plugin Hub',
         // Self-filling: refresh every minute so newly-installed plugin
         // uiRoutes appear in the hub without a manual reload.
         refreshSeconds: 60,
@@ -234,9 +234,9 @@ export function createTeamsUiShellRouter(
                 channel-teams build 0.5.0
               </p>
             </header>
-            <p id="omadia-status" class="text-sm text-slate-500">Loading…</p>
+            <p id="idaria-status" class="text-sm text-slate-500">Loading…</p>
             <ul
-              id="omadia-hub-list"
+              id="idaria-hub-list"
               class="grid grid-cols-2 gap-3"
               data-testid="hub-list"
             ></ul>
@@ -249,7 +249,7 @@ export function createTeamsUiShellRouter(
     }),
   );
 
-  // byte5ai/omadia#2312 (omadia ADR-0301) — the Teams dialog behind the
+  // byte5ai/idaria#2312 (idaria ADR-0301) — the Teams dialog behind the
   // "Connect" button of an answer that needed a per-user MCP connection. It
   // holds no data and no secret: the kernel starts and completes the flow
   // only with this person's Teams SSO token, so the page is a public shell.
@@ -270,11 +270,11 @@ export function createTeamsUiShellRouter(
             notPerson: 'Your account is not in this instance\'s directory. Please contact your operator.',
             failed: 'The connection failed: ', outside: 'Open this page inside Microsoft Teams.'
           };
-          var status = function (m) { document.getElementById('omadia-status').textContent = m; };
+          var status = function (m) { document.getElementById('idaria-status').textContent = m; };
           var q = new URLSearchParams(location.search);
           var server = q.get('server') || '';
           var name = q.get('name') || server;
-          document.getElementById('omadia-server').textContent = name;
+          document.getElementById('idaria-server').textContent = name;
           var api = '/api/v1/directory/connect/mcp/';
           var post = function (t, path, body) {
             return t.authentication.getAuthToken().then(function (token) {
@@ -315,11 +315,11 @@ export function createTeamsUiShellRouter(
         })();
       `;
       return htmlDoc({
-        title: 'Omadia — Connect',
+        title: 'idaria — Connect',
         body: html`
           <main class="max-w-md mx-auto p-6 space-y-4">
-            <h1 class="text-xl font-semibold tracking-tight" id="omadia-server"></h1>
-            <p id="omadia-status" class="text-sm text-slate-600"></p>
+            <h1 class="text-xl font-semibold tracking-tight" id="idaria-server"></h1>
+            <p id="idaria-status" class="text-sm text-slate-600"></p>
             <script>
               ${safe(connectJs)}
             </script>
@@ -339,7 +339,7 @@ export function createTeamsUiShellRouter(
           var tabConfigChoices = ${tabConfigChoices.toString()};
           var start = function () {
             var select = document.getElementById('tab-config-select');
-            omadiaLoadCatalog().then(function (result) {
+            idariaLoadCatalog().then(function (result) {
               var t = result.teams;
               var choices = tabConfigChoices(result.routes, ${JSON.stringify(hubUrl)});
               choices.forEach(function (c) {
@@ -351,7 +351,7 @@ export function createTeamsUiShellRouter(
               });
               // Only the overview is on offer: say so instead of showing a
               // lone entry without explanation.
-              document.getElementById('omadia-status').textContent =
+              document.getElementById('idaria-status').textContent =
                 choices.length === 1
                   ? 'This agent has no plugin surfaces yet. You can pin the plugin overview, or close this dialog.'
                   : '';
@@ -382,7 +382,7 @@ export function createTeamsUiShellRouter(
               select.addEventListener('change', function () {
                 t.pages.config.setValidityState(Boolean(select.value));
               });
-            }, omadiaShowError);
+            }, idariaShowError);
           };
           if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', start);
@@ -393,7 +393,7 @@ export function createTeamsUiShellRouter(
       `;
 
       return htmlDoc({
-        title: 'Omadia — Configure Tab',
+        title: 'idaria — Configure Tab',
         body: html`
           <main class="max-w-md mx-auto p-6 space-y-4">
             <header>
@@ -406,7 +406,7 @@ export function createTeamsUiShellRouter(
                 this team or chat; you can close this dialog without saving.
               </p>
             </header>
-            <p id="omadia-status" class="text-sm text-slate-500">Loading…</p>
+            <p id="idaria-status" class="text-sm text-slate-500">Loading…</p>
             <form id="tab-config-form" class="space-y-3">
               <label class="block text-sm font-medium" for="tab-config-select">
                 Target route
@@ -447,7 +447,7 @@ export function createTeamsCatalogRouter(opts: TeamsCatalogRouterOptions): Route
   const origin = opts.webUiOrigin ?? '';
 
   /**
-   * pluginId in the catalog is the full agentId (e.g. `@omadia/foo`),
+   * pluginId in the catalog is the full agentId (e.g. `@idaria/foo`),
    * but plugins mount their routers under `/p/<name-without-namespace>`
    * (e.g. `/p/foo`). Strip the leading `@<scope>/` so the rendered URL
    * matches the actual HTTP mount. Plugins on the #1620 Teams-tab pattern

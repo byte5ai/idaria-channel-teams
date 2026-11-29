@@ -11,7 +11,7 @@ import {
   createTeamsReadinessProvider,
   TeamsConversationReferenceCache,
   TeamsGraphResolver,
-} from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
 
 import {
   ANNA,
@@ -29,7 +29,7 @@ import {
   type SimBot,
 } from './support/teamsSimulation.js';
 
-// byte5ai/omadia#2043 §6.2, issue #43 — readiness: installation row, RSC
+// byte5ai/idaria#2043 §6.2, issue #43 — readiness: installation row, RSC
 // grant, can post. Graph is simulated with the row shapes read from the byte5
 // tenant; the calls run with the INSTANCE's Graph client, never a bot's own.
 
@@ -349,7 +349,7 @@ describe('#43 readiness provider', () => {
     // The team id rides in the stored row only; the reference handed to the
     // Bot Framework is a plain one.
     const loaded = await after.refs.getOrLoad(CHANNEL_ID, MIRA.appId);
-    assert.equal(Object.keys(loaded?.ref ?? {}).some((key) => key.startsWith('omadia')), false);
+    assert.equal(Object.keys(loaded?.ref ?? {}).some((key) => key.startsWith('idaria')), false);
   });
 
   it('ignores a stored team id that is not an AAD group id', async () => {
@@ -361,7 +361,7 @@ describe('#43 readiness provider', () => {
           serviceUrl: 'https://smba.trafficmanager.net/emea/',
           conversation: { id: CHANNEL_ID },
           bot: { id: `28:${MIRA.appId}` },
-          omadiaTeamAadGroupId: '../users',
+          idariaTeamAadGroupId: '../users',
         },
         teamsType: 'channel',
         botAppId: MIRA.appId,

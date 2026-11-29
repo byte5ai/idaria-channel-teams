@@ -1,8 +1,8 @@
 import { afterEach, describe, it, mock } from 'node:test';
 import { strict as assert } from 'node:assert';
 
-import { paceAckText } from '@omadia/channel-sdk';
-import { SYSTEM_NOTICE_LABEL } from '@omadia/channel-teams';
+import { paceAckText } from '@idaria/channel-sdk';
+import { SYSTEM_NOTICE_LABEL } from '@idaria/channel-teams';
 
 import { NO_AGENT_FOR_CONVERSATION_TEXT } from '../src/teamsBot.js';
 
@@ -18,7 +18,7 @@ import {
 } from './support/teamsSimulation.js';
 
 /**
- * byte5ai/omadia#2055 / spec 2042 §5.3, INV-7 — Teams against the management
+ * byte5ai/idaria#2055 / spec 2042 §5.3, INV-7 — Teams against the management
  * layer's contract: `reject` carries the management layer's ChatAgent and a
  * `system` notice, `/agent` and `/agents` reach that ChatAgent as the whole
  * message, the sender is the one principal form of every channel, and the

@@ -1,15 +1,15 @@
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 
-import type { PaceClock } from '@omadia/channel-sdk';
-import { runPacedTurn } from '@omadia/channel-sdk';
-import { paceAckText } from '@omadia/channel-sdk';
+import type { PaceClock } from '@idaria/channel-sdk';
+import { runPacedTurn } from '@idaria/channel-sdk';
+import { paceAckText } from '@idaria/channel-sdk';
 import {
   RETIRED_CARD_ACTION_TEXT,
   SYSTEM_NOTICE_LABEL,
   TEAMS_PACE_PROFILE,
   teamsPaceHooks,
-} from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
 import type { TurnContext } from 'botbuilder';
 
 import {
@@ -22,7 +22,7 @@ import {
 } from './support/teamsSimulation.js';
 
 /**
- * byte5ai/omadia-channel-teams#42 — what a turn posts into Teams: the system
+ * byte5ai/idaria-channel-teams#42 — what a turn posts into Teams: the system
  * notice, the colleagues' contributions, `/agent <name>` passed through
  * untouched, a click on a retired button, and the pace of a long turn.
  */

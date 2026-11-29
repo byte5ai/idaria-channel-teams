@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert';
 
 import type { TurnContext } from 'botbuilder';
 
-import { PgTeamsConversationRefStore } from '@omadia/channel-teams';
+import { PgTeamsConversationRefStore } from '@idaria/channel-teams';
 import {
   attributeGroupMessage,
   createTeamsConversationSendAdapter,
@@ -11,8 +11,8 @@ import {
   createTeamsTargetedSendAdapter,
   TeamsConversationReferenceCache,
   toSdkConversationType,
-} from '@omadia/channel-teams';
-import type { TeamsRosterProvider } from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
+import type { TeamsRosterProvider } from '@idaria/channel-teams';
 import type { TeamsProactiveSend } from '../src/messagesRouter.js';
 import type { ChatParticipant } from '../src/kernel-types.js';
 
@@ -26,7 +26,7 @@ function fakeContext(input: { conversationId: string; teamsType?: string }): Tur
       serviceUrl: 'https://smba.example',
       conversation: { id: input.conversationId, ...(input.teamsType ? { conversationType: input.teamsType } : {}) },
       from: { id: '29:user', name: 'User' },
-      recipient: { id: '28:bot', name: 'Omadia' },
+      recipient: { id: '28:bot', name: 'idaria' },
     },
   } as unknown as TurnContext;
 }
@@ -56,7 +56,7 @@ describe('TeamsConversationReferenceCache', () => {
 
 const MEMBERS: ChatParticipant[] = [
   { channelUserId: '29:alice', aadObjectId: 'aad-alice', displayName: 'Alice', email: 'alice@co.com', userPrincipalName: 'alice@co.com' },
-  { channelUserId: '28:botapp', aadObjectId: null, displayName: 'Omadia', email: null, userPrincipalName: null },
+  { channelUserId: '28:botapp', aadObjectId: null, displayName: 'idaria', email: null, userPrincipalName: null },
 ];
 
 function rosterAdapterHarness(members: ChatParticipant[]): ReturnType<typeof createTeamsRosterAdapter> {

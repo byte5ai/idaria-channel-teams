@@ -1,4 +1,4 @@
-// Spike S3' (byte5ai/omadia#584, omadia ADR-0287): map a participant of a
+// Spike S3' (byte5ai/idaria#584, idaria ADR-0287): map a participant of a
 // Teams meeting, as the ACS Calling SDK names it, to the session roster.
 //
 // SPIKE CODE. Not wired into the plugin, not exported from the package
@@ -20,7 +20,7 @@
 //     stays in the call.
 //   - Sovereign clouds (`8:dod:`, `8:gcch:`) never match a public-cloud
 //     roster, even with the same oid.
-// Speech attributed this way is still unconfirmed (omadia ADR-0026): the
+// Speech attributed this way is still unconfirmed (idaria ADR-0026): the
 // mapping says who spoke, not who authored a decision.
 
 /** The identifier shapes of `@azure/communication-common` that a remote

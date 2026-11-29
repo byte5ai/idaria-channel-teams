@@ -9,7 +9,7 @@ import {
   parseAgentAppsRecheckValue,
   AGENT_APPS_RECHECK_VALUE_TYPE,
   TEAMS_CARD_CONTENT_TYPE,
-} from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
 import type { AgentAppInstallOutcome } from '../src/teamsAgentInstaller.js';
 
 const TEAM_ID = 'eeeeeeee-1111-2222-3333-ffffffffffff';

@@ -1,9 +1,9 @@
-# Teams app package template (epic byte5ai/omadia#860, W0)
+# Teams app package template (epic byte5ai/idaria#860, W0)
 
 Versioned template for the Microsoft Teams **app package** (`manifest.json` +
 icons) that used to live as an unversioned, hand-maintained artifact in the
 middleware deployment. It is the basis for the provisioner's manifest
-generator: the middleware's app-package ZIP generator (byte5ai/omadia#865)
+generator: the middleware's app-package ZIP generator (byte5ai/idaria#865)
 renders one package per agent identity by substituting the placeholders below
 and zipping the result together with a per-agent `color.png` / `outline.png`.
 
@@ -43,9 +43,9 @@ user-supplied text.
 | `{{DESCRIPTION_FULL}}` | `description.full` (≤ 4000 chars) | no default |
 | `{{ACCENT_COLOR}}` | `accentColor` | default `#714B67` |
 | `{{DEVELOPER_NAME}}` | `developer.name` | default `byte5` |
-| `{{DEVELOPER_WEBSITE_URL}}` | `developer.websiteUrl` | default `https://omadia.ai` |
-| `{{DEVELOPER_PRIVACY_URL}}` | `developer.privacyUrl` | default `https://omadia.ai/privacy` |
-| `{{DEVELOPER_TERMS_URL}}` | `developer.termsOfUseUrl` | default `https://omadia.ai/terms` |
+| `{{DEVELOPER_WEBSITE_URL}}` | `developer.websiteUrl` | default `https://idaria.ai` |
+| `{{DEVELOPER_PRIVACY_URL}}` | `developer.privacyUrl` | default `https://idaria.ai/privacy` |
+| `{{DEVELOPER_TERMS_URL}}` | `developer.termsOfUseUrl` | default `https://idaria.ai/terms` |
 | `{{COMMAND_LISTS}}` | `bots[0].commandLists` — **raw JSON array** | optional; default `[]` (agent-specific command lists are generator input) |
 | `{{TAB_BASE_URL}}` | `staticTabs[0].contentUrl` / `.websiteUrl` (`…/hub`), `configurableTabs[0].configurationUrl` (`…/tab-config`) — the plugin's web-ui surfaces from `src/uiRouter.ts` | deployment-specific, e.g. `https://middleware.example.com/p/channel-teams` |
 | `{{VALID_DOMAINS}}` | `validDomains` — **raw JSON array** | deployment-specific, e.g. `["middleware.example.com"]` — every host Teams may iframe |
@@ -111,7 +111,7 @@ working exactly as before.
 ## Icons
 
 `color.png` (192×192) and `outline.png` (32×32, transparent) are the default
-omadia icons, sized to the Teams requirements. A per-agent package replaces
+idaria icons, sized to the Teams requirements. A per-agent package replaces
 both files with the agent's own avatar assets (same names, same dimensions);
 `icons.color` / `icons.outline` in the manifest reference them by filename and
 never change.

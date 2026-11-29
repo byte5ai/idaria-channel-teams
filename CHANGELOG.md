@@ -1,15 +1,29 @@
 # Changelog
 
+## 0.49.0
+
+<!-- rebrand-keep:start -->
+### Product rename omadia -> idaria
+
+- The plugin id is now `@idaria/channel-teams` (was `@omadia/channel-teams`). Hard cut, no alias for the old id. `depends_on` names `@idaria/integration-microsoft365` (>= 0.13.0, the first release under the new id).
+- Dependencies moved from `@omadia/{plugin-api,channel-sdk,orchestrator,diagrams,plugin-ui-helpers,integration-microsoft365}` to `@idaria/*`; `tsconfig` paths, `scripts/typecheck-against-sdk.mjs` and the test bundle externals follow. The connector's types are read from `../idaria-m365-connector/dist`.
+- SQL ledger `plg_omadia_channel_teams_migrations` becomes `plg_idaria_channel_teams_migrations`. The tables (`teams_question_cards`, `teams_meeting_states`) carry no brand; the migration files are unchanged.
+- Persisted conversation references (`teams_conversation_refs.ref`) carry a channel's team under `idariaTeamAadGroupId` (was `omadiaTeamAadGroupId`). A row with the old key loses the team until the next activity in that channel rewrites it, unless the instance migration renames the key.
+- The MCP Connect card's action type is `idaria.mcp.connect` (was `omadia.mcp.connect`). A button on a card posted before the update opens the dialog "Diese Aktion ist nicht verfügbar."; the next answer that needs the connection posts a new card.
+<!-- rebrand-keep:end -->
+- Teams app package template: the personal tab is `idaria-hub` / "idaria Hub", the activity description and all names read idaria. Tenants see this only after the agent app packages are published again. `TEMPLATE_REVISION` stays 3: the permission set is unchanged.
+- Unchanged: routes (`/p/channel-teams/...`, `/api/teams/...`), setup fields, vault keys, card behaviour.
+
 ## 0.48.0
 
-- **Connect a per-user MCP server from Teams** (byte5ai/omadia#2312, omadia ADR-0301). When an
+- **Connect a per-user MCP server from Teams** (byte5ai/idaria#2312, idaria ADR-0301). When an
   answer reports `mcpConnectRequired` (channel-sdk 0.3.23), the bot posts a Connect card per
   server. Its button opens a Teams dialog (`task/fetch`) on `/p/channel-teams/connect`. That
   page gets the person's Teams SSO token, starts the flow at the kernel and opens the provider
   in Teams' authentication window. It then completes the flow with the same token. No link is
   posted. The card appears only when the deployment has an https public origin
   (`TEAMS_PUBLIC_BASE_URL`, `PUBLIC_BASE_URL` or `ATTACHMENT_PUBLIC_BASE_URL`).
-- **Directory source for the kernel** (byte5ai/omadia#2335, omadia ADR-0300). On kernels with
+- **Directory source for the kernel** (byte5ai/idaria#2335, idaria ADR-0300). On kernels with
   `CoreApi.registerDirectorySource` (channel-sdk 0.3.22) the plugin contributes the tenant's
   directory of people: Graph `GET /users/delta` under the default bot's registration
   (`User.Read.All`, the grant the people directory already asks for). Members only; guests and
@@ -17,7 +31,7 @@
   stored delta link is followed only on `graph.microsoft.com/v1.0/users/delta`. The kernel
   stores the people, syncs every 6 hours and deprovisions leavers. A refused registration is
   logged and does not stop the channel.
-- **Meeting-audio spikes, live results** (byte5ai/omadia#584, omadia ADR-0287).
+- **Meeting-audio spikes, live results** (byte5ai/idaria#584, idaria ADR-0287).
   - The headless sidecar joined a real Teams meeting as a test tenant user and captured
     about 179 s of audio in 182 s.
   - The stored refresh token produced ACS tokens with no person involved. An admin
@@ -26,7 +40,7 @@
   - New: `spikes/meeting-audio/sidecar/live-token.ts` (keychain-backed token helper) and
     `SPIKE_EVENTS=1` event output in `run.ts`. Still not compiled into `dist/`.
 
-- **Meeting-audio spikes S1', S4', A-S1, S3'** (byte5ai/omadia#584, omadia ADR-0287, Proposed).
+- **Meeting-audio spikes S1', S4', A-S1, S3'** (byte5ai/idaria#584, idaria ADR-0287, Proposed).
   Prototype code under `spikes/meeting-audio/` with results in `docs/meeting-audio-spikes.md`.
   None of it is compiled into `dist/` or the plugin zip, and the plugin's behaviour is unchanged.
   - S3': participant id to roster by Entra object id only, plus T1 attribution from
@@ -41,25 +55,25 @@
 
 ## 0.47.0
 
-- **Uploads of a message that triggers the topic-change card reach the click's turn** (byte5ai/omadia#2304,
+- **Uploads of a message that triggers the topic-change card reach the click's turn** (byte5ai/idaria#2304,
   ADR-0178). The bot keeps the files it stored with that message on the pending topic decision
-  (`PendingTopicDecision.storedAttachments`, `@omadia/channel-sdk` 0.3.21) and passes them as
+  (`PendingTopicDecision.storedAttachments`, `@idaria/channel-sdk` 0.3.21) and passes them as
   `storedAttachments` on the turn the continue/reset click starts, so the kernel binds and ingests
   them then. They come only from the server-side entry and only when the card names that very
   message; the card payload states no keys. After a bot restart the pending entry is gone and the
-  click runs without the files, as before. Needs `@omadia/channel-sdk` 0.3.21 for the type; an older
+  click runs without the files, as before. Needs `@idaria/channel-sdk` 0.3.21 for the type; an older
   kernel keeps the extra field on its in-memory entry as well.
 
 ## 0.46.0
 
-- **Database access is declared and granted** (byte5ai/omadia#838, ADR-0050). The channel resolved the kernel's `graphPool` only through a grandfather row in the kernel and created its two tables (`teams_question_cards`, `teams_meeting_states`) at runtime. The manifest now declares `permissions.sql` (ledger `plg_omadia_channel_teams_migrations`), the two tables come from `migrations/0001_question_cards.sql` and `0002_meeting_states.sql`, and the zip ships the directory. The operator grants it on the plugin page (`PUT /installed/@omadia/channel-teams/grants`); a kernel that runs channel migrations then applies them before `activate()`. The migrations use `IF NOT EXISTS`, so tables created at runtime by earlier versions are kept. The stores still run the same statements at first use (a no-op after the migration) for kernels that run no channel migrations; a test keeps them identical.
+- **Database access is declared and granted** (byte5ai/idaria#838, ADR-0050). The channel resolved the kernel's `graphPool` only through a grandfather row in the kernel and created its two tables (`teams_question_cards`, `teams_meeting_states`) at runtime. The manifest now declares `permissions.sql` (ledger `plg_idaria_channel_teams_migrations`), the two tables come from `migrations/0001_question_cards.sql` and `0002_meeting_states.sql`, and the zip ships the directory. The operator grants it on the plugin page (`PUT /installed/@idaria/channel-teams/grants`); a kernel that runs channel migrations then applies them before `activate()`. The migrations use `IF NOT EXISTS`, so tables created at runtime by earlier versions are kept. The stores still run the same statements at first use (a no-op after the migration) for kernels that run no channel migrations; a test keeps them identical.
 - **No grant, no crash.** When the kernel refuses `graphPool` because the grant is missing, the channel logs the remedy and runs without a database (question cards, meeting state and conversation references in memory) instead of failing to activate. That covers an instance where the kernel's grandfather row is gone before the operator granted the permission.
-- **Uploads reach the kernel as structured data (omadia #1962, ADR-0178).** Each file the bot
+- **Uploads reach the kernel as structured data (idaria #1962, ADR-0178).** Each file the bot
   persisted from the activity is passed as `storedAttachments` (`StoredTurnAttachment`,
-  `@omadia/channel-sdk` 0.3.16) on the turn input. The kernel ingests and binds storage keys
+  `@idaria/channel-sdk` 0.3.16) on the turn input. The kernel ingests and binds storage keys
   only from that field; it no longer parses the `[attachments-info]` block, which stays in the
   message as information for the model (storage keys for `read_attachment` and the brand-asset
-  convention). Needs a kernel with omadia #1960/#1962; on an older kernel the extra field is
+  convention). Needs a kernel with idaria #1960/#1962; on an older kernel the extra field is
   ignored and the text block still works as before.
 - Not carried: uploads of a message that first triggers the topic-change card. The card's
   continue/reset click re-sends only the text, so those files are not auto-ingested; resend them
@@ -68,7 +82,7 @@
 ## 0.45.1
 
 - **`@anthropic-ai/sdk` peer and dev dependency raised to `^1.12.0`.** The kernel moved to
-  SDK 1.12 (omadia #2167, API version 2026-10-21); the old `^0.88.0` peer range no longer
+  SDK 1.12 (idaria #2167, API version 2026-10-21); the old `^0.88.0` peer range no longer
   matched the SDK the host provides. The plugin makes no direct SDK calls (no `messages.create`,
   no sampling parameters, no auth headers), so no code changes; the dist output does not
   import the SDK.
@@ -127,13 +141,13 @@
   ask Graph and log again. Other errors are logged as before.
 
 - **`TurnOrigin.replyToMessageId` on 1:1 turns** (channel-sdk 0.3.11, kernel
-  byte5ai/omadia#2157, declared structurally until the SDK has it). A private turn names the
+  byte5ai/idaria#2157, declared structurally until the SDK has it). A private turn names the
   message it replies to or quotes: the quoted reply's `itemid`, a `quotedReply` entity, or
   `replyToId`, read by the same `readQuoteInfo` as the message events. It is the activity id
   Teams gave that message, the id this plugin reports as `messageId` of its own sends, so a
   reply to a reminder DM matches the reminder. Group turns do not carry it.
 
-- **Multiple-answer polls are posted as text** (kernel byte5ai/omadia#2155, approval votes;
+- **Multiple-answer polls are posted as text** (kernel byte5ai/idaria#2155, approval votes;
   `multipleAnswers` read structurally, it is newer than the plugin-api 1.82 type). The poll
   card has one button per option and is single-answer: a click would replace a written
   multi-option ballot. A poll with `multipleAnswers: true` goes out as one text message
@@ -145,9 +159,9 @@
 - **Requires plugin-api 1.82.0** (`compat.core: ">=1.82.0 <2.0"`): the reaction contract
   this release implements.
 
-- **Bot reactions (spec 2043 §5.14, omadia #2061, ADR 0027).** The conversation send
+- **Bot reactions (spec 2043 §5.14, idaria #2061, ADR 0027).** The conversation send
   provider implements `react` and declares `supports.reactions: true`
-  (`@omadia/channel-sdk` 0.3.9, `@omadia/plugin-api` 1.82.0, kernel PR byte5ai/omadia#2151).
+  (`@idaria/channel-sdk` 0.3.9, `@idaria/plugin-api` 1.82.0, kernel PR byte5ai/idaria#2151).
   `acknowledge` becomes the Teams thumbs-up (`like`), set by the agent's own bot with
   `PUT {serviceUrl}/v3/conversations/{conversationId}/activities/{activityId}/reactions/like`
   on the Bot Connector
@@ -174,7 +188,7 @@
 
 ## 0.41.0
 
-Agents as colleagues (byte5ai/omadia#2042, issue #42, spec 2042 §3 INV-3/4/5/7, §5.3,
+Agents as colleagues (byte5ai/idaria#2042, issue #42, spec 2042 §3 INV-3/4/5/7, §5.3,
 §5.4, §5.8, §5.14). Needs kernel #2045, #2047, #2055, #2086 and #2087 (channel SDK of the
 S6 branch): `compat.core` is the placeholder `>=1.75.0 <2.0` (the plugin-api of the S6 kernel; the parent session confirms the number before publishing), the release version is set
 by the parent session. The routing contract below has no fallback for an older kernel.
@@ -346,7 +360,7 @@ by the parent session. The routing contract below has no fallback for an older k
 
 ## 0.39.0
 
-T2 of the spec alignment (byte5ai/omadia#2043, #2089, #2091): what the kernel's K4
+T2 of the spec alignment (byte5ai/idaria#2043, #2089, #2091): what the kernel's K4
 contracts need from Teams. Feature-detected; on a kernel without them nothing changes.
 
 - **Delivery per mode** (`conversationDelivery`, channel-sdk 0.3.5). The adapter asks
@@ -503,7 +517,7 @@ any text.
 
 ## 0.38.1
 
-Two checks against the kernel's final question card contract (byte5ai/omadia#2105).
+Two checks against the kernel's final question card contract (byte5ai/idaria#2105).
 
 - **`updateCard` touches only a question card the same bot posted.** The kernel keeps no
   record of posted cards and checks identity and subscription only. The adapter looked
@@ -524,7 +538,7 @@ Two checks against the kernel's final question card contract (byte5ai/omadia#210
 ## 0.38.0
 
 Question cards: votes and structured input in Teams as Adaptive Cards (kernel spec B
-§6.1, byte5ai/omadia#2089; design note "Design: questionnaire cards in Teams"). Additive:
+§6.1, byte5ai/idaria#2089; design note "Design: questionnaire cards in Teams"). Additive:
 the 0.36.0 poll and chat ballots work as before, and the plugin compiles against the
 channel-sdk of the kernel's main branch as well as the newer one. The contract types are
 mirrored in `kernel-types.ts` until the kernel publishes them.
@@ -561,7 +575,7 @@ message, the step-by-step questionnaire, an own-answer view that survives a rest
 
 ## 0.37.0
 
-Roster status as the kernel spec defines it (spec B §5.5, byte5ai/omadia#2091, issue
+Roster status as the kernel spec defines it (spec B §5.5, byte5ai/idaria#2091, issue
 #43). Independent of the kernel: every new field is additive, and the plugin compiles
 against the channel-sdk of the kernel's main branch (0.3.1) as well as the newer one.
 
@@ -591,8 +605,8 @@ Terminology (`docs/terminology.md` of the kernel), user-visible texts only:
 
 | Where | Before | Now |
 |---|---|---|
-| manifest description | "First-Class-Channel für Omadia" | "Kanal für omadia" |
-| setup guide, en | "Multiple bots"; "several Teams bots — one … per omadia agent" | "Several channel identities"; each bot is the **channel identity** of one agent |
+| manifest description | "First-Class-Channel für idaria" | "Kanal für idaria" |
+| setup guide, en | "Multiple bots"; "several Teams bots — one … per idaria agent" | "Several channel identities"; each bot is the **channel identity** of one agent |
 | setup guide, de | "Mehrere Bots" | "Mehrere Kanalidentitäten"; jeder Bot ist die **Kanalidentität** eines Agenten |
 | field label `teams_bots` | "Teams Bots (JSON)" | "Teams-Kanalidentitäten (Bots, JSON)" (en guide: "Teams channel identities (bots, JSON)") |
 | field help `teams_bots` | "Bot-Identitäten" | "Kanalidentitäten (ein Bot je Agent)" |
@@ -610,7 +624,7 @@ which are card texts in code and belong to a separate change.
 
 ## 0.36.6
 
-One AI marking per message (kernel byte5ai/omadia#2098, `@omadia/channel-sdk` 0.3.2). In
+One AI marking per message (kernel byte5ai/idaria#2098, `@idaria/channel-sdk` 0.3.2). In
 Teams that is always the "AI generated" label and never the disclosure sentence.
 **Install this before the kernel with #2098 is deployed**: without the declaration below
 that kernel adds the sentence to the first own-identity post, next to the label.
@@ -657,7 +671,7 @@ From the first live facilitation in a Teams meeting chat (2026-11-18).
 - **Roster as the asking agent's own bot.** The handshake's participant list was empty:
   the roster was looked up without a bot, i.e. as the instance's default bot, which is
   not in a facilitator's chat. `getRoster(conversationId, { asChannelKey })`
-  (`@omadia/channel-sdk` 0.3.2) now resolves the conversation reference of exactly that
+  (`@idaria/channel-sdk` 0.3.2) now resolves the conversation reference of exactly that
   bot and reads the members with that bot's credentials; `self` is that bot. A bot
   without a reference in the conversation gets `undefined`, never another bot's view.
   Without `asChannelKey` the behaviour is unchanged.
@@ -772,8 +786,8 @@ extension-less files, and the package contained `appPackage/TEMPLATE_REVISION`
 
 ## 0.36.0
 
-Native facilitators (byte5ai/omadia#2043; #43 and the baseline of #44). Needs the
-kernel with `@omadia/channel-sdk` 0.3.0 for the new behaviour; every kernel member is
+Native facilitators (byte5ai/idaria#2043; #43 and the baseline of #44). Needs the
+kernel with `@idaria/channel-sdk` 0.3.0 for the new behaviour; every kernel member is
 feature-detected, on an older kernel nothing changes.
 
 - **Every message in a moderated chat**: a bot that holds a message subscription for
@@ -858,7 +872,7 @@ feature-detected, on an older kernel nothing changes.
 ## 0.35.0
 
 Der Plugin-Katalog der Teams-Tabs läuft über den Kernel-Modus
-`auth: 'teams-sso'` (byte5ai/omadia#1620) statt über die eigene Token-Prüfung.
+`auth: 'teams-sso'` (byte5ai/idaria#1620) statt über die eigene Token-Prüfung.
 
 - **Router getrennt**: `/p/channel-teams/hub` und `/tab-config` sind
   datenfreie Hüllen mit `auth: 'public'` (`createTeamsUiShellRouter` — die
@@ -944,7 +958,7 @@ Buttons auf der Antwort-Card per Plugin-Einstellung ein- und ausschaltbar.
 ## 0.32.0
 
 Kein Fallback mehr auf den Default-Orchestrator ohne Plugin-Zuordnung
-(byte5ai/omadia#1598).
+(byte5ai/idaria#1598).
 
 - Wenn der Kernel-Resolver für einen Chat **keinen** Agenten liefert (er lehnt
   ab oder wirft), antwortete der Bot bisher über den `chatAgent@1`-Default. Der
@@ -959,8 +973,8 @@ Kein Fallback mehr auf den Default-Orchestrator ohne Plugin-Zuordnung
 
 ## 0.31.0
 
-Teams-Tabs laden wieder (Folge von byte5ai/omadia#1596 / #1608): Seit der Kernel
-`/p/…`-Routen mit `auth: 'session'` hinter die omadia-Session stellt, antworteten
+Teams-Tabs laden wieder (Folge von byte5ai/idaria#1596 / #1608): Seit der Kernel
+`/p/…`-Routen mit `auth: 'session'` hinter die idaria-Session stellt, antworteten
 `/p/channel-teams/hub` und `/tab-config` in Teams mit 401 — Teams lädt sie ohne
 unser Session-Cookie.
 
@@ -1001,7 +1015,7 @@ unser Session-Cookie.
 ## 0.30.0
 
 Antworten, die Privacy Shield server-seitig gerendert hat, tragen jetzt auch in
-Teams den Hinweis auf Originaldaten (Kernel-Seite: byte5ai/omadia #1402/#1407):
+Teams den Hinweis auf Originaldaten (Kernel-Seite: byte5ai/idaria #1402/#1407):
 
 - **„🗄 Originaldaten aus dem System“** als Chip in der Statuszeile der
   Antwort-Card, neben „✨ AI-generated“ und dem Verifier-Chip. Gleicher Wortlaut
@@ -1018,7 +1032,7 @@ Teams den Hinweis auf Originaldaten (Kernel-Seite: byte5ai/omadia #1402/#1407):
 ## 0.29.0
 
 Antwortumfang pro Turn: zwei Buttons auf der Antwort-Card (Phase 3 des
-Antwortumfangs; Kernel-Seite in byte5ai/omadia, nach #1369 und #1370):
+Antwortumfangs; Kernel-Seite in byte5ai/idaria, nach #1369 und #1370):
 
 - **„🔽 Kürzer“ / „🔼 Mehr Details“** stellen dieselbe Frage noch einmal, eine
   Stufe knapper bzw. ausführlicher auf der Skala `tldr · brief · standard ·
@@ -1043,7 +1057,7 @@ Antwortumfangs; Kernel-Seite in byte5ai/omadia, nach #1369 und #1370):
 ## 0.28.0
 
 Teams liefert die Anwesenden für das mitgliederbezogene Gedächtnis
-(byte5ai/omadia#1340, Kontextmodus `members`):
+(byte5ai/idaria#1340, Kontextmodus `members`):
 
 - **Der Roster gilt als vollständig**: `teamsBot.ts` reicht den
   Teilnehmer-Provider mit `completeRoster: true` an den Kernel. Erst damit
@@ -1065,7 +1079,7 @@ Teams liefert die Anwesenden für das mitgliederbezogene Gedächtnis
 ## 0.26.2
 
 Der Recheck-Klick nimmt sein Installationsziel nicht mehr aus der Karte
-(byte5ai/omadia#1030):
+(byte5ai/idaria#1030):
 
 - **`handleTeamsAgentAppsRecheck` leitet Team + Tenant nur noch aus der
   Submit-Activity ab** (`teamsBot.ts`). Der Zweig ist out-of-band — er
@@ -1090,7 +1104,7 @@ Der Recheck-Klick nimmt sein Installationsziel nicht mehr aus der Karte
 
 ## 0.26.1
 
-Routine-Smart-Card-Klicks tragen ihren Principal (byte5ai/omadia#1029):
+Routine-Smart-Card-Klicks tragen ihren Principal (byte5ai/idaria#1029):
 
 - **`actor` am `handleRoutineAction`-Aufruf** (`teamsBot.ts`, `plugin.ts`):
   Der Karten-Pfad wird out-of-band abgearbeitet und erreicht
@@ -1111,7 +1125,7 @@ Routine-Smart-Card-Klicks tragen ihren Principal (byte5ai/omadia#1029):
 
 ## 0.21.0
 
-Auto-Invite für Agenten-Apps (epic byte5ai/omadia#860, Wave W2 — Refs #20 #21
+Auto-Invite für Agenten-Apps (epic byte5ai/idaria#860, Wave W2 — Refs #20 #21
 #22):
 
 - **`teams_agent_apps[]` config surface** (`teamsAgentApps.ts`): JSON-Array
@@ -1160,10 +1174,10 @@ Auto-Invite für Agenten-Apps (epic byte5ai/omadia#860, Wave W2 — Refs #20 #21
 
 ## 0.20.0
 
-Multi-Bot-Fundament (epic byte5ai/omadia#860, Wave W0a — Refs #15 #16 #17 #18 #19):
+Multi-Bot-Fundament (epic byte5ai/idaria#860, Wave W0a — Refs #15 #16 #17 #18 #19):
 
 - **`teams_bots[]` config surface**: eine Plugin-Installation betreibt mehrere
-  Teams-Bots (eine Entra-App-Registration / ein Azure-Bot pro omadia-Agent).
+  Teams-Bots (eine Entra-App-Registration / ein Azure-Bot pro idaria-Agent).
   Jeder Eintrag: `{botSlug, appId, tenantId, appPasswordSecretRef, appType?,
   displayName?}`. Passwörter kommen ausschließlich als Vault-Secret-Referenz —
   inline `appPassword` wird hart abgelehnt. Slugs: `^[a-z0-9][a-z0-9-]{0,62}$`.
@@ -1184,7 +1198,7 @@ Multi-Bot-Fundament (epic byte5ai/omadia#860, Wave W0a — Refs #15 #16 #17 #18 
   zeigt, schlagen bei >1 Bot laut fehl statt unter fremder Identität
   zuzustellen (Single-Bot: Fallback für App-Registration-Rotation bleibt).
 - **Migration-Hinweis**: Die Cross-Bot-Isolation der Conversation-Refs braucht
-  die Kernel-Migration 0010 (byte5ai/omadia, `ADD COLUMN bot_app_id TEXT NOT
+  die Kernel-Migration 0010 (byte5ai/idaria, `ADD COLUMN bot_app_id TEXT NOT
   NULL DEFAULT ''` + Composite-PK). Auf Prä-0010-Kerneln degradiert der Store
   featuredetektiert auf das alte Single-Key-Verhalten; bei >1 konfiguriertem
   Bot warnt die Aktivierung laut. Der plugin-seitige Backfill ist idempotent
@@ -1200,13 +1214,13 @@ Multi-Bot-Fundament (epic byte5ai/omadia#860, Wave W0a — Refs #15 #16 #17 #18 
   (+ Icons + README) mit parametrisierten `developer.*`, `accentColor`,
   `commandLists` und dokumentierter JSON-Escaping-Pflicht; wird via
   `scripts/build-zip.mjs` ins Release-ZIP gestaged, damit der Provisioner
-  (byte5ai/omadia#865) das Template aus dem installierten Plugin rendert.
+  (byte5ai/idaria#865) das Template aus dem installierten Plugin rendert.
 - Fix: strip folded AI disclosure, gate Fresh Check on memoryUsed (#14).
 
 ## 0.19.1
 
 - Declare every capability this channel resolves through `ctx.services.get`
-  (omadia#838). `chatAgent@^1` stays under `requires:`; the thirteen further
+  (idaria#838). `chatAgent@^1` stays under `requires:`; the thirteen further
   names go under `optional_requires:`, which grants the same declaration the
   service gate asks for without adding an activation prerequisite. Retires the
-  `@omadia/channel-teams` row in `STANDALONE_LEGACY_SERVICE_GRANTS_2026_08_20`.
+  `@idaria/channel-teams` row in `STANDALONE_LEGACY_SERVICE_GRANTS_2026_08_20`.

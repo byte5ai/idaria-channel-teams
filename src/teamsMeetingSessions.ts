@@ -1,4 +1,4 @@
-// Meeting lifecycle and participant events (byte5ai/omadia#2043 §6.3, issue
+// Meeting lifecycle and participant events (byte5ai/idaria#2043 §6.3, issue
 // #44). Teams sends four `event` activities into the chat of a meeting:
 //
 //   application/vnd.microsoft.meetingStart            RSC OnlineMeeting.ReadBasic.Chat

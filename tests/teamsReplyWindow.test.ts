@@ -1,14 +1,14 @@
 import { afterEach, describe, it, mock } from 'node:test';
 import { strict as assert } from 'node:assert';
 
-import { paceAckText } from '@omadia/channel-sdk';
+import { paceAckText } from '@idaria/channel-sdk';
 
 import { TEAMS_REPLY_WINDOW_MS } from '../src/teamsPace.js';
 
 import { ANNA, messageActivity, MIRA, SimulatedKernel, simulatedBot } from './support/teamsSimulation.js';
 
 /**
- * Spec 2042 §6 criterion 10, byte5ai/omadia-channel-teams#42 — the reply
+ * Spec 2042 §6 criterion 10, byte5ai/idaria-channel-teams#42 — the reply
  * window. A message turn that outlives the Bot Framework's window is answered
  * as a follow-up on a proactive continuation of the conversation; a turn that
  * fails ends in a notice and never in silence.

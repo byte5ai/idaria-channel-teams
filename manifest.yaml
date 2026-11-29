@@ -1,16 +1,16 @@
 schema_version: "1"
 
 identity:
-  id: "@omadia/channel-teams"
+  id: "@idaria/channel-teams"
   name: "Microsoft Teams Channel"
-  version: "0.48.0"
+  version: "0.49.0"
   kind: "channel"
   domain: "channel.teams"
-  description: "Microsoft Teams als Kanal für omadia. Bot-Framework-Adapter, Adaptive-Card-Rendering, Roster + Mention-Resolution, Attachment-Persistenz mit HMAC-signiertem Proxy. Konsumiert den geteilten Graph-Client aus `@omadia/integration-microsoft365` für Attachment-Downloads + Roster-Lookups."
+  description: "Microsoft Teams als Kanal für idaria. Bot-Framework-Adapter, Adaptive-Card-Rendering, Roster + Mention-Resolution, Attachment-Persistenz mit HMAC-signiertem Proxy. Konsumiert den geteilten Graph-Client aus `@idaria/integration-microsoft365` für Attachment-Downloads + Roster-Lookups."
   authors:
     - name: "byte5 GmbH"
-      email: "info@omadia.ai"
-      url: "https://omadia.ai"
+      email: "info@idaria.ai"
+      url: "https://idaria.ai"
   license: "MIT"
   categories:
     - "channel"
@@ -47,7 +47,7 @@ capabilities:
 # those via ctx dependency-chain from that integration's registry entry;
 # Teams-specific knobs live in this plugin's own entry.
 depends_on:
-  - "@omadia/integration-microsoft365"
+  - "@idaria/integration-microsoft365"
 
 setup:
   guide:
@@ -55,7 +55,7 @@ setup:
       ## Connect Microsoft Teams
 
       Teams runs as an Azure Bot that reuses the **same Azure AD app** as the
-      Microsoft 365 integration. **Install @omadia/integration-microsoft365
+      Microsoft 365 integration. **Install @idaria/integration-microsoft365
       first** — it owns the app credentials (client id / secret / tenant); this
       channel only adds Teams-specific knobs.
 
@@ -69,7 +69,7 @@ setup:
 
       ### Several channel identities (optional)
       One plugin install can run **several Teams bots**. Each bot is the
-      **channel identity** of one omadia agent (one Entra app registration /
+      **channel identity** of one idaria agent (one Entra app registration /
       Azure bot per agent). Configure them as a JSON array in
       **Teams channel identities (bots, JSON)**:
 
@@ -77,7 +77,7 @@ setup:
       [{"botSlug": "default", "appId": "<entra-app-id>",
         "tenantId": "<entra-tenant-id>",
         "appPasswordSecretRef": "microsoft_app_password",
-        "appType": "SingleTenant", "displayName": "Omadia"}]
+        "appType": "SingleTenant", "displayName": "idaria"}]
       ```
 
       - `appPasswordSecretRef` names the **vault secret** holding that bot's
@@ -120,7 +120,7 @@ setup:
 
       ### 5. Auto-invite agent apps (optional Graph consent)
       With **Agent Apps (JSON)** (`teams_agent_apps`) configured, the channel
-      auto-installs the listed omadia agent apps into a team when one of its
+      auto-installs the listed idaria agent apps into a team when one of its
       bots is added there. That needs two extra Graph **application
       permissions** on the shared app registration (admin consent required —
       note that previously granted consent does **not** stretch to newly
@@ -150,13 +150,13 @@ setup:
       only).
 
       ### 6. Teams tabs (Hub + Tab-Config)
-      Teams loads `/p/channel-teams/hub` and `/tab-config` without an omadia
+      Teams loads `/p/channel-teams/hub` and `/tab-config` without an idaria
       session. Two things make them work:
       1. **Grant the public path** `/p/channel-teams` for this plugin in the
          operator UI (Plugins → Microsoft Teams Channel → Grants). The
          pages are data-free; the plugin catalogue (`/p/channel-teams/catalog`)
-         is only served to a Teams SSO token the omadia kernel verified
-         (requires omadia core with plugin-api >= 1.51.0).
+         is only served to a Teams SSO token the idaria kernel verified
+         (requires idaria core with plugin-api >= 1.51.0).
       2. **Teams SSO on the app registration** (once): **Expose an API** →
          Application ID URI `api://<middleware-host>/<app-id>`, scope
          `access_as_user` (admins and users), and authorise the Teams clients
@@ -168,7 +168,7 @@ setup:
 
       Teams läuft als Azure-Bot und nutzt die **gleiche Azure-AD-App** wie die
       Microsoft-365-Integration. **Installiere zuerst
-      @omadia/integration-microsoft365** — sie besitzt die App-Credentials
+      @idaria/integration-microsoft365** — sie besitzt die App-Credentials
       (Client-ID / Secret / Tenant); dieser Kanal ergänzt nur Teams-spezifische
       Einstellungen.
 
@@ -182,7 +182,7 @@ setup:
 
       ### Mehrere Kanalidentitäten (optional)
       Eine Plugin-Installation kann **mehrere Teams-Bots** betreiben. Jeder
-      Bot ist die **Kanalidentität** eines omadia-Agenten (eine
+      Bot ist die **Kanalidentität** eines idaria-Agenten (eine
       Entra-App-Registration / ein Azure-Bot pro Agent). Konfiguration als
       JSON-Array im Feld **Teams-Kanalidentitäten (Bots, JSON)**:
 
@@ -190,7 +190,7 @@ setup:
       [{"botSlug": "default", "appId": "<entra-app-id>",
         "tenantId": "<entra-tenant-id>",
         "appPasswordSecretRef": "microsoft_app_password",
-        "appType": "SingleTenant", "displayName": "Omadia"}]
+        "appType": "SingleTenant", "displayName": "idaria"}]
       ```
 
       - `appPasswordSecretRef` benennt das **Vault-Secret** mit dem
@@ -235,7 +235,7 @@ setup:
 
       ### 5. Agent-Apps automatisch einladen (optionaler Graph-Consent)
       Mit konfiguriertem **Agent Apps (JSON)** (`teams_agent_apps`)
-      installiert der Kanal die gelisteten omadia-Agent-Apps automatisch
+      installiert der Kanal die gelisteten idaria-Agent-Apps automatisch
       in ein Team, sobald einer seiner Bots dort hinzugefügt wird. Dafür
       braucht die geteilte App-Registration zwei zusätzliche
       Graph-**Application-Permissions** (Admin-Consent erforderlich —
@@ -268,12 +268,12 @@ setup:
 
       ### 6. Teams-Tabs (Hub + Tab-Config)
       Teams lädt `/p/channel-teams/hub` und `/tab-config` ohne
-      omadia-Session. Damit sie funktionieren:
+      idaria-Session. Damit sie funktionieren:
       1. **Public Path freigeben**: `/p/channel-teams` für dieses Plugin in
          der Administrationsoberfläche (Plugins → Microsoft Teams Channel → Freigaben).
          Die Seiten selbst enthalten keine Daten; den Plugin-Katalog
          (`/p/channel-teams/catalog`) gibt es nur gegen ein Teams-SSO-Token,
-         das der omadia-Kernel geprüft hat (omadia-Core mit plugin-api
+         das der idaria-Kernel geprüft hat (idaria-Core mit plugin-api
          >= 1.51.0).
       2. **Teams-SSO an der App-Registrierung** (einmalig): **Expose an API**
          → Application ID URI `api://<middleware-host>/<app-id>`, Scope
@@ -291,7 +291,7 @@ setup:
     - key: "teams_agent_apps"
       type: "string"
       label: "Auto-Invite Agenten-Apps (JSON)"
-      help: "Optionale Auto-Invite-Konfiguration (#860 W2): JSON-Array [{agentSlug, teamsAppExternalId, teamsAppId?, displayName?}]. Wird einer unserer Bots in ein Team eingeladen, installiert er die gelisteten Agenten-Apps automatisch über die teamsProvisioner@1-Capability des M365-Connectors (Graph-Consent siehe Setup-Guide Abschnitt 4). agentSlug ist der Omadia-Conductor-Slug (nur Label/Status, kein Routing). teamsAppId (Graph-Katalog-ID) überspringt den Katalog-Lookup; ohne sie wird getCatalogApp des Connectors (>= 0.3.1) genutzt, sofern vorhanden. Alle IDs sind öffentliche App-IDs — niemals Secrets. Leer lassen → Feature komplett aus."
+      help: "Optionale Auto-Invite-Konfiguration (#860 W2): JSON-Array [{agentSlug, teamsAppExternalId, teamsAppId?, displayName?}]. Wird einer unserer Bots in ein Team eingeladen, installiert er die gelisteten Agenten-Apps automatisch über die teamsProvisioner@1-Capability des M365-Connectors (Graph-Consent siehe Setup-Guide Abschnitt 4). agentSlug ist der idaria-Conductor-Slug (nur Label/Status, kein Routing). teamsAppId (Graph-Katalog-ID) überspringt den Katalog-Lookup; ohne sie wird getCatalogApp des Connectors (@idaria/integration-microsoft365 >= 0.13.0) genutzt, sofern vorhanden. Alle IDs sind öffentliche App-IDs — niemals Secrets. Leer lassen → Feature komplett aus."
       required: false
     - key: "teams_sso_connection_name"
       type: "string"
@@ -312,7 +312,7 @@ setup:
     - key: "teams_notify_topic_url"
       type: "string"
       label: "Topic-URL für Activity-Notification"
-      help: "Browser-Url die Teams öffnet, wenn der Nutzer auf die Bell-Notification klickt. Default: Omadia-Hub. Plugin-spezifische Deep-Links überschreiben das pro Notification."
+      help: "Browser-Url die Teams öffnet, wenn der Nutzer auf die Bell-Notification klickt. Default: idaria-Hub. Plugin-spezifische Deep-Links überschreiben das pro Notification."
       required: false
       default: "https://odoo-bot-harness.fly.dev/p/channel-teams/hub"
     - key: "teams_directory_label"
@@ -344,13 +344,13 @@ playbook:
     Roster-Resolution bleiben im Kanal.
 
 permissions:
-  # omadia#838 / ADR-0050 (C7) — the channel's own tables (question cards,
+  # idaria#838 / ADR-0050 (C7) — the channel's own tables (question cards,
   # meeting state) come from `migrations/`, applied by the kernel before
   # activate(), and `graphPool` needs the operator's grant of this block.
   # Without the grant the channel runs without a database (see plugin.ts).
   sql:
     migrations: "migrations"
-    ledger: "plg_omadia_channel_teams_migrations"
+    ledger: "plg_idaria_channel_teams_migrations"
   # US4 (Conductor Surface) — provisions `ctx.events`; a plugin may only emit an
   # event id it declared via an `event_emit` capability (see `capabilities` above).
   events:
@@ -385,8 +385,8 @@ permissions:
       - "*.sharepoint.com"
   filesystem:
     scratch: false
-  # byte5ai/omadia#1596 / #1620 — Teams loads the Hub (`/hub`) and Tab-Config
-  # (`/tab-config`) pages inside the Teams client, without the omadia session
+  # byte5ai/idaria#1596 / #1620 — Teams loads the Hub (`/hub`) and Tab-Config
+  # (`/tab-config`) pages inside the Teams client, without the idaria session
   # cookie. Both routers are only served once the operator grants this path:
   #  - `/p/channel-teams` (`auth: 'public'`): the two pages, data-free shells;
   #  - `/p/channel-teams/catalog` (`auth: 'teams-sso'`, beneath this entry):
@@ -420,8 +420,8 @@ integrations:
 requires:
   - "chatAgent@^1"
 
-# omadia#838 — the thirteen further names this channel resolves through
-# `ctx.services.get`, declared so the `@omadia/channel-teams` row in
+# idaria#838 — the thirteen further names this channel resolves through
+# `ctx.services.get`, declared so the `@idaria/channel-teams` row in
 # `STANDALONE_LEGACY_SERVICE_GRANTS_2026_08_20` can retire. The service gate
 # (#795) accepts an `optional_requires:` entry as a full declaration, and the
 # capability resolver deliberately never reads this list, so nothing here can

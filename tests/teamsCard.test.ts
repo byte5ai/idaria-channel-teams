@@ -17,7 +17,7 @@ import {
   stripFoldedAiDisclosure,
   SYSTEM_NOTICE_LABEL,
   TEAMS_DECORATION_IDS,
-} from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
 import {
   buildAnswerDetails,
   decideDisclosureMarkers,
@@ -30,10 +30,10 @@ import {
   type Contribution,
   type SemanticAnswer,
   type Speaker,
-} from '@omadia/channel-sdk';
+} from '@idaria/channel-sdk';
 
 /**
- * byte5ai/omadia-channel-teams#42 — agents as colleagues (spec 2042 §3 INV-3/4/5,
+ * byte5ai/idaria-channel-teams#42 — agents as colleagues (spec 2042 §3 INV-3/4/5,
  * §5.4, §5.14, criteria 5, 29, 31): a minimal answer card, contributions
  * attributed to the consulted agent, `system` notices that never speak as an
  * agent, ONE collapsed details element, every decoration through the registry.

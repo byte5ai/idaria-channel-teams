@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 
-import { createTeamsPeopleDirectoryProvider, GraphRequestError, TeamsGraphResolver } from '@omadia/channel-teams';
+import { createTeamsPeopleDirectoryProvider, GraphRequestError, TeamsGraphResolver } from '@idaria/channel-teams';
 
 // People directory for Conductor human steps: Graph /users $search → routable
 // principal refs; permission failures degrade to not_configured, never throw.

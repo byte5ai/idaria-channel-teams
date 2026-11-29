@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { readTeamsAppTemplateInfo, templateRevisionOfAppVersion } from '@omadia/channel-teams';
+import { readTeamsAppTemplateInfo, templateRevisionOfAppVersion } from '@idaria/channel-teams';
 
 import {
   APP_PACKAGE_EXTENSIONS,
@@ -20,7 +20,7 @@ import {
 } from './support/kernelZipIngest.js';
 
 /**
- * #19 (epic byte5ai/omadia#860, W0) — versioned Teams appPackage template.
+ * #19 (epic byte5ai/idaria#860, W0) — versioned Teams appPackage template.
  *
  * The Teams app package used to be an unversioned, hand-cut artifact in the
  * middleware deployment. This template versions it and is the input to the
@@ -105,17 +105,17 @@ const LEGACY_VALUES: Record<string, string | unknown[]> = {
   VERSION: '1.3.0',
   APP_ID: 'bc0bd6cf-7037-4c7c-9e29-de86c4b77177',
   BOT_ID: '737c6ddd-6d4e-4599-8dc3-260281ea906e',
-  NAME_SHORT: 'omadia-agent',
-  NAME_FULL: 'omadia-agent — byte5 Assistent',
+  NAME_SHORT: 'idaria-agent',
+  NAME_FULL: 'idaria-agent — byte5 Assistent',
   DESCRIPTION: 'Assistent für Odoo, HR, Confluence & Diagramme.',
   DESCRIPTION_FULL:
-    'omadia-agent verbindet Microsoft Teams mit einem Claude-Agent, der über spezialisierte Fach-Agenten auf eure byte5-Systeme zugreift: Odoo-17 (Accounting + HR), Confluence-Playbook, Diagramm-Rendering. Stellt Fragen auf Deutsch — der Bot delegiert an den richtigen Agenten, verifiziert die Antwort gegen die Quelle und merkt sich wiederkehrende Konventionen über Sessions hinweg.',
+    'idaria-agent verbindet Microsoft Teams mit einem Claude-Agent, der über spezialisierte Fach-Agenten auf eure byte5-Systeme zugreift: Odoo-17 (Accounting + HR), Confluence-Playbook, Diagramm-Rendering. Stellt Fragen auf Deutsch — der Bot delegiert an den richtigen Agenten, verifiziert die Antwort gegen die Quelle und merkt sich wiederkehrende Konventionen über Sessions hinweg.',
   ACCENT_COLOR: '#714B67',
   // Developer defaults (README "Default" column) — byte5 for every package.
   DEVELOPER_NAME: 'byte5',
-  DEVELOPER_WEBSITE_URL: 'https://omadia.ai',
-  DEVELOPER_PRIVACY_URL: 'https://omadia.ai/privacy',
-  DEVELOPER_TERMS_URL: 'https://omadia.ai/terms',
+  DEVELOPER_WEBSITE_URL: 'https://idaria.ai',
+  DEVELOPER_PRIVACY_URL: 'https://idaria.ai/privacy',
+  DEVELOPER_TERMS_URL: 'https://idaria.ai/terms',
   COMMAND_LISTS: LEGACY_COMMAND_LISTS,
   TAB_BASE_URL: 'https://odoo-bot-harness.fly.dev/p/channel-teams',
   VALID_DOMAINS: ['odoo-bot-middleware.fly.dev', 'odoo-bot-harness.fly.dev'],
@@ -211,8 +211,8 @@ describe('#19 W0 — appPackage/manifest.json.template', () => {
 
     // Naming + description.
     assert.deepEqual(manifest.name, {
-      short: 'omadia-agent',
-      full: 'omadia-agent — byte5 Assistent',
+      short: 'idaria-agent',
+      full: 'idaria-agent — byte5 Assistent',
     });
     assert.equal(manifest.description.short, LEGACY_VALUES.DESCRIPTION);
     assert.equal(manifest.description.full, LEGACY_VALUES.DESCRIPTION_FULL);
@@ -221,9 +221,9 @@ describe('#19 W0 — appPackage/manifest.json.template', () => {
     // Developer block renders from the documented byte5 defaults.
     assert.deepEqual(manifest.developer, {
       name: 'byte5',
-      websiteUrl: 'https://omadia.ai',
-      privacyUrl: 'https://omadia.ai/privacy',
-      termsOfUseUrl: 'https://omadia.ai/terms',
+      websiteUrl: 'https://idaria.ai',
+      privacyUrl: 'https://idaria.ai/privacy',
+      termsOfUseUrl: 'https://idaria.ai/terms',
     });
 
     // Bot shape + the German default command list survive rendering.
@@ -280,7 +280,7 @@ describe('#19 W0 — appPackage/manifest.json.template', () => {
         APP_ID: '11111111-2222-3333-4444-555555555555',
         BOT_ID: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
         NAME_SHORT: 'sales-agent',
-        NAME_FULL: 'sales-agent — Omadia',
+        NAME_FULL: 'sales-agent — idaria',
         DESCRIPTION: 'Sales assistant.',
         DESCRIPTION_FULL: 'Sales assistant for the demo tenant.',
         VALID_DOMAINS: ['example-middleware.fly.dev'],
@@ -441,9 +441,9 @@ describe('#860 W0a — release artifact ships the appPackage template', () => {
     try {
       writeFileSync(
         join(sandbox, 'package.json'),
-        `${JSON.stringify({ name: '@omadia/channel-teams', version: '9.9.9' }, null, 2)}\n`,
+        `${JSON.stringify({ name: '@idaria/channel-teams', version: '9.9.9' }, null, 2)}\n`,
       );
-      writeFileSync(join(sandbox, 'manifest.yaml'), 'identity:\n  id: "@omadia/channel-teams"\n  version: "1.0.0"\n');
+      writeFileSync(join(sandbox, 'manifest.yaml'), 'identity:\n  id: "@idaria/channel-teams"\n  version: "1.0.0"\n');
       mkdirSync(join(sandbox, 'dist'), { recursive: true });
       writeFileSync(join(sandbox, 'dist', 'plugin.js'), 'module.exports = {};\n');
       cpSync(appPackageDir, join(sandbox, 'appPackage'), { recursive: true });

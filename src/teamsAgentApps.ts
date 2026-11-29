@@ -1,7 +1,7 @@
 /**
  * `teams_agent_apps[]` config surface (#860 W2, auto-invite wave).
  *
- * Each entry links one omadia agent to the Teams app package that gives it
+ * Each entry links one idaria agent to the Teams app package that gives it
  * a named, separately @mention-able identity inside a team. The W2
  * installer (`teamsAgentInstaller`) consumes this list to look the app up
  * in the org catalog and auto-install it via Graph
@@ -14,7 +14,7 @@
  * registry, or a JSON string when typed into the setup wizard's string
  * field, mirroring `teams_bots`) into a `TeamsAgentApp[]`.
  *
- * NOT identity, NOT routing: `agentSlug` names the omadia agent (conductor
+ * NOT identity, NOT routing: `agentSlug` names the idaria agent (conductor
  * slug) for labels and status only — it is unrelated to
  * `teams_bots[].botSlug` and drives no message routing in this wave.
  *
@@ -34,7 +34,7 @@
  * deep-link URLs.
  */
 export interface TeamsAgentApp {
-  /** Omadia agent (conductor) slug — label/status surface only, NOT a
+  /** idaria agent (conductor) slug — label/status surface only, NOT a
    *  `teams_bots[].botSlug` and never used for routing. */
   readonly agentSlug: string;
   /** `id` from the generated Teams app manifest (`externalId` in the Graph

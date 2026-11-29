@@ -10,7 +10,7 @@ import {
   QUESTION_CARD_ANSWER_VERB,
   TeamsConversationReferenceCache,
   TeamsQuestionCards,
-} from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
 import type { QuestionCard } from '../src/kernel-types.js';
 import type { StoredQuestionCard, TeamsQuestionCardPersistence } from '../src/teamsQuestionCardStore.js';
 

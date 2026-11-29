@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { buildAnswerCard } from '@omadia/channel-teams';
+import { buildAnswerCard } from '@idaria/channel-teams';
 
 interface AdaptiveCard {
   $schema: string;

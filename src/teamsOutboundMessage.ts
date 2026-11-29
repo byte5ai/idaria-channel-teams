@@ -1,4 +1,4 @@
-// Outbound helpers for proactive posts and DMs (byte5ai/omadia#2043 §6.2):
+// Outbound helpers for proactive posts and DMs (byte5ai/idaria#2043 §6.2):
 // real @mentions, the optional poll card, and the mapping of Bot Connector
 // errors to the kernel's delivery outcomes.
 
@@ -136,7 +136,7 @@ export function readPollRequest(
       label: typeof option?.label === 'string' ? option.label : '',
     })),
     ...(typeof poll.hint === 'string' ? { hint: poll.hint } : {}),
-    // omadia#2155: read structurally, the field is newer than the 1.82 type.
+    // idaria#2155: read structurally, the field is newer than the 1.82 type.
     ...((poll as { multipleAnswers?: unknown }).multipleAnswers === true ? { multipleAnswers: true } : {}),
   };
   const problem = validatePollInput(candidate);

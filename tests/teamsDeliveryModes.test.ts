@@ -10,7 +10,7 @@ import {
   POLL_ANSWER_VALUE_TYPE,
   TeamsConversationReferenceCache,
   TeamsGraphResolver,
-} from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
 
 import {
   ANNA,
@@ -36,7 +36,7 @@ import {
 } from './support/teamsSimulation.js';
 
 /**
- * byte5ai/omadia#2043 / #2089 (K4.3, channel-sdk 0.3.5) — DELIVERY MODES.
+ * byte5ai/idaria#2043 / #2089 (K4.3, channel-sdk 0.3.5) — DELIVERY MODES.
  *
  * The kernel answers per bot and conversation what it is handed: `all`,
  * `addressed` or `none`. A facilitation in follow-up holds `addressed`: the

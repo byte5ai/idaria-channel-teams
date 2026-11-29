@@ -1,4 +1,4 @@
-// Spike A-S1 (byte5ai/omadia#584, omadia ADR-0287): an ACS token for the
+// Spike A-S1 (byte5ai/idaria#584, idaria ADR-0287): an ACS token for the
 // agent's own tenant user, without an interactive login at run time.
 //
 // SPIKE CODE, not wired, and gated: both calls to Microsoft refuse to run

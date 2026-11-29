@@ -1,4 +1,4 @@
-// Inbound message events for native facilitators (byte5ai/omadia#2043 §5.3,
+// Inbound message events for native facilitators (byte5ai/idaria#2043 §5.3,
 // §6.2; issue #43).
 //
 // In a conversation an agent moderates, the kernel needs EVERY human message

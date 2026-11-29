@@ -4,9 +4,9 @@
  *
  * Node's built-in test runner (`node:test`) + assert drive the tests; esbuild
  * (already a dev dependency) transpiles each `tests/*.test.ts` into
- * `.test-build/` first. `@omadia/channel-teams` is kept external so tests
+ * `.test-build/` first. `@idaria/channel-teams` is kept external so tests
  * exercise the built `dist/` (self-reference via package.json `exports`,
- * requires `npm run build` first); the `@omadia/*` peers are kept external
+ * requires `npm run build` first); the `@idaria/*` peers are kept external
  * too since tests only import types from them, which are erased. Then
  * `node --test` runs the transpiled output.
  */
@@ -45,13 +45,13 @@ await build({
   sourcemap: 'inline',
   logLevel: 'error',
   external: [
-    '@omadia/channel-teams',
-    '@omadia/channel-sdk',
-    '@omadia/diagrams',
-    '@omadia/integration-microsoft365',
-    '@omadia/orchestrator',
-    '@omadia/plugin-api',
-    '@omadia/plugin-ui-helpers',
+    '@idaria/channel-teams',
+    '@idaria/channel-sdk',
+    '@idaria/diagrams',
+    '@idaria/integration-microsoft365',
+    '@idaria/orchestrator',
+    '@idaria/plugin-api',
+    '@idaria/plugin-ui-helpers',
     // Kept external so a test that stubs `TeamsInfo` patches the same
     // instance the built `dist/` calls.
     'botbuilder',

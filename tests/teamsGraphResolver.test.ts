@@ -7,8 +7,8 @@ import {
   buildTeamsChannelKeyDirectory,
   TeamsConversationObserver,
   TeamsGraphResolver,
-} from '@omadia/channel-teams';
-import type { TeamsGraphResolver as ResolverType } from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
+import type { TeamsGraphResolver as ResolverType } from '@idaria/channel-teams';
 
 // Graph name/member resolution for the channels directory: resolver
 // (token reuse, caps, permission degrade, TTL), observer capture of the

@@ -22,7 +22,7 @@
  * Bot-Framework-derived labels exactly as before this feature.
  *
  * Resolution is NEVER awaited on the dashboard's render path:
- * `listKeys()` must stay synchronous-fast (see @omadia/channel-sdk
+ * `listKeys()` must stay synchronous-fast (see @idaria/channel-sdk
  * contract), so callers `prime()` fire-and-forget (single-flight per
  * conversation) and read the cache with `get()`.
  */
@@ -353,7 +353,7 @@ export class TeamsGraphResolver {
   }
 
   /**
-   * ADR-0300 (omadia#2335) — one page of Graph `GET /users/delta` for the
+   * ADR-0300 (idaria#2335) — one page of Graph `GET /users/delta` for the
    * kernel's directory of people (needs `User.Read.All`). Without `link` the
    * read starts in full; otherwise `link` is a `@odata.nextLink` /
    * `@odata.deltaLink` Graph handed out earlier. Only links on the Graph host

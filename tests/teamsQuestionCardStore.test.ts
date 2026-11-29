@@ -13,7 +13,7 @@ import {
   QUESTION_CARDS_TABLE,
   questionCardExpiresAt,
   type StoredQuestionCard,
-} from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
 
 import type { QuestionCard } from '../src/kernel-types.js';
 

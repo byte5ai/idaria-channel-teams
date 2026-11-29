@@ -17,7 +17,7 @@ import {
   PgTeamsConversationRefStore,
 } from '../src/teamsConversationRefStore.js';
 import type { TeamsConversationRefPersistence } from '../src/teamsConversationRefStore.js';
-import { TeamsConversationReferenceCache } from '@omadia/channel-teams';
+import { TeamsConversationReferenceCache } from '@idaria/channel-teams';
 
 const ALLOWED_SERVICE_URL = 'https://smba.trafficmanager.net/emea/';
 
@@ -299,7 +299,7 @@ function fakeContext(input: { conversationId: string; teamsType?: string; recipi
       serviceUrl: ALLOWED_SERVICE_URL,
       conversation: { id: input.conversationId, ...(input.teamsType ? { conversationType: input.teamsType } : {}) },
       from: { id: '29:user', name: 'User' },
-      recipient: { id: input.recipientId ?? '28:bot', name: 'Omadia' },
+      recipient: { id: input.recipientId ?? '28:bot', name: 'idaria' },
     },
   } as unknown as TurnContext;
 }

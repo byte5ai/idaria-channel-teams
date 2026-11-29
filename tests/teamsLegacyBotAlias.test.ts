@@ -32,7 +32,7 @@ import {
   legacyTeamsBotFromScalars,
   mergeLegacyTeamsBot,
   LEGACY_TEAMS_BOT_SLUG,
-} from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
 import type { TeamsBotIdentity } from '../src/teamsBotIdentity.js';
 import type { TeamsBotRuntime, TeamsRouterArtifacts } from '../src/messagesRouter.js';
 import type { TeamsBot } from '../src/teamsBot.js';

@@ -1,4 +1,4 @@
-// omadia#838 — the channel's tables come from `migrations/` (applied by the
+// idaria#838 — the channel's tables come from `migrations/` (applied by the
 // kernel under `permissions.sql`, ADR-0050). The statements the stores still
 // run at first use must be exactly the migration's, or the two drift.
 import { describe, it } from 'node:test';
@@ -17,10 +17,10 @@ const normalise = (sql: string): string[] =>
     .map((s) => s.replace(/\s+/g, ' ').trim())
     .filter((s) => s.length > 0);
 
-describe('omadia#838 — plugin migrations', () => {
+describe('idaria#838 — plugin migrations', () => {
   it('declares permissions.sql with the kernel-owned ledger name and ships the directory', () => {
     const manifest = readFileSync(join(root, 'manifest.yaml'), 'utf8');
-    assert.match(manifest, /\n  sql:\n    migrations: "migrations"\n    ledger: "plg_omadia_channel_teams_migrations"\n/);
+    assert.match(manifest, /\n  sql:\n    migrations: "migrations"\n    ledger: "plg_idaria_channel_teams_migrations"\n/);
     assert.deepEqual(readdirSync(join(root, 'migrations')).sort(), ['0001_question_cards.sql', '0002_meeting_states.sql']);
     assert.match(readFileSync(join(root, 'scripts/build-zip.mjs'), 'utf8'), /OPTIONAL_DIRS = \[[^\]]*'migrations'/);
   });
@@ -39,13 +39,13 @@ describe('omadia#838 — plugin migrations', () => {
 
 import { resolveGraphPool } from '../src/graphPoolAccess.js';
 
-describe('omadia#838 — graphPool without the operator grant', () => {
+describe('idaria#838 — graphPool without the operator grant', () => {
   it('a refused pool is logged with the remedy and the channel runs without a database', () => {
     const warnings: string[] = [];
     const pool = resolveGraphPool(
       {
         get: () => {
-          const err = new Error("plugin '@omadia/channel-teams' may not use 'graphPool': ungranted");
+          const err = new Error("plugin '@idaria/channel-teams' may not use 'graphPool': ungranted");
           err.name = 'SqlPermissionError';
           throw err;
         },

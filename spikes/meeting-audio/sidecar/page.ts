@@ -4,7 +4,7 @@
 // TeamsCallAgent), muted, takes the mixed remote audio stream, converts it
 // to PCM s16le mono 24 kHz in an AudioWorklet (the AudioContext resamples)
 // and hands 20 ms frames plus dominant-speaker and participant changes to
-// the Node side through the `omadiaEmit` binding. Nothing is stored here.
+// the Node side through the `idariaEmit` binding. Nothing is stored here.
 //
 // `selfTest` skips ACS entirely: a 440 Hz oscillator stands in for the
 // meeting, which proves the capture path (worklet, resampling, framing)
@@ -28,8 +28,8 @@ type EmitKind = 'audio' | 'event';
 
 declare global {
   interface Window {
-    omadiaEmit(kind: EmitKind, atMs: number, payload: string): Promise<void>;
-    omadiaStart(config: PageConfig): Promise<void>;
+    idariaEmit(kind: EmitKind, atMs: number, payload: string): Promise<void>;
+    idariaStart(config: PageConfig): Promise<void>;
   }
 }
 
@@ -37,7 +37,7 @@ const SAMPLE_RATE = 24_000;
 const FRAME_SAMPLES = 480; // 20 ms at 24 kHz
 
 const WORKLET = `
-class OmadiaPcm extends AudioWorkletProcessor {
+class IdariaPcm extends AudioWorkletProcessor {
   constructor() { super(); this.buf = new Int16Array(${FRAME_SAMPLES}); this.n = 0; }
   process(inputs) {
     const ch = inputs[0] && inputs[0][0];
@@ -50,7 +50,7 @@ class OmadiaPcm extends AudioWorkletProcessor {
     return true;
   }
 }
-registerProcessor('omadia-pcm', OmadiaPcm);
+registerProcessor('idaria-pcm', IdariaPcm);
 `;
 
 const started = performance.now();
@@ -64,15 +64,15 @@ function toBase64(buffer: ArrayBuffer): string {
 }
 
 function emitEvent(event: Record<string, unknown>): void {
-  void window.omadiaEmit('event', elapsed(), JSON.stringify(event));
+  void window.idariaEmit('event', elapsed(), JSON.stringify(event));
 }
 
 async function captureStream(stream: MediaStream): Promise<AudioContext> {
   const ctx = new AudioContext({ sampleRate: SAMPLE_RATE });
   const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
   await ctx.audioWorklet.addModule(url);
-  const node = new AudioWorkletNode(ctx, 'omadia-pcm', { channelCount: 1, channelCountMode: 'explicit' });
-  node.port.onmessage = (msg: MessageEvent<ArrayBuffer>) => void window.omadiaEmit('audio', elapsed(), toBase64(msg.data));
+  const node = new AudioWorkletNode(ctx, 'idaria-pcm', { channelCount: 1, channelCountMode: 'explicit' });
+  node.port.onmessage = (msg: MessageEvent<ArrayBuffer>) => void window.idariaEmit('audio', elapsed(), toBase64(msg.data));
   ctx.createMediaStreamSource(stream).connect(node);
   // The worklet only pulls while connected to the graph; a muted gain keeps it running without playing.
   const sink = ctx.createGain();
@@ -142,7 +142,7 @@ async function joinMeeting(config: PageConfig): Promise<void> {
   });
 }
 
-window.omadiaStart = async (config: PageConfig): Promise<void> => {
+window.idariaStart = async (config: PageConfig): Promise<void> => {
   try {
     await (config.selfTest ? selfTest(config.maxSeconds) : joinMeeting(config));
   } catch (err) {

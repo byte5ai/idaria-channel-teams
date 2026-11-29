@@ -1,6 +1,6 @@
 /**
  * The Teams side of the kernel's decoration registry (spec 2042 §5.14,
- * byte5ai/omadia#2086, ADR-0021).
+ * byte5ai/idaria#2086, ADR-0021).
  *
  * A decoration is everything on or around an answer that is not the answer
  * itself: a chip, a footer, a button, a details element. The channel SDK
@@ -11,7 +11,7 @@
  * for `teams` (or has removed) is dropped instead of rendered.
  */
 
-import { admitDecorations, type DecorationRefusal } from '@omadia/channel-sdk';
+import { admitDecorations, type DecorationRefusal } from '@idaria/channel-sdk';
 
 import { TEAMS_CHANNEL_TYPE } from './teamsKernelRegistration.js';
 

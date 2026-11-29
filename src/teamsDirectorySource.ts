@@ -1,9 +1,9 @@
-import type { DirectoryDeltaResult, DirectoryPersonChange, DirectorySource } from '@omadia/channel-sdk';
+import type { DirectoryDeltaResult, DirectoryPersonChange, DirectorySource } from '@idaria/channel-sdk';
 
 import { GraphRequestError, type GraphDeltaUser, type TeamsGraphResolver } from './teamsGraphResolver.js';
 
 /**
- * ADR-0300 (omadia#2335) — the tenant's directory of people for the kernel.
+ * ADR-0300 (idaria#2335) — the tenant's directory of people for the kernel.
  *
  * The kernel keeps colleagues of the Entra tenant (not accounts) as the anchor
  * for channel identities and per-person tokens, and holds no Graph

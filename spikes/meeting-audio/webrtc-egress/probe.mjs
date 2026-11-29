@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Spike S4' (byte5ai/omadia#584, omadia ADR-0287): can this host reach the
+// Spike S4' (byte5ai/idaria#584, idaria ADR-0287): can this host reach the
 // Teams/ACS media relays the way a WebRTC client must?
 //
 //   1. UDP 3478: a plain STUN Binding request (RFC 5389) to the Teams relay.

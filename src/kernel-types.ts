@@ -9,7 +9,7 @@
  * path-independent.
  *
  * Stability: post-S+7.5 cut, `ChatAgent.chat(…)` returns `SemanticAnswer`
- * from `@omadia/channel-sdk`; the previous `ChatTurnResult` +
+ * from `@idaria/channel-sdk`; the previous `ChatTurnResult` +
  * DiagramAttachment/FollowUpOption/PendingUserChoice/PendingSlotCard/
  * VerifierResultSummary shims are gone. RunTracePayload stays because the
  * Adaptive-Card trace panel still reads it via an internal-observability
@@ -31,11 +31,11 @@ import type {
   Speaker,
   SystemNotice,
   TurnOrigin,
-} from '@omadia/channel-sdk';
+} from '@idaria/channel-sdk';
 
 // Re-export SDK shapes under the names the Teams package uses internally.
 // Keeps local imports one-line (`from './kernel-types.js'`) instead of a
-// mix of './kernel-types.js' + '@omadia/channel-sdk' everywhere.
+// mix of './kernel-types.js' + '@idaria/channel-sdk' everywhere.
 export type {
   CaptureDisclosure,
   SdkFollowUpOption as FollowUpOption,
@@ -119,7 +119,7 @@ export interface ConversationTurn {
 export interface PendingTopicDecision {
   userMessage: string;
   askedAt: number;
-  /** omadia#2304 — the uploads stored with that message (ADR-0178), handed to
+  /** idaria#2304 — the uploads stored with that message (ADR-0178), handed to
    *  the turn the decision click starts. Server-side only, never from the card. */
   storedAttachments?: readonly StoredTurnAttachment[];
 }
@@ -203,7 +203,7 @@ export interface ChatTurnInput {
    * `TurnOrigin` is imported as a real SDK type rather than mirrored, unlike
    * everything else in this file: the shims here exist for KERNEL-INTERNAL
    * types the plugin cannot import, whereas this one is published by
-   * `@omadia/channel-sdk` precisely so channel plugins can name it. Mirroring
+   * `@idaria/channel-sdk` precisely so channel plugins can name it. Mirroring
    * it structurally would be worse than useless — a drift between the two
    * spellings is a memory-isolation bug, and the compiler would not see it.
    *
@@ -215,7 +215,7 @@ export interface ChatTurnInput {
 }
 
 /**
- * Options of `ConversationRosterProvider.getRoster` (`@omadia/channel-sdk`
+ * Options of `ConversationRosterProvider.getRoster` (`@idaria/channel-sdk`
  * 0.3.2, #2043). `asChannelKey` is the asking agent's own identity
  * (`28:<appId>`): the roster is then read as THAT bot, or not at all.
  */
@@ -230,7 +230,7 @@ export type RosterStatus = 'complete' | 'partial' | 'unknown';
 
 /**
  * `ConversationRoster` with the roster status of #2091, in the shape agreed
- * with the kernel for `@omadia/channel-sdk` (additive there):
+ * with the kernel for `@idaria/channel-sdk` (additive there):
  *   status        how complete `participants` is
  *   readAt        ISO 8601 UTC, when the platform answered this list; a
  *                 cached answer keeps the time of its read
@@ -238,14 +238,14 @@ export type RosterStatus = 'complete' | 'partial' | 'unknown';
  * `partial` stays and is true unless the status is `complete`, so a kernel
  * that does not know `status` keeps working.
  */
-export type TeamsConversationRoster = import('@omadia/channel-sdk').ConversationRoster & {
+export type TeamsConversationRoster = import('@idaria/channel-sdk').ConversationRoster & {
   status?: RosterStatus;
   readAt?: string;
   statusDetail?: string;
 };
 
 /**
- * `TurnOrigin` with the field `@omadia/channel-sdk` 0.4.0 adds (#2043):
+ * `TurnOrigin` with the field `@idaria/channel-sdk` 0.4.0 adds (#2043):
  * the conversation as the CHANNEL names it, here `activity.conversation.id`
  * as received (no `teams-` prefix, no bot key, `;messageid=<root>` kept).
  * The kernel uses it for the tool call context, the subscription check and
@@ -274,7 +274,7 @@ export type TeamsTurnOrigin = TurnOrigin & {
    */
   readonly messageId?: string;
   /**
-   * since channel-sdk 0.3.11 (kernel omadia#2157) — on a PRIVATE (1:1) turn:
+   * since channel-sdk 0.3.11 (kernel idaria#2157) — on a PRIVATE (1:1) turn:
    * the platform id of the message this one replies to or quotes, in the
    * format of the `messageId` the plugin reports for its own sends.
    */
@@ -293,7 +293,7 @@ export interface ChatAgent {
 }
 
 // ---------------------------------------------------------------------------
-// teamsProvisioner@1 — mirror of @omadia/integration-microsoft365
+// teamsProvisioner@1 — mirror of @idaria/integration-microsoft365
 // src/teamsProvisioner (structural)
 // ---------------------------------------------------------------------------
 //
@@ -442,7 +442,7 @@ export interface TeamsConfigShim {
 }
 
 // ---------------------------------------------------------------------------
-// Native facilitators (byte5ai/omadia#2043) — mirror of the channel-sdk 0.3.0
+// Native facilitators (byte5ai/idaria#2043) — mirror of the channel-sdk 0.3.0
 // / plugin-api 1.55.0 additions
 // ---------------------------------------------------------------------------
 //
@@ -736,7 +736,7 @@ export interface NativeFacilitatorCoreApi {
 
 // ---------------------------------------------------------------------------
 // Default bot key — mirror of the kernel's `DefaultChannelKeyProvider`
-// (`@omadia/channel-sdk` agentIdentity.ts). The channel's own default bot is
+// (`@idaria/channel-sdk` agentIdentity.ts). The channel's own default bot is
 // the only unknown bot key the Conductor routes to a binding or the fallback
 // agent. Mirrored because this plugin ships before the SDK that has it.
 // ---------------------------------------------------------------------------
@@ -753,8 +753,8 @@ export interface DefaultChannelKeyCoreApi {
 }
 
 // ---------------------------------------------------------------------------
-// Question cards (byte5ai/omadia#2043 §6.1, #2089) — mirror of the kernel's
-// `@omadia/plugin-api` `questionCard.ts` (same names: QuestionCard,
+// Question cards (byte5ai/idaria#2043 §6.1, #2089) — mirror of the kernel's
+// `@idaria/plugin-api` `questionCard.ts` (same names: QuestionCard,
 // CardQuestion, CardOption, CardAnswerValue, CardSupport, CardUpdate,
 // CardUpdateOutcome). Mirrored because this plugin ships independently and
 // compiles against SDKs that do not have them yet.

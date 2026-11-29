@@ -11,7 +11,7 @@ import {
   LEGACY_TEAMS_BOT_SLUG,
   legacyTeamsBotFromScalars,
   teamsBotKey,
-} from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
 import type { LegacyTeamsBotScalars } from '../src/teamsBotsConfig.js';
 
 const SCALARS: LegacyTeamsBotScalars = {

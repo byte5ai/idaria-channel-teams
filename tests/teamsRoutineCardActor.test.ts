@@ -5,11 +5,11 @@ import { strict as assert } from 'node:assert';
 // `botbuilder`, so the built `dist/` is what the test must exercise (same
 // reason `teamsProactiveSendPerBot.test.ts` imports `createTeamsRouter` this
 // way). Types come from the relative source and are erased by esbuild.
-import { TeamsBot } from '@omadia/channel-teams';
+import { TeamsBot } from '@idaria/channel-teams';
 import type { TurnContext } from 'botbuilder';
 
 /**
- * byte5ai/omadia#1029 — THE CARD PATH HAS TO NAME ITS PRINCIPAL.
+ * byte5ai/idaria#1029 — THE CARD PATH HAS TO NAME ITS PRINCIPAL.
  *
  * `manage_routine`, the operator router and the runner are scoped by
  * `(tenant, userId)`. The routine smart-card buttons were the one remaining

@@ -1,6 +1,6 @@
 import { CardFactory, type Attachment } from 'botbuilder';
 
-import type { RecalledContext } from '@omadia/plugin-api';
+import type { RecalledContext } from '@idaria/plugin-api';
 
 /**
  * Cross-session KG-recall — Teams Adaptive-Card builder.

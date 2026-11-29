@@ -138,7 +138,7 @@ async function main(): Promise<void> {
     const page = await browser.newPage();
     let leftResolve: (reason: string) => void = () => undefined;
     const left = new Promise<string>((resolve) => (leftResolve = resolve));
-    await page.exposeFunction('omadiaEmit', (kind: 'audio' | 'event', atMs: number, payload: string) => {
+    await page.exposeFunction('idariaEmit', (kind: 'audio' | 'event', atMs: number, payload: string) => {
       const frame: SidecarFrame =
         kind === 'audio'
           ? { type: 'audio', atMs, pcm: new Uint8Array(Buffer.from(payload, 'base64')) }
@@ -152,9 +152,9 @@ async function main(): Promise<void> {
     page.on('pageerror', (err) => console.error(`[page] ${err.message}`));
     page.on('console', (msg) => process.env.SPIKE_DEBUG === '1' && console.error(`[console] ${msg.text()}`));
     await page.goto(url);
-    await page.waitForFunction(() => typeof window.omadiaStart === 'function', undefined, { timeout: PAGE_READY_TIMEOUT_MS });
+    await page.waitForFunction(() => typeof window.idariaStart === 'function', undefined, { timeout: PAGE_READY_TIMEOUT_MS });
     await page.evaluate(
-      (config) => window.omadiaStart(config),
+      (config) => window.idariaStart(config),
       { selfTest: args.selfTest, maxSeconds: args.seconds, ...(acsToken ? { acsToken } : {}), ...(meetingLink ? { meetingLink } : {}) },
     );
     let capTimer: NodeJS.Timeout | undefined;

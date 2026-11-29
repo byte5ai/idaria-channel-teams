@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { teamsSessionScope } from '@omadia/channel-teams';
+import { teamsSessionScope } from '@idaria/channel-teams';
 
 /**
  * #575 D7 — the Teams channel is on the SDK's typed scope resolver.

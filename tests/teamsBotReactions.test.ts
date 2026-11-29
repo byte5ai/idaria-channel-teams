@@ -8,7 +8,7 @@ import {
   TEAMS_REACTION_TYPES,
   TeamsConversationReferenceCache,
   type TeamsReactionFetch,
-} from '@omadia/channel-teams';
+} from '@idaria/channel-teams';
 
 import {
   ANNA,
@@ -23,7 +23,7 @@ import {
 } from './support/teamsSimulation.js';
 
 /**
- * spec 2043 §5.14, omadia #2061 — the bot's own reaction on a message.
+ * spec 2043 §5.14, idaria #2061 — the bot's own reaction on a message.
  *
  * Teams: `PUT {serviceUrl}/v3/conversations/{conversationId}/activities/
  * {activityId}/reactions/{reactionType}` with the bot's own token

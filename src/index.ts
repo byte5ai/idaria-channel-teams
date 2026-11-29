@@ -277,7 +277,7 @@ export {
 } from './attachmentSigning.js';
 
 // ---------------------------------------------------------------------------
-// byte5ai/omadia#1596 / #1620 — Hub / Tab-Config shell router
+// byte5ai/idaria#1596 / #1620 — Hub / Tab-Config shell router
 // (`auth:'public'`) and the catalogue router (`auth:'teams-sso'`; the kernel
 // verifies the Teams SSO token). Exported for tests/teamsUiRouter.test.ts,
 // which runs against the built dist/.
