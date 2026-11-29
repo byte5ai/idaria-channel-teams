@@ -474,7 +474,7 @@ export function createTeamsReadinessProvider(deps: TeamsReadinessDeps): TeamsRea
       // An install made from an earlier app package: the chat can be read,
       // but the permission set differs from the shipped template (revision 2
       // added the meeting permissions, revision 3 dropped one that no team
-      // accepts). The kernel's fix is `repairConsent`.
+      // accepts, revision 4 is the rename to idaria). The kernel's fix is `repairConsent`.
       const installedRevision =
         installation.state === 'read' ? templateRevisionOfAppVersion(installation.value?.version) : undefined;
       if (
@@ -485,7 +485,7 @@ export function createTeamsReadinessProvider(deps: TeamsReadinessDeps): TeamsRea
       ) {
         missing.push({
           code: 'package_outdated',
-          message: `'${label}' is installed in this ${scope.kind} from an earlier app package (version ${installation.state === 'read' ? (installation.value?.version ?? '?') : '?'}, template revision ${String(installedRevision)}; current is ${String(deps.template.revision)}). The permission set of the app changed since. Fix: repair the consent, which upgrades the installation to the published package.`,
+          message: `'${label}' is installed in this ${scope.kind} from an earlier app package (version ${installation.state === 'read' ? (installation.value?.version ?? '?') : '?'}, template revision ${String(installedRevision)}; current is ${String(deps.template.revision)}). The app package changed since. Fix: repair the consent, which upgrades the installation to the published package.`,
         });
       }
       if (postIssue) missing.push(postIssue);

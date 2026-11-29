@@ -11,7 +11,7 @@
 - Persisted conversation references (`teams_conversation_refs.ref`) carry a channel's team under `idariaTeamAadGroupId` (was `omadiaTeamAadGroupId`). A row with the old key loses the team until the next activity in that channel rewrites it, unless the instance migration renames the key.
 - The MCP Connect card's action type is `idaria.mcp.connect` (was `omadia.mcp.connect`). A button on a card posted before the update opens the dialog "Diese Aktion ist nicht verfügbar."; the next answer that needs the connection posts a new card.
 <!-- rebrand-keep:end -->
-- Teams app package template: the personal tab is `idaria-hub` / "idaria Hub", the activity description and all names read idaria. Tenants see this only after the agent app packages are published again. `TEMPLATE_REVISION` stays 3: the permission set is unchanged.
+- Teams app package template: the personal tab is `idaria-hub` / "idaria Hub", the activity description and all names read idaria. `TEMPLATE_REVISION` 3 -> 4, so the kernel builds agent app versions `1.4.<identity revision>`, above every published `1.3.x` (or older) package, and the readiness check reports existing installs and catalog apps as `package_outdated` until the agent app is published again and the install upgraded (`repairConsent`). The permission set is unchanged.
 - Unchanged: routes (`/p/channel-teams/...`, `/api/teams/...`), setup fields, vault keys, card behaviour.
 
 ## 0.48.0

@@ -591,8 +591,8 @@ const MEETING_RSC = [
 /** The template of 0.36.0 / 0.36.1 (TEMPLATE_REVISION 2): eleven permissions. */
 export const REVISION_2_TEMPLATE_RSC = [...LEGACY_TEMPLATE_RSC, ...MEETING_RSC];
 
-/** The RSC set of this repo's app package template (TEMPLATE_REVISION 3):
- *  revision 2 without `FileStorageContainer.Selected.Group`. */
+/** The RSC set of this repo's app package template (TEMPLATE_REVISION 3, unchanged
+ *  in 4): revision 2 without `FileStorageContainer.Selected.Group`. */
 export const TEMPLATE_RSC = REVISION_2_TEMPLATE_RSC.filter(
   (permission) => permission !== 'FileStorageContainer.Selected.Group',
 );
