@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-- Teams app package icons in the idaria brand: `appPackage/color.png` (192×192) is the cream idaria mark on ink `#141416`, `appPackage/outline.png` (32×32) the same mark in white on transparent. Both replace the old placeholder (white "O" on violet, white ring). A test now checks the sizes and the outline's alpha channel. `TEMPLATE_REVISION` is unchanged (4): agent apps already published as `1.4.x` keep the old icons, because Teams accepts a changed package only under a higher version. To roll the icons out to them, raise `TEMPLATE_REVISION` to 5 in the release that ships this change.
+## 0.50.0 (2026-11-30)
+
+- Teams app package icons in the idaria brand: `appPackage/color.png` (192×192) is the cream idaria mark on ink `#141416`, `appPackage/outline.png` (32×32) the same mark in white on transparent. Both replace the old placeholder (white "O" on violet, white ring). A test now checks the sizes and the outline's alpha channel.
+- `TEMPLATE_REVISION` 4 -> 5, so the kernel builds agent app versions `1.5.<identity revision>`, above every published `1.4.x` package: Teams accepts a changed package only under a higher version, so without this the already published agent apps would keep the old icons. The permission set is unchanged. New agent apps are built from revision 5 right away.
+- Operators: after updating the plugin, an already published agent app still carries the old package. The kernel republishes it when the agent's identity changes (its revision rises); until then the catalog app and its installs stay at `1.4.x`. The readiness check reports an install from the earlier package as `package_outdated` (`'<agent>' is installed ... from an earlier app package (version 1.4.x, template revision 4; current is 5)`); its fix is `repairConsent`, which upgrades the installation to the published package, and it refuses with a request to publish first while the catalog app is still below revision 5.
 
 ## 0.49.0
 
