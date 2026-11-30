@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Teams app package icons in the idaria brand: `appPackage/color.png` (192×192) is the cream idaria mark on ink `#141416`, `appPackage/outline.png` (32×32) the same mark in white on transparent. Both replace the old placeholder (white "O" on violet, white ring). A test now checks the sizes and the outline's alpha channel. `TEMPLATE_REVISION` is unchanged (4): agent apps already published as `1.4.x` keep the old icons, because Teams accepts a changed package only under a higher version. To roll the icons out to them, raise `TEMPLATE_REVISION` to 5 in the release that ships this change.
+
 ## 0.49.0
 
 <!-- rebrand-keep:start -->
