@@ -342,6 +342,20 @@ describe('#19 W0 — appPackage icons + README', () => {
     }
   });
 
+  it('sizes the icons as Teams requires: color 192×192, outline 32×32 with alpha', () => {
+    // IHDR is the first chunk: width at byte 16, height at 20, colour type at 25.
+    const PNG_COLOR_TYPE_RGBA = 6;
+    const ihdr = (name: string) => {
+      const buf = readFileSync(join(appPackageDir, name));
+      return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20), colorType: buf[25] };
+    };
+    const color = ihdr('color.png');
+    assert.deepEqual([color.width, color.height], [192, 192]);
+    const outline = ihdr('outline.png');
+    assert.deepEqual([outline.width, outline.height], [32, 32]);
+    assert.equal(outline.colorType, PNG_COLOR_TYPE_RGBA, 'outline.png needs a transparent background');
+  });
+
   it('README names every RSC permission and TEMPLATE_REVISION is a positive integer', () => {
     const readme = readFileSync(join(appPackageDir, 'README.md'), 'utf8');
     for (const grant of RSC_GRANTS) {
