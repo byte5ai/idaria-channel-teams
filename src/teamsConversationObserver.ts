@@ -61,7 +61,13 @@ export interface TeamsObservedConversationPersistence {
 export const OBSERVED_CONVERSATION_RESAVE_MS = 10 * 60 * 1000;
 
 const sameExceptLastSeen = (a: TeamsConversation, b: TeamsConversation): boolean =>
-  JSON.stringify({ ...a, lastSeenAt: 0 }) === JSON.stringify({ ...b, lastSeenAt: 0 });
+  a.conversationType === b.conversationType &&
+  a.label === b.label &&
+  a.tenantId === b.tenantId &&
+  a.teamAadGroupId === b.teamAadGroupId &&
+  a.peerName === b.peerName &&
+  a.memberCount === b.memberCount &&
+  (a.members ?? []).join('\n') === (b.members ?? []).join('\n');
 
 export class TeamsConversationObserver {
   private readonly seen = new Map<string, TeamsConversation>();
