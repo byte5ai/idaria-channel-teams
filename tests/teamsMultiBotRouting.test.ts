@@ -57,7 +57,9 @@ function dispatch(
   url: string,
 ): Promise<DispatchResult> {
   return new Promise((resolve, reject) => {
-    const req = { method, url, headers: {}, body: undefined };
+    // What the Bot Framework always sends: a bearer token and a typed
+    // activity (the inbound guard refuses anything else before routing).
+    const req = { method, url, headers: { authorization: 'Bearer test-token' }, body: { type: 'message' } };
     const res = {
       statusCode: 200,
       setHeader: () => res,
