@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Development only: the README names where the SDK checkout behind `../odoo-bot` comes from (`scripts/plugin-sdk-setup.mjs` in the core repository).
+
 ## 0.51.0 (2026-12-03)
 
 - The conversations a bot has been messaged in survive a restart. They were held in memory only, so after every deploy the operator's channel list showed just the catch-all rows, and a binding on a conversation was listed as stale under its raw id until somebody wrote there again. They are now written to `teams_observed_conversations` (`migrations/0003_observed_conversations.sql`, applied by the kernel under `permissions.sql`; the same statements run at first use) and read back at activation. Label, type, team and member names are kept; a conversation nobody wrote in for 180 days leaves the list. Routing was never affected: bindings are the kernel's.
