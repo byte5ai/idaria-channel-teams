@@ -195,8 +195,10 @@ export {
   MCP_CONNECT_VALUE_TYPE,
 } from './teamsMcpConnect.js';
 export {
+  OBSERVED_CONVERSATION_RESAVE_MS,
   TeamsConversationObserver,
   type TeamsConversation,
+  type TeamsObservedConversationPersistence,
 } from './teamsConversationObserver.js';
 export {
   TeamsGraphResolver,
@@ -379,5 +381,14 @@ export {
   type StoredMeetingState,
   type TeamsMeetingStatePersistence,
 } from './teamsMeetingStateStore.js';
+
+// Observed conversations, kept across restarts.
+export {
+  OBSERVED_CONVERSATION_KEEP_MS,
+  OBSERVED_CONVERSATIONS_DDL,
+  OBSERVED_CONVERSATIONS_TABLE,
+  parseObservedConversation,
+  PgTeamsObservedConversationStore,
+} from './teamsObservedConversationStore.js';
 
 export { incomingInvokeLogLine, invokeValueForLog, INVOKE_LOG_MAX_TEXT } from './teamsInvokeLog.js';

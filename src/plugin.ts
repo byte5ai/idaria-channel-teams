@@ -70,6 +70,7 @@ import { TeamsBot } from './teamsBot.js';
 import { isOutgoingLogEnabled, LOG_OUTGOING_ENV, resolveNativeAiLabel } from './teamsAiMarkingMode.js';
 import { TeamsQuestionCards } from './teamsQuestionCards.js';
 import { PgTeamsMeetingStateStore } from './teamsMeetingStateStore.js';
+import { PgTeamsObservedConversationStore } from './teamsObservedConversationStore.js';
 import { PgTeamsQuestionCardStore } from './teamsQuestionCardStore.js';
 import { createOverdueCardSweep, OVERDUE_SWEEP_INTERVAL_MS } from './teamsQuestionCardSweep.js';
 import { createTeamsRoutineDelivery } from './teamsRoutineDelivery.js';
@@ -435,6 +436,17 @@ export async function activate(
   // kernel seams are feature-detected: on a pre-#330 kernel every optional
   // CoreApi method below is undefined and this plugin behaves exactly as
   // before.
+  // Observed conversations survive a restart: the operator's channel list
+  // would otherwise be empty but for the catch-all rows after every deploy.
+  if (graphPool) {
+    conversationObserver.attachPersistence(
+      new PgTeamsObservedConversationStore(graphPool, (m) => core.log('warn', m)),
+      (m) => core.log('warn', m),
+    );
+    const restored = await conversationObserver.restore();
+    core.log('info', `teams: ${String(restored)} observed conversation(s) restored`);
+  }
+
   const conversationRefs = new TeamsConversationReferenceCache();
   // #860 W0a — which bot an unattributed lookup means: teams_bots[0].
   conversationRefs.setDefaultBotAppId(defaultBot.appId);
