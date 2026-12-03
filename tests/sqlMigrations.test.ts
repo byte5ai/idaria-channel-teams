@@ -8,6 +8,7 @@ import { join } from 'node:path';
 
 import { QUESTION_CARDS_DDL } from '../src/teamsQuestionCardStore.js';
 import { MEETING_STATES_DDL } from '../src/teamsMeetingStateStore.js';
+import { OBSERVED_CONVERSATIONS_DDL } from '../src/teamsObservedConversationStore.js';
 
 const root = process.cwd();
 const normalise = (sql: string): string[] =>
@@ -21,13 +22,14 @@ describe('idaria#838 — plugin migrations', () => {
   it('declares permissions.sql with the kernel-owned ledger name and ships the directory', () => {
     const manifest = readFileSync(join(root, 'manifest.yaml'), 'utf8');
     assert.match(manifest, /\n  sql:\n    migrations: "migrations"\n    ledger: "plg_idaria_channel_teams_migrations"\n/);
-    assert.deepEqual(readdirSync(join(root, 'migrations')).sort(), ['0001_question_cards.sql', '0002_meeting_states.sql']);
+    assert.deepEqual(readdirSync(join(root, 'migrations')).sort(), ['0001_question_cards.sql', '0002_meeting_states.sql', '0003_observed_conversations.sql']);
     assert.match(readFileSync(join(root, 'scripts/build-zip.mjs'), 'utf8'), /OPTIONAL_DIRS = \[[^\]]*'migrations'/);
   });
 
   for (const [file, ddl] of [
     ['0001_question_cards.sql', QUESTION_CARDS_DDL],
     ['0002_meeting_states.sql', MEETING_STATES_DDL],
+    ['0003_observed_conversations.sql', OBSERVED_CONVERSATIONS_DDL],
   ] as const) {
     it(`${file} is exactly the store's DDL, idempotent`, () => {
       const statements = normalise(readFileSync(join(root, 'migrations', file), 'utf8'));

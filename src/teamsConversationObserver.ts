@@ -1,14 +1,12 @@
 /**
- * Tiny in-memory observer for the Teams conversations the bot has been
- * messaged in. Populated lazily — every inbound activity that lands in
+ * Observer for the Teams conversations the bot has been messaged in.
+ * Populated lazily — every inbound activity that lands in
  * `TeamsBot.handleMessage` records the conversation here so the
  * `/operator/channels` dashboard can show it as a bindable target.
  *
- * Why in-memory: a Teams bot in a healthy production deployment sees its
- * conversations again every few minutes. After a restart the operator
- * waits for one message per channel they want to bind — acceptable for
- * v1. A second iteration can persist this to vault / Postgres if the
- * "first message after restart routes to fallback" gap is a problem.
+ * The list is held in memory and, when a persistence is attached, written
+ * through to it and read back at activation (`restore`). Without one a
+ * restart empties the list until each conversation is written in again.
  */
 
 import type { TurnContext } from 'botbuilder';
@@ -52,8 +50,31 @@ export interface ObservedMembers {
   readonly count: number;
 }
 
+/** Keeps observed conversations across restarts. */
+export interface TeamsObservedConversationPersistence {
+  save(conversation: TeamsConversation): Promise<void>;
+  loadAll(): Promise<readonly TeamsConversation[]>;
+}
+
+/** A conversation whose only change is its last-seen time is written again
+ *  after this long: one write per message would buy nothing. */
+export const OBSERVED_CONVERSATION_RESAVE_MS = 10 * 60 * 1000;
+
+const sameExceptLastSeen = (a: TeamsConversation, b: TeamsConversation): boolean =>
+  a.conversationType === b.conversationType &&
+  a.label === b.label &&
+  a.tenantId === b.tenantId &&
+  a.teamAadGroupId === b.teamAadGroupId &&
+  a.peerName === b.peerName &&
+  a.memberCount === b.memberCount &&
+  (a.members ?? []).join('\n') === (b.members ?? []).join('\n');
+
 export class TeamsConversationObserver {
   private readonly seen = new Map<string, TeamsConversation>();
+  /** What the persistence holds, as far as this process wrote or read it. */
+  private readonly saved = new Map<string, TeamsConversation>();
+  private persistence: TeamsObservedConversationPersistence | undefined;
+  private log: ((message: string) => void) | undefined;
 
   /** Optional hook fired after every observe() — the plugin wires the
    *  Graph resolver's fire-and-forget prime() here. Must never throw.
@@ -66,6 +87,62 @@ export class TeamsConversationObserver {
       context: TurnContext,
     ) => Promise<ObservedMembers | undefined>,
   ) {}
+
+  /** Write observed conversations through to `persistence` from now on. */
+  attachPersistence(
+    persistence: TeamsObservedConversationPersistence,
+    log?: (message: string) => void,
+  ): void {
+    this.persistence = persistence;
+    this.log = log;
+  }
+
+  /**
+   * Read back what the persistence holds. A conversation observed in this
+   * process already is newer and stays. Never throws; returns how many
+   * conversations were restored.
+   */
+  async restore(): Promise<number> {
+    if (!this.persistence) return 0;
+    try {
+      let restored = 0;
+      for (const conversation of await this.persistence.loadAll()) {
+        this.saved.set(conversation.conversationId, conversation);
+        if (this.seen.has(conversation.conversationId)) continue;
+        this.seen.set(conversation.conversationId, conversation);
+        restored += 1;
+      }
+      return restored;
+    } catch (err) {
+      this.log?.(
+        `[teams] observed conversations could not be read back (${err instanceof Error ? err.message : String(err)}); a conversation is listed again once somebody writes in it.`,
+      );
+      return 0;
+    }
+  }
+
+  private persist(entry: TeamsConversation): void {
+    if (!this.persistence) return;
+    const saved = this.saved.get(entry.conversationId);
+    if (
+      saved &&
+      sameExceptLastSeen(saved, entry) &&
+      entry.lastSeenAt - saved.lastSeenAt < OBSERVED_CONVERSATION_RESAVE_MS
+    ) {
+      return;
+    }
+    this.saved.set(entry.conversationId, entry);
+    void this.persistence.save(entry).catch((err: unknown) => {
+      // Forget the attempt, so the next activity writes again.
+      if (this.saved.get(entry.conversationId) === entry) {
+        if (saved) this.saved.set(entry.conversationId, saved);
+        else this.saved.delete(entry.conversationId);
+      }
+      this.log?.(
+        `[teams] observed conversation '${entry.conversationId}' was not saved (${err instanceof Error ? err.message : String(err)})`,
+      );
+    });
+  }
 
   /**
    * Capture an inbound activity. Idempotent — re-recording an existing
@@ -146,6 +223,7 @@ export class TeamsConversationObserver {
       lastSeenAt: Date.now(),
     };
     this.seen.set(conversationId, entry);
+    this.persist(entry);
     try {
       this.onObserved?.(entry);
     } catch {
@@ -179,12 +257,14 @@ export class TeamsConversationObserver {
       isGroupIdFallbackLabel(current.label)
         ? buildGroupMembersLabel(members)
         : current.label;
-    this.seen.set(conversationId, {
+    const entry: TeamsConversation = {
       ...current,
       label,
       members: members.names,
       memberCount: members.count,
-    });
+    };
+    this.seen.set(conversationId, entry);
+    this.persist(entry);
   }
 
   list(): readonly TeamsConversation[] {
