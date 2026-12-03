@@ -55,6 +55,8 @@ await build({
     // Kept external so a test that stubs `TeamsInfo` patches the same
     // instance the built `dist/` calls.
     'botbuilder',
+    // CJS with dynamic requires; the inbound-guard test runs a real server.
+    'express',
   ],
 });
 

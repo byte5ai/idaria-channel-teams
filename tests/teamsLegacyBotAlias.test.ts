@@ -84,7 +84,9 @@ function dispatch(
   body?: unknown,
 ): Promise<DispatchResult> {
   return new Promise((resolve, reject) => {
-    const req = { method, url, headers: {}, body };
+    // What the Bot Framework always sends: a bearer token and a typed
+    // activity (the inbound guard refuses anything else before routing).
+    const req = { method, url, headers: { authorization: 'Bearer test-token' }, body: body ?? { type: 'message' } };
     const res = {
       statusCode: 200,
       setHeader: () => res,
@@ -199,11 +201,12 @@ describe('no-slug aliases dispatch per bot, not to a global default', () => {
   it('falls back to the default bot when the activity carries no bot attribution', async () => {
     const { artifacts, turnsDefault, turnsSecond, turnsLegacy } = makeFixture();
 
-    // No body at all (the pre-existing contract), and a body without a
-    // recipient — both keep the historical default-bot behaviour.
+    // An activity without a recipient, and one with an empty recipient id,
+    // keep the historical default-bot behaviour. (A body without `type` never
+    // reaches routing: the inbound guard answers 400, teamsInboundGuard.test.ts.)
     await dispatch(artifacts, 'POST', '/messages');
     await dispatch(artifacts, 'POST', '/messages', { type: 'message' });
-    await dispatch(artifacts, 'POST', '/messages', { recipient: { id: '' } });
+    await dispatch(artifacts, 'POST', '/messages', { type: 'message', recipient: { id: '' } });
 
     assert.equal(turnsDefault.length, 3);
     assert.equal(turnsSecond.length, 0);

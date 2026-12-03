@@ -17,6 +17,7 @@ import type { TeamsBotAppType, TeamsBotIdentity } from './teamsBotIdentity.js';
 import { findTeamsBotBySlug, parseTeamsBotKey, teamsBotLogLabel } from './teamsBotIdentity.js';
 import { normalizeTeamsBotAppId } from './teamsConversationRefStore.js';
 import { isAllowedProactiveServiceUrl } from './teamsServiceUrl.js';
+import { runGuardedTurn } from './teamsInboundGuard.js';
 
 /**
  * #860 W0a — multi-bot: one Bot-Framework credential set per bot. Each
@@ -371,10 +372,12 @@ export function createTeamsRouter(deps: TeamsRouterDeps): TeamsRouterArtifacts {
   };
 
   /** Hand the request to ONE bot's CloudAdapter — BF authentication happens
-   *  inside `adapter.process`, against exactly that bot's credential set. */
-  const processTurn = (runtime: TeamsBotRuntime, req: Request, res: Response): void => {
-    runtime.adapter.process(req, res, withOutgoingLog('turn', (context) => deps.bot.run(context)));
-  };
+   *  inside `adapter.process`, against exactly that bot's credential set.
+   *  The guard answers every request, early for one without a bearer token
+   *  or without an activity type (see teamsInboundGuard.ts). */
+  const turnLogic = withOutgoingLog('turn', (context) => deps.bot.run(context));
+  const processTurn = (runtime: TeamsBotRuntime, req: Request, res: Response): Promise<void> =>
+    runGuardedTurn(req, res, (r, s, logic) => runtime.adapter.process(r, s, logic), turnLogic);
 
   /**
    * Which bot's credentials authenticate a turn that arrived on a no-slug
@@ -428,12 +431,10 @@ export function createTeamsRouter(deps: TeamsRouterDeps): TeamsRouterArtifacts {
   // at the SAME no-slug URL (that is what "the endpoint existing bots point
   // at today" means), so these two cannot serve one fixed bot: they dispatch
   // on the activity's own bot attribution — see `runtimeForAliasRequest`.
-  router.post('/messages', (req: Request, res: Response) => {
-    processTurn(runtimeForAliasRequest(req), req, res);
-  });
-  router.post('/teams/messages', (req: Request, res: Response) => {
-    processTurn(runtimeForAliasRequest(req), req, res);
-  });
+  router.post('/messages', (req: Request, res: Response) =>
+    processTurn(runtimeForAliasRequest(req), req, res));
+  router.post('/teams/messages', (req: Request, res: Response) =>
+    processTurn(runtimeForAliasRequest(req), req, res));
   router.post('/teams/:botSlug/messages', (req: Request, res: Response) => {
     // Express 5 types params as string | string[] (repeatable patterns);
     // this route's `:botSlug` is a single segment — anything else is not a
@@ -457,7 +458,7 @@ export function createTeamsRouter(deps: TeamsRouterDeps): TeamsRouterArtifacts {
       });
       return;
     }
-    processTurn(runtime, req, res);
+    return processTurn(runtime, req, res);
   });
 
   const sendProactive: TeamsProactiveSend = async (reference, build, opts) => {

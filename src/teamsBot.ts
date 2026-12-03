@@ -136,6 +136,7 @@ import type {
 import { buildRecalledContextCard } from './teamsRecall.js';
 import { consultedByOf, contributionsAsText, contributionsLength, systemNoticeAsText } from './teamsAnswerParts.js';
 import { TEAMS_PACE_PROFILE, TEAMS_REPLY_WINDOW_MS, teamsPaceHooks } from './teamsPace.js';
+import { teamsMessageLocale } from './teamsMessageLocale.js';
 import { readSideChannelData, sideChannelLength, type SideChannelTable } from './teamsSideChannelData.js';
 import type { TeamsRosterProvider } from './teamsRoster.js';
 import type { TeamsConversationObserver } from './teamsConversationObserver.js';
@@ -2379,7 +2380,10 @@ export class TeamsBot extends TeamsActivityHandler {
         // exactly when the speaker would be unclear (INV-4, `speakerLine`).
         const isNativeIdentity = resolved.identityBotKey !== undefined;
         const ackLine = this.nameLineFor(input.sessionScope, resolved.speaker, isNativeIdentity);
-        const locale = noticeLocale(context.activity.locale);
+        // The acknowledgement speaks the language the person wrote in, as the
+        // answer will (ADR-0220); Teams' locale is only the client's language.
+        const locale =
+          teamsMessageLocale(input.userMessage) ?? noticeLocale(context.activity.locale);
         // Pace (spec 2042 §5.8): typing from the start of the work, renewed;
         // ONE short acknowledgement when it clearly takes longer than a normal
         // answer, under the speaker of the agent (its bot, or with its name

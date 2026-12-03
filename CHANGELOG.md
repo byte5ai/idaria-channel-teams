@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Security: every POST on a Teams messaging route (`/api/messages`, `/api/teams/messages`, `/api/teams/<bot>/messages`) is answered. A body without an activity `type` used to leave the connection open forever, for unauthenticated callers too: botbuilder threw before its own error handling and the request was never answered. Now a request without a `Bearer` token gets `401` before its body is looked at, a body that is not an activity with a `type` gets `400`, a failure inside the adapter gets `500`, and a request that is not authenticated within 10 seconds gets `503` and runs no turn. Authenticated turns keep running as long as they need (reply window, see 0.36). Nothing changes for the Bot Framework, which always sends a token and a typed activity.
+- The pace acknowledgement ("Ich kümmere mich darum, das dauert einen Moment." / "On it. This will take a moment.") is in the language the person wrote in. It followed the Teams client's language (`activity.locale`), so a German message from an English Teams client was acknowledged in English and then answered in German. The client's language is used only when the message shows none ("?", a name, a link). Detection is the kernel's deterministic de/en rule (ADR-0331), no model call.
 - Development only: the README names where the SDK checkout behind `../odoo-bot` comes from (`scripts/plugin-sdk-setup.mjs` in the core repository).
 
 ## 0.51.0 (2026-12-03)
