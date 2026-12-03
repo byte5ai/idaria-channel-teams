@@ -13,7 +13,6 @@ import {
   buildAnswerDetailsElements,
   buildChoiceAskCard,
   buildFollowUpsOnlyCard,
-  contributionLabel,
   stripFoldedAiDisclosure,
   SYSTEM_NOTICE_LABEL,
   TEAMS_DECORATION_IDS,
@@ -149,57 +148,18 @@ describe('AI disclosure frequency at the card renderer (#2087): all four modes',
   });
 });
 
-describe('consultation block (spec 2042 §5.4, INV-5)', () => {
-  it('snapshot: A\'s text stays A\'s, B\'s block is attributed to B and carries B\'s text unchanged', () => {
-    const card = buildAnswerCard({
-      answer: 'Ich habe Jonas gefragt, hier seine Einschätzung.',
-      aiMarker: false,
-      speaker: MIRA,
-      contributions: [delivered],
-    });
-    assert.deepEqual(contentOf(card).body, [
-      { type: 'TextBlock', text: 'Ich habe Jonas gefragt, hier seine Einschätzung.', wrap: true },
-      {
-        type: 'Container',
-        id: 'contribution-c1',
-        style: 'emphasis',
-        spacing: 'Medium',
-        separator: true,
-        items: [
-          { type: 'TextBlock', text: 'Jonas (konsultiert von Mira)', weight: 'Bolder', size: 'Small', color: 'Accent', wrap: true },
-          { type: 'TextBlock', text: BRIEFING, wrap: true, spacing: 'Small' },
-        ],
-      },
-    ]);
+describe('consulted colleagues (idaria ADR 0379)', () => {
+  it('a colleague\'s words are its own message: nothing of them is on the card', () => {
+    const card = buildAnswerCard({ answer: 'Mein Teil.', aiMarker: false, speaker: MIRA, contributions: [delivered] });
+    assert.deepEqual(contentOf(card).body, [{ type: 'TextBlock', text: 'Mein Teil.', wrap: true }]);
   });
 
-  it('a failed contribution is shown as failed, with its failure line, never dropped', () => {
-    const card = buildAnswerCard({ answer: 'Mein Teil.', aiMarker: false, speaker: MIRA, contributions: [delivered, failed] });
-    const block = walk(contentOf(card)).find((el) => el.id === 'contribution-c2');
-    assert.ok(block, 'the failed contribution is on the card');
-    assert.equal(block.items?.[0]?.text, 'Theo (konsultiert von Mira) – fehlgeschlagen');
-    assert.equal(block.items?.[0]?.color, 'Attention');
-    assert.equal(block.items?.[1]?.text, failed.text);
-  });
-
-  it('keeps the kernel\'s order and names the consulted agent even without a speaker on the answer', () => {
-    assert.equal(contributionLabel(delivered, undefined), 'Jonas (konsultiert)');
-    assert.equal(contributionLabel(delivered, { kind: 'system' }), 'Jonas (konsultiert)');
-    const card = buildAnswerCard({ answer: 'x', aiMarker: false, contributions: [failed, delivered] });
-    const ids = walk(contentOf(card)).filter((el) => el.id?.startsWith('contribution-')).map((el) => el.id);
-    assert.deepEqual(ids, ['contribution-c2', 'contribution-c1']);
-  });
-
-  it('never shortens a contribution: an oversized answer is cut, the colleague\'s block is not', () => {
-    const card = buildAnswerCard({
-      answer: 'A'.repeat(40_000),
-      aiMarker: false,
-      speaker: MIRA,
-      contributions: [delivered],
-    });
+  it('a colleague that could not answer is one quiet line, never dropped, also when the answer is cut', () => {
+    const card = buildAnswerCard({ answer: 'A'.repeat(40_000), aiMarker: false, speaker: MIRA, contributions: [delivered, failed] });
     assert.ok(Buffer.byteLength(JSON.stringify(card.content), 'utf8') <= 28_000, 'under the Teams cap');
-    assert.ok(JSON.stringify(card.content).includes(JSON.stringify(BRIEFING).slice(1, -1)));
-    assert.ok(contentOf(card).body.some((el) => el.text?.endsWith('…')), 'the speaking agent\'s own text was cut');
+    const line = walk(contentOf(card)).find((el) => el.id === 'contribution-c2');
+    assert.equal(line?.text, failed.text);
+    assert.ok(!JSON.stringify(card.content).includes('konsultiert'));
   });
 });
 
@@ -229,25 +189,17 @@ describe('system notice (INV-3, INV-7): never an agent speaking', () => {
     assert.ok(!JSON.stringify(card.content).includes(AI_MARKER_CHIP), 'a template of the management layer is not AI output');
   });
 
-  it('a withheld answer keeps its colleagues\' contributions, attributed (INV-5, E2E 2026-11-23)', () => {
+  it('a withheld answer still says that a colleague could not answer', () => {
     const card = buildAnswerCard({
-      answer: 'Minervas Antwort wurde zurückgehalten.',
+      answer: NOTICE,
       aiMarker: true,
       speaker: { kind: 'system' },
-      systemNotice: {
-        code: 'identity_guard_blocked',
-        agent: { slug: 'strategy', displayName: 'Minerva', agentId: 'a-minerva' },
-        text: 'Minervas Antwort wurde zurückgehalten.',
-        locale: 'de',
-      },
-      contributions: [delivered],
+      systemNotice: { code: 'identity_guard_blocked', text: NOTICE, locale: 'de' },
+      contributions: [delivered, failed],
     });
     const body = contentOf(card).body;
-    assert.equal((body[0] as { id?: string }).id, 'system-notice', 'the notice first');
-    const json = JSON.stringify(card.content);
-    assert.ok(json.includes(JSON.stringify(BRIEFING).slice(1, -1)), 'the colleague\'s text, unchanged');
-    assert.ok(json.includes('(konsultiert von Minerva)'), 'attributed, consulted by the withheld agent');
-    assert.ok(!json.includes(AI_MARKER_CHIP));
+    assert.deepEqual(body.map((el) => (el as { id?: string }).id), ['system-notice', 'contribution-c2']);
+    assert.ok(!JSON.stringify(card.content).includes('Kernpunkte'));
   });
 });
 
@@ -330,7 +282,7 @@ describe('every decoration goes through the registry (criteria 29, 31)', () => {
         aiMarker: true,
         speaker: MIRA,
         details: buildAnswerDetails(fullAnswer),
-        contributions: [delivered],
+        contributions: [failed],
         followUpOptions: [{ label: 'Weiter', prompt: 'Mach weiter' }],
       }),
     );

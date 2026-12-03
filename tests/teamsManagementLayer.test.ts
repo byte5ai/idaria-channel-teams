@@ -423,19 +423,13 @@ describe('the speaker is known before the answer', () => {
   });
 
   it('the answer states its speaker from the routing decision when the kernel left it out', async () => {
-    const sim = simulatedBot(new SimulatedKernel(), {
-      captureConversationReference: () => {},
-      emitMembershipEvent: () => {},
-      resolve: () => ({ decision: 'bound', chatAgent: sim.agent, exclusive: true, speaker: MIRA_SPEAKER }),
-      answer: {
-        text: 'Mein Teil.',
-        contributions: [{ id: 'c1', speaker: JONAS_SPEAKER, text: 'Jonas sagt: Q3 ist stabil.', status: 'delivered' }],
-      },
-    });
+    const { sim, speak } = sharedBot(async () => ({ text: 'Antwort.' }));
+    speak(JONAS_SPEAKER);
+    await sim.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'eins', mention: true }));
+    speak(MIRA_SPEAKER);
+    await sim.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'zwei', mention: true }));
 
-    await sim.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'frage', mention: true }));
-
-    assert.ok(JSON.stringify(posted(sim.sent)[0]).includes('Jonas (konsultiert von Mira)'));
+    assert.ok(JSON.stringify(posted(sim.sent)[1]).includes('"Mira:"'), 'the routed agent is named, not the one before');
   });
 });
 

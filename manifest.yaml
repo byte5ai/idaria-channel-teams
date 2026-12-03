@@ -25,7 +25,11 @@ compat:
   # the plugin: the named imports fail at link time.
   # 0.42.0 raises it to 1.82.0: the send provider implements `react` with the
   # reaction contract of plugin-api 1.82.0 / channel-sdk 0.3.9 (#2061, #2151).
-  core: ">=1.82.0 <2.0"
+  # 0.52.0 raises it to 1.115.0: from there on the kernel posts a consulted
+  # colleague's answer through that agent's own bot (idaria ADR 0379) and this
+  # plugin no longer renders one inside another agent's message. On an older
+  # kernel the colleague's answer would be lost.
+  core: ">=1.115.0 <2.0"
   node: ">=20"
 
 lifecycle:
@@ -109,8 +113,8 @@ setup:
       ### 4. Answer cards (nothing to configure)
       An answer card is the answer text plus, where the kernel's AI
       disclosure setting asks for it, a discreet "✨ AI-generated" chip. A
-      colleague's contribution (consultation) appears attributed to that
-      agent; a management-layer notice appears under the heading "System".
+      consulted colleague answers in a message of its own, through its own
+      bot, and is consulted only where that bot is in the chat; a management-layer notice appears under the heading "System".
       Verification, data provenance, privacy counters and memory use sit in
       ONE collapsed "Details" element. Buttons appear only for next steps the
       agent itself proposed, for decisions it asks for, and for sign-in or

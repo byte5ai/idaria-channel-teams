@@ -24,7 +24,7 @@ roster + @mention resolution, HMAC-signed attachment persistence, and the
 | Concern | Implementation |
 |---|---|
 | Transport | Microsoft Bot Framework `CloudAdapter`, inbound `/api/messages` + reply |
-| Rendering | Adaptive Cards: minimal answer cards (text, discreet AI chip when the kernel asks for it, colleagues' contributions attributed to them, one collapsed "Details" element), `system` notices under their own heading, approve/reject cards, decision and choice cards. Every decoration is declared in the channel SDK's decoration registry; buttons exist only for options the agent proposes, decisions, sign-in and polls |
+| Rendering | Adaptive Cards: minimal answer cards (text, discreet AI chip when the kernel asks for it, a line when a consulted colleague could not answer (its answer is its own message), one collapsed "Details" element), `system` notices under their own heading, approve/reject cards, decision and choice cards. Every decoration is declared in the channel SDK's decoration registry; buttons exist only for options the agent proposes, decisions, sign-in and polls |
 | Roster | Mention + roster resolution (`teamsRoster.ts`, `teamsMentions.ts`) |
 | Attachments | HMAC-signed proxy at `/attachments/<key>`, persisted via `teamsAttachmentStore.ts` |
 | Delegation | Every user turn is handed to the kernel's agent runtime: per turn the `channelResolver` decides `bound` (an agent answers) or `reject` (the management layer answers with a `system` notice; there is no fallback agent). The channel only passes text through |

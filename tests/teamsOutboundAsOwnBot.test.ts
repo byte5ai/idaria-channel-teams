@@ -270,6 +270,18 @@ describe('#43 sendToConversation as the own bot', () => {
     );
   });
 
+  it('a text too long for one message is split, every part as that bot', async () => {
+    const { connector, send } = groupHarness();
+    const text = Array.from({ length: 800 }, (_, n) => `Absatz ${String(n)}: ${'lorem ipsum '.repeat(4)}`.trim()).join('\n\n');
+
+    const outcome = await send(GROUP_CHAT_ID, { text }, { asChannelKey: JONAS.key });
+
+    assert.equal(outcome.outcome, 'delivered');
+    assert.ok(connector.sent.length > 1);
+    assert.ok(connector.sent.every((s) => s.asBot === JONAS.key && String(s.activity['text']).length <= 25_000));
+    assert.equal(connector.sent.map((s) => s.activity['text']).join('\n\n'), text, 'nothing is lost');
+  });
+
   it('does not fall back to another bot when the asked bot is not in the chat', async () => {
     const connector = new SimulatedConnector();
     const refs = new TeamsConversationReferenceCache();

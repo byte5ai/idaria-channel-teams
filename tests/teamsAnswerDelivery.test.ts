@@ -88,62 +88,34 @@ describe('system notice posted into Teams', () => {
   });
 });
 
-describe('a withheld answer with colleagues\' contributions (INV-5, E2E 2026-11-23)', () => {
-  const notice = {
-    code: 'identity_guard_blocked',
-    agent: { slug: 'mira', displayName: 'Mira', agentId: 'a-mira' },
-    text: 'Miras Antwort wurde zurückgehalten.',
-    locale: 'de',
-  };
-  const contribution = { id: 'c1', speaker: JONAS, text: 'Q3 ist stabil, laut Forecast.', status: 'delivered' };
-
-  it('the card shows the notice and the contribution', async () => {
-    const { posted } = await deliverAnswer({ text: notice.text, speaker: { kind: 'system' }, systemNotice: notice, contributions: [contribution] });
-    assert.equal(posted.length, 1);
-    const json = JSON.stringify(posted[0]);
-    assert.ok(json.includes(notice.text));
-    assert.ok(json.includes(contribution.text));
-    assert.ok(json.includes('Jonas (konsultiert von Mira)'));
-  });
-
-  it('as plain text (too long for a card) too', async () => {
-    const long = { ...contribution, text: `Q3 ist stabil. ${'Detail. '.repeat(4000)}` };
-    const { posted } = await deliverAnswer({ text: notice.text, speaker: { kind: 'system' }, systemNotice: notice, contributions: [long] });
-    assert.ok(posted.length > 1);
-    assert.ok(String(posted[0]?.['text']).startsWith(`${SYSTEM_NOTICE_LABEL}: Miras Antwort`));
-    assert.ok(posted.map((p) => String(p['text'] ?? '')).join('\n').includes('Jonas (konsultiert von Mira):'));
-    assert.equal(labelCount(posted[0]), 0);
-  });
-});
-
-describe('contributions posted into Teams', () => {
+describe('consulted colleagues (idaria ADR 0379)', () => {
   const contributions = [
     { id: 'c1', speaker: JONAS, text: 'Jonas sagt: Q3 ist stabil.', status: 'delivered' },
     { id: 'c2', speaker: { ...JONAS, displayName: 'Theo' }, text: 'Theo konnte nicht antworten.', status: 'failed' },
   ];
+  const onlyFailure = (posted: readonly unknown[]): void => {
+    const json = JSON.stringify(posted);
+    assert.ok(json.includes('Theo konnte nicht antworten.'));
+    assert.ok(!json.includes('Q3 ist stabil'), 'a colleague\'s words are its own message');
+    assert.ok(!json.includes('konsultiert'));
+  };
 
-  it('on the card: attributed to the consulted agent, text unchanged, failure shown', async () => {
-    const { posted } = await deliverAnswer({ text: 'Mein Teil.', speaker: MIRA_SPEAKER, contributions });
-    assert.equal(posted.length, 1);
-    const json = JSON.stringify(posted[0]);
-    assert.ok(json.includes('Jonas (konsultiert von Mira)'));
-    assert.ok(json.includes('Jonas sagt: Q3 ist stabil.'));
-    assert.ok(json.includes('Theo (konsultiert von Mira) – fehlgeschlagen'));
-    assert.ok(json.includes('Mein Teil.'));
-  });
-
-  it('on the long-answer path: the same attribution in plain text', async () => {
+  it('card, long answer and withheld answer show the failure and nothing of a colleague\'s words', async () => {
+    const card = await deliverAnswer({ text: 'Mein Teil.', speaker: MIRA_SPEAKER, contributions });
+    assert.equal(card.posted.length, 1);
+    onlyFailure(card.posted);
     const long = Array.from({ length: 700 }, (_, n) => `Absatz ${String(n)}: ${'lorem ipsum '.repeat(4)}`).join('\n\n');
-    const { posted } = await deliverAnswer({ text: long, speaker: MIRA_SPEAKER, contributions });
-    const all = posted.map((activity) => String(activity['text'] ?? '')).join('\n');
-    assert.ok(all.includes('Jonas (konsultiert von Mira):\nJonas sagt: Q3 ist stabil.'));
-    assert.ok(all.includes('Theo (konsultiert von Mira) – fehlgeschlagen:\nTheo konnte nicht antworten.'));
+    onlyFailure((await deliverAnswer({ text: long, speaker: MIRA_SPEAKER, contributions })).posted);
+    const notice = { code: 'identity_guard_blocked', text: 'Miras Antwort wurde zurückgehalten.', locale: 'de' };
+    onlyFailure(
+      (await deliverAnswer({ text: notice.text, speaker: { kind: 'system' }, systemNotice: notice, contributions })).posted,
+    );
   });
 
-  it('an answer that is only colleagues\' contributions is still posted', async () => {
-    const { posted } = await deliverAnswer({ text: '', speaker: MIRA_SPEAKER, contributions });
-    assert.equal(posted.length, 1);
-    assert.ok(JSON.stringify(posted[0]).includes('Jonas sagt: Q3 ist stabil.'));
+  it('an empty answer is posted only for a failure', async () => {
+    onlyFailure((await deliverAnswer({ text: '', speaker: MIRA_SPEAKER, contributions })).posted);
+    const silent = await deliverAnswer({ text: '', speaker: MIRA_SPEAKER, contributions: contributions.slice(0, 1) });
+    assert.equal(silent.posted.length, 0);
   });
 });
 
