@@ -12,9 +12,10 @@
  * of the kernel's `main` (the OLDEST SDK the release is built against) in
  * addition to the normal typecheck against the newest one:
  *
- *     git -C ../odoo-bot archive origin/main middleware/packages/harness-channel-sdk \
- *       middleware/packages/plugin-api | tar -x -C /tmp/sdk-main
- *     node scripts/typecheck-against-sdk.mjs /tmp/sdk-main
+ *     sdk=$(mktemp -d)
+ *     git -C <core checkout> archive origin/main middleware/packages/harness-channel-sdk \
+ *       middleware/packages/plugin-api | tar -x -C "$sdk"
+ *     node scripts/typecheck-against-sdk.mjs "$sdk"
  *
  * The SDK is read from SOURCE (`src/index.ts`), so no build of the kernel
  * packages is needed. Only errors in this plugin's own files count.

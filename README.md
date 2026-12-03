@@ -181,10 +181,18 @@ npm test             # esbuild-transpile tests/ → node --test
 
 The `@idaria/*` peers (`plugin-api`, `plugin-ui-helpers`, `channel-sdk`,
 `orchestrator`, `diagrams`, `integration-microsoft365`) are provided by the
-idaria host at runtime. For local typechecking, `tsconfig.json` maps them to
-sibling checkouts — `../odoo-bot/middleware/packages/*` and
-`../idaria-m365-connector` — so check those out alongside this repo, or
-adjust the `paths` entries to your local sources.
+idaria host at runtime. They are on no npm registry, so `package.json` and
+`tsconfig.json` resolve them from siblings of this checkout:
+
+- `../odoo-bot` (the former name of the core repository): a built checkout of
+  [`byte5ai/idaria`](https://github.com/byte5ai/idaria). Create or update it with
+  `node scripts/plugin-sdk-setup.mjs --link <parent directory of this checkout>`,
+  run from a core checkout. The script keeps the SDK in `~/.idaria/plugin-sdk`
+  and links it as `odoo-bot`. Never link it to a directory under `/tmp`: that is
+  empty after a reboot.
+- `../idaria-m365-connector`: a checkout of
+  [`byte5ai/idaria-m365-connector`](https://github.com/byte5ai/idaria-m365-connector),
+  built with `npm run build`.
 
 ## Manifest
 
