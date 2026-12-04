@@ -8,7 +8,7 @@ import { GraphRequestError, type GraphDeltaUser, type TeamsGraphResolver } from 
  * The kernel keeps colleagues of the Entra tenant (not accounts) as the anchor
  * for channel identities and per-person tokens, and holds no Graph
  * credentials of its own. This source reads Graph `/users/delta` under the
- * default bot's app registration (`User.Read.All`, the same grant the people
+ * instance's app registration (`microsoft_app_id`; `User.Read.All`, the same grant the people
  * directory needs); the kernel stores the people, runs the schedule and
  * deprovisions leavers.
  *

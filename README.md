@@ -63,7 +63,8 @@ key prefix, notification topic URL, dashboard directory label. See
 The operator channels dashboard shows raw conversation ids (`28:<app-id>`,
 `19:…@thread.skype`) until Graph can resolve them. To get group-chat
 topics, member display names, and the tenant org name on the catch-all
-row, grant the app registration these **application permissions** (admin
+row, grant the instance's app registration (`microsoft_app_id`, the app of the
+Microsoft 365 integration, not an agent's bot) these **application permissions** (admin
 consent required): `Chat.Read.All`, `ChatMember.Read.All`,
 `TeamMember.Read.All`, `Organization.Read.All`; plus `User.Read.All` for the
 **people directory** (Conductor resolves "Eskalation an Teresita Biel" to her
