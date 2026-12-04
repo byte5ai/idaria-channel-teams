@@ -39,10 +39,10 @@ import {
 
 /**
  * Deterministic `botSlug` of the shimmed legacy bot. The per-bot route
- * `/api/teams/default/messages`, the `/api/messages` + `/api/teams/messages`
- * default-bot aliases, and the one-shot `bot_app_id` ref-store backfill all
- * derive from `teams_bots[0]` — pinning the slug keeps every one of those
- * surfaces agreeing on the same identity across restarts.
+ * `/api/teams/default/messages` derives from it, and the `/api/messages` +
+ * `/api/teams/messages` default-bot aliases serve this bot whenever it is
+ * served at all ({@link orderInstanceBotFirst}) — pinning the slug keeps
+ * every one of those surfaces agreeing on the same identity across restarts.
  */
 export const LEGACY_TEAMS_BOT_SLUG = 'default';
 
@@ -155,8 +155,9 @@ function parseEntry(raw: unknown, index: number): TeamsBotIdentity {
  * Entry shape: `{ botSlug, appId, tenantId, appPasswordSecretRef,
  * appType?, displayName? }`. `appType` defaults to
  * {@link DEFAULT_TEAMS_BOT_APP_TYPE} (SingleTenant); `displayName` defaults
- * to the slug. `teams_bots[0]` is the DEFAULT bot (legacy route aliases,
- * ref-store backfill target).
+ * to the slug. List order matters only among the agents' bots: the instance's
+ * own bot, when served, is the default bot regardless of its position
+ * ({@link orderInstanceBotFirst}).
  *
  * @throws TeamsBotsConfigError on any malformed, duplicate, or
  *   inline-credential entry — never silently drops entries.
@@ -252,10 +253,11 @@ export function legacyTeamsBotFromScalars(
  * already treats it as "the only bot that could have written pre-multi-bot
  * rows".
  *
- * APPENDED, never prepended — `teams_bots[0]` stays the documented default
- * bot (channel-directory label, proactive-send fallback for unattributed
- * references), so merging changes no existing routing decision. It only adds
- * an adapter that was previously missing.
+ * APPENDED, never prepended — the operator's list keeps its own order. Which
+ * served bot is the channel's DEFAULT (no-slug aliases, proactive-send
+ * fallback for unattributed references, directory rows) is decided after the
+ * passwords are resolved, by {@link orderInstanceBotFirst}: the instance's bot
+ * whenever it is served, never whichever agent happens to be listed first.
  *
  * Skipped (list returned unchanged) when the legacy bot would collide with
  * operator config, because the operator's explicit list always wins:
@@ -308,4 +310,36 @@ export function pickInstanceCredentials<T extends { readonly identity: { readonl
       ? undefined
       : served.find((candidate) => candidate.identity.appId.trim().toLowerCase() === wanted);
   return match ?? (configuredBotCount === 0 ? served[0] : undefined);
+}
+
+/**
+ * The served bots in DEFAULT ORDER: the instance's own bot (the Microsoft 365
+ * integration's `microsoft_app_id`) first, every other bot behind it in its
+ * configured order.
+ *
+ * The first served bot is the channel's default bot: it answers the no-slug
+ * aliases (`/api/messages`, `/api/teams/messages`) whenever an activity names
+ * no configured bot, continues unattributed conversation references, owns the
+ * channel directory's conversation rows and is logged as the alias bot. Taken
+ * straight from `teams_bots[]`, that default was the FIRST PROVISIONED AGENT's
+ * bot: the merged instance bot is appended behind the operator's list
+ * ({@link mergeLegacyTeamsBot}), so on a deployment whose agents got their own
+ * Teams identities the deployment's own bot silently stopped being the default
+ * (idaria.byte5.net, 2026-12-04: the aliases were reported as Belegbert's).
+ * The default must be the instance's bot whatever order the agents were
+ * provisioned in, and never an agent's bot while the instance's is served.
+ *
+ * Without the instance's bot among the served ones (no `microsoft_app_id`, or
+ * its password is not in the vault) the order is left unchanged.
+ */
+export function orderInstanceBotFirst<T extends { readonly identity: { readonly appId: string } }>(
+  served: readonly T[],
+  instanceAppId: string | undefined,
+): T[] {
+  const wanted = instanceAppId?.trim().toLowerCase();
+  if (wanted === undefined || wanted === '') return [...served];
+  const isInstance = (candidate: T): boolean =>
+    candidate.identity.appId.trim().toLowerCase() === wanted;
+  const instance = served.filter(isInstance);
+  return [...instance, ...served.filter((candidate) => !isInstance(candidate))];
 }
