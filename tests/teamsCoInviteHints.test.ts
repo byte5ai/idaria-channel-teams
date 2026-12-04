@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 
 // Pure mapping, so the relative import is enough (no adapter, no dist).
-import { teamsCoInviteHints } from '../src/teamsCoInviteHints.js';
+import { membershipHints, teamsCoInviteHints } from '../src/teamsCoInviteHints.js';
 
 const APP = '28:0A1B2C3D-0000-4000-8000-000000000001';
 
@@ -36,5 +36,26 @@ describe('teamsCoInviteHints (idaria ADR 0386)', () => {
         undefined,
       );
     }
+  });
+});
+
+describe('membershipHints (idaria ADR 0386)', () => {
+  const activity = {
+    recipient: { id: APP, name: 'Mira' },
+    channelData: { team: { aadGroupId: '11111111-2222-3333-4444-555555555555' } },
+  };
+  const scopeId = '11111111-2222-3333-4444-555555555555';
+
+  it('names this bot when it was added', () => {
+    assert.deepEqual(membershipHints(activity, 'added'), { botChannelKey: APP.toLowerCase(), scopeId });
+  });
+
+  it('lists this bot among the bots that left when it was removed', () => {
+    assert.deepEqual(membershipHints(activity, 'removed'), { removedBotChannelKeys: [APP.toLowerCase()], scopeId });
+  });
+
+  it('names no bot when people came or went, but still the team', () => {
+    assert.deepEqual(membershipHints(activity, 'other'), { scopeId });
+    assert.deepEqual(membershipHints({ recipient: activity.recipient, channelData: undefined }, 'other'), {});
   });
 });

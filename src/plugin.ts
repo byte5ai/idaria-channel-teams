@@ -599,11 +599,17 @@ export async function activate(
     ? (input: {
         channelType: 'teams';
         channelKey: string;
+        conversationId?: string;
+        scopeId?: string;
         principal?: string;
         locale?: string;
       }): TurnAgentDecision => {
         const result = resolveChannelRoute(ctx, input.channelType, input.channelKey, {
           ...(input.principal ? { principal: input.principal } : {}),
+          // idaria ADR 0386 — where the turn happens: with an agent's own bot
+          // the key is the bot, so the kernel learns the room only from here.
+          ...(input.conversationId && input.conversationId !== 'unknown' ? { conversationId: input.conversationId } : {}),
+          ...(input.scopeId ? { scopeId: input.scopeId } : {}),
           ...(input.locale ? { locale: input.locale } : {}),
         });
         // Published at activation, gone later: nothing to answer with.

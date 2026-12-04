@@ -33,3 +33,27 @@ export function teamsCoInviteHints(activity: Pick<Activity, 'recipient' | 'chann
     ...(scopeId !== undefined ? { scopeId } : {}),
   };
 }
+
+/** The extra fields of a membership event (idaria ADR 0386), by what happened to THIS bot. */
+export interface TeamsMembershipHints {
+  readonly botChannelKey?: string;
+  readonly removedBotChannelKeys?: readonly string[];
+  readonly scopeId?: string;
+}
+
+/**
+ * `added`: this bot joined, the event names it. `removed`: this bot left,
+ * the event lists it among the bots that left. `other`: people came or went.
+ * The team is stated in all three, so the kernel knows the room.
+ */
+export function membershipHints(
+  activity: Pick<Activity, 'recipient' | 'channelData'>,
+  thisBot: 'added' | 'removed' | 'other',
+): TeamsMembershipHints {
+  const { botChannelKey, scopeId } = teamsCoInviteHints(activity);
+  return {
+    ...(thisBot === 'added' && botChannelKey ? { botChannelKey } : {}),
+    ...(thisBot === 'removed' && botChannelKey ? { removedBotChannelKeys: [botChannelKey] } : {}),
+    ...(scopeId !== undefined ? { scopeId } : {}),
+  };
+}

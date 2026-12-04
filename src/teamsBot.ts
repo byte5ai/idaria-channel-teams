@@ -40,7 +40,7 @@ import type {
   TurnOrigin,
 } from '@idaria/channel-sdk';
 import { attributeGroupMessage, toSdkConversationType } from './teamsGroupPrimitives.js';
-import { teamsCoInviteHints } from './teamsCoInviteHints.js';
+import { membershipHints, teamsCoInviteHints } from './teamsCoInviteHints.js';
 import { inboundMessageId, isBotMentioned, readQuoteInfo, type TeamsConversationMessages } from './teamsConversationMessages.js';
 import type { TeamsMeetingSessions } from './teamsMeetingSessions.js';
 import type { TeamsQuestionCards } from './teamsQuestionCards.js';
@@ -604,6 +604,8 @@ export class TeamsBot extends TeamsActivityHandler {
       readonly channelType: 'teams';
       readonly channelKey: string;
       readonly conversationId: string;
+      /** idaria ADR 0386 — the team (group id) the conversation belongs to, when it is a team's. */
+      readonly scopeId?: string;
       readonly principal?: string;
       readonly locale?: string;
     }) => TurnAgentDecision,
@@ -824,6 +826,7 @@ export class TeamsBot extends TeamsActivityHandler {
         ...(m.name ? { displayName: m.name } : {}),
       }));
       const botAdded = change === 'added' && accounts.some((m) => m.id === activity.recipient?.id);
+      const botRemoved = change === 'removed' && accounts.some((m) => m.id === activity.recipient?.id);
       const inviter: ChannelUserRef | undefined =
         botAdded && activity.from?.id && activity.from.id !== activity.recipient?.id
           ? {
@@ -847,9 +850,10 @@ export class TeamsBot extends TeamsActivityHandler {
         ...(conversationType ? { conversationType } : {}),
         members,
         ...(inviter ? { addedBy: inviter } : {}),
-        // idaria ADR 0386 — which bot was added and, in a team, which team,
-        // so the kernel can bring that agent's team along.
-        ...(botAdded ? teamsCoInviteHints(activity) : {}),
+        // idaria ADR 0386 — which bot was added or left and, in a team, which
+        // team, so the kernel can bring that agent's team along and end what
+        // its presence carried.
+        ...membershipHints(activity, botAdded ? 'added' : botRemoved ? 'removed' : 'other'),
         occurredAt:
           activity.timestamp instanceof Date ? activity.timestamp.toISOString() : new Date().toISOString(),
         rawEvent: activity,
@@ -1098,6 +1102,7 @@ export class TeamsBot extends TeamsActivityHandler {
     try {
       const principal = await this.senderPrincipal(context);
       const locale = noticeLocale(activity.locale);
+      const roomScopeId = teamsCoInviteHints(activity).scopeId;
       const picked = pickTurnDecision({
         ...(conversationId ? { conversationId } : {}),
         ...(recipientId ? { botKey: recipientId } : {}),
@@ -1106,6 +1111,7 @@ export class TeamsBot extends TeamsActivityHandler {
             channelType: 'teams',
             channelKey,
             conversationId: conversationId ?? 'unknown',
+            ...(roomScopeId ? { scopeId: roomScopeId } : {}),
             ...(principal ? { principal } : {}),
             ...(locale ? { locale } : {}),
           });
