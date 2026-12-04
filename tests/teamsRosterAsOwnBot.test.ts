@@ -174,6 +174,40 @@ describe('#2043 roster asked as the facilitator\'s own bot', () => {
     assert.equal(await h.adapter.getRoster(GROUP_CHAT_ID), undefined, 'no reference: unknown, as before');
   });
 
+  it('ADR 0389 item 12: a bound chat the agent\'s own bot is not in is read fresh through the default identity', async () => {
+    // Jonas (default bot) is in the chat, Mira (the agent's bot) is not.
+    const net = teams({ [OTHER_GROUP_CHAT_ID]: { bots: [JONAS], people: [ANNA, BERT] } });
+    const h = harness();
+    h.seen(JONAS, OTHER_GROUP_CHAT_ID);
+
+    assert.equal(await h.adapter.getRoster(OTHER_GROUP_CHAT_ID, { asChannelKey: MIRA.key, fresh: true }), undefined, 'as Mira: no view');
+    const first = await h.adapter.getRoster(OTHER_GROUP_CHAT_ID, { fresh: true });
+    const second = await h.adapter.getRoster(OTHER_GROUP_CHAT_ID, { fresh: true });
+
+    assert.equal(first?.status, 'complete');
+    assert.equal(first?.partial, false);
+    assert.deepEqual(names(first), [ANNA.name, BERT.name, JONAS.name]);
+    assert.equal(first?.self?.userRef.id, JONAS.key);
+    assert.equal(second?.status, 'complete');
+    assert.deepEqual(
+      net.asked.map((call) => call.as),
+      [JONAS.key, JONAS.key],
+      'read as the default bot, and each fresh request asks the platform again',
+    );
+  });
+
+  it('ADR 0389 item 12: the default identity refused by the platform answers unknown, never complete', async () => {
+    teams({ [OTHER_GROUP_CHAT_ID]: { bots: [MIRA], people: [ANNA] } });
+    const h = harness();
+    h.seen(JONAS, OTHER_GROUP_CHAT_ID);
+
+    const roster = await h.adapter.getRoster(OTHER_GROUP_CHAT_ID, { fresh: true });
+
+    assert.equal(roster?.status, 'unknown');
+    assert.deepEqual(roster?.participants, []);
+    assert.match(roster?.statusDetail ?? '', /^HTTP 403: /);
+  });
+
   it('asks for the members of the CHANNEL when the conversation is one of its threads', async () => {
     const thread = channelThreadId('1795023950656');
     const net = teams({ [CHANNEL_ID]: { bots: [MIRA], people: [ANNA, BERT] } });

@@ -13,6 +13,7 @@
  * members' apps itself; this plugin installs nothing for a team.
  */
 import type { Activity } from 'botbuilder';
+import type { ChannelUserRef } from '@idaria/channel-sdk';
 
 export interface TeamsCoInviteHints {
   readonly botChannelKey?: string;
@@ -55,5 +56,34 @@ export function membershipHints(
     ...(thisBot === 'added' && botChannelKey ? { botChannelKey } : {}),
     ...(thisBot === 'removed' && botChannelKey ? { removedBotChannelKeys: [botChannelKey] } : {}),
     ...(scopeId !== undefined ? { scopeId } : {}),
+  };
+}
+
+/**
+ * Who changed the membership: `from` of the `conversationUpdate`, as the
+ * `addedBy` of the event (`kind: 'teams-aad'`, the AAD object id when Teams
+ * sends it).
+ *
+ * - `bot_added`: the inviter, unless `from` is this bot itself.
+ * - `members_added` (idaria ADR 0389 item 5): the person who added the
+ *   people, only when `from` is a person, not a bot (`28:…`). A person who
+ *   joined by link is their own `from` and is passed on as such; the kernel
+ *   decides whether that covers anyone.
+ *
+ * No `from`, no actor: nothing is guessed.
+ */
+export function membershipActor(
+  activity: Pick<Activity, 'from' | 'recipient'>,
+  kind: 'bot_added' | 'members_added',
+): ChannelUserRef | undefined {
+  const from = activity.from;
+  const fromId = from?.id?.trim();
+  if (!from || !fromId) return undefined;
+  if (fromId === activity.recipient?.id) return undefined;
+  if (kind === 'members_added' && fromId.toLowerCase().startsWith('28:')) return undefined;
+  return {
+    kind: 'teams-aad',
+    id: from.aadObjectId ?? from.id,
+    ...(from.name ? { displayName: from.name } : {}),
   };
 }

@@ -116,8 +116,8 @@ real tenant fills was **not** captured.
 
 | `status` | Meaning | `participants` | `partial` |
 |---|---|---|---|
-| `complete` | every page was read without an error | everybody | `false` |
-| `partial` | some pages were read, then the read failed | what was read | `true` |
+| `complete` | every page was read to the last one (no continuation token), without an error, and every entry had an id | everybody | `false` |
+| `partial` | some pages were read, then the read failed or could not go on (a page without a member array, a continuation token repeated, more than 500 pages of 100), or an entry had no id | what was read | `true` |
 | `unknown` | nothing could be read, or the read came back empty | empty, and **not** an answer | `true` |
 
 - `readAt` is the time the platform answered (ISO 8601 UTC). A cached answer keeps the
@@ -132,6 +132,11 @@ real tenant fills was **not** captured.
   treats that as unknown.
 - The fields are additive. `partial` is unchanged for a kernel that does not know
   `status`.
+- Without `asChannelKey` the list is read as the default bot (idaria ADR 0389 item 12: a
+  bound conversation the agent's own bot is not in), with the same status rules.
+- A `complete` list decides who keeps the use of an agent in a room (idaria ADR 0389):
+  whoever is not on it loses it. `complete` is therefore said only for a list read to its
+  end.
 
 **Where the list comes from.** The Bot Connector's member list
 (`TeamsInfo.getPagedMembers`), read as the asking bot. Graph is not used for it.

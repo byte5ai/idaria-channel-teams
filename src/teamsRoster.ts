@@ -46,6 +46,8 @@ const DEFAULT_TTL_MS = 5 * 60 * 1000;
  *  the Bot Connector on every mention, short enough not to pin a failure. */
 const INCOMPLETE_TTL_MS = 30 * 1000;
 const PAGE_SIZE = 100;
+/** 500 pages are 50,000 members, above the largest Teams team (25,000). */
+const MAX_PAGES = 500;
 
 function statusOf(err: unknown): number | undefined {
   const record = (err ?? {}) as { statusCode?: unknown; status?: unknown };
@@ -74,6 +76,46 @@ function toChatParticipant(entry: unknown): ChatParticipant | undefined {
     // room, for mentions or for member-scoped memory.
     ...(channelUserId.startsWith('28:') ? { kind: 'agent' as const } : {}),
   };
+}
+
+/**
+ * Read every page of the member list into `members`. Returns why the list is
+ * not known to be whole, or `undefined` when it is: the last page carried no
+ * continuation token and every page and entry was readable. Throws what the
+ * Bot Connector throws.
+ *
+ * A list called whole decides who keeps access to a room (idaria ADR 0389),
+ * so anything short of "read to the end" is reported: a page without a
+ * member array, an entry without an id, a continuation token the platform
+ * already gave (it would loop), more pages than any team has.
+ */
+async function readAllPages(context: TurnContext, members: ChatParticipant[]): Promise<{ detail: string } | undefined> {
+  const seenTokens = new Set<string>();
+  let continuation: string | undefined;
+  let unreadable = 0;
+  for (let pages = 0; ; pages += 1) {
+    if (pages >= MAX_PAGES) {
+      return { detail: `stopped after ${String(MAX_PAGES)} pages of ${String(PAGE_SIZE)} members; the list goes on` };
+    }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const page: any = await TeamsInfo.getPagedMembers(context, PAGE_SIZE, continuation);
+    if (!Array.isArray(page?.members)) {
+      return { detail: `page ${String(pages + 1)} of the member list carried no member array` };
+    }
+    for (const entry of page.members as unknown[]) {
+      const member = toChatParticipant(entry);
+      if (member) members.push(member);
+      else unreadable += 1;
+    }
+    const next = page.continuationToken;
+    if (typeof next !== 'string' || next.length === 0) break;
+    if (seenTokens.has(next)) {
+      return { detail: `the platform repeated a continuation token on page ${String(pages + 1)}; the rest was not read` };
+    }
+    seenTokens.add(next);
+    continuation = next;
+  }
+  return unreadable > 0 ? { detail: `${String(unreadable)} member entr${unreadable === 1 ? 'y' : 'ies'} without an id` } : undefined;
 }
 
 /**
@@ -132,18 +174,8 @@ export class TeamsRosterProvider {
 
     const members: ChatParticipant[] = [];
     let failure: { httpStatus?: number; detail: string } | undefined;
-    let continuation: string | undefined;
     try {
-      do {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const page: any = await TeamsInfo.getPagedMembers(context, PAGE_SIZE, continuation);
-        const raw: unknown[] = Array.isArray(page?.members) ? page.members : [];
-        for (const entry of raw) {
-          const member = toChatParticipant(entry);
-          if (member) members.push(member);
-        }
-        continuation = typeof page?.continuationToken === 'string' ? (page.continuationToken as string) : undefined;
-      } while (continuation);
+      failure = await readAllPages(context, members);
     } catch (err) {
       const httpStatus = statusOf(err);
       failure = {
