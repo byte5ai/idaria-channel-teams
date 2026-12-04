@@ -199,9 +199,14 @@ describe('#19 W0 — appPackage/manifest.json.template', () => {
     // Pinned, never parameterized.
     assert.equal(
       manifest.$schema,
-      'https://developer.microsoft.com/json-schemas/teams/v1.17/MicrosoftTeams.schema.json',
+      'https://developer.microsoft.com/json-schemas/teams/v1.25/MicrosoftTeams.schema.json',
     );
-    assert.equal(manifest.manifestVersion, '1.17');
+    assert.equal(manifest.manifestVersion, '1.25');
+    // The org catalog refuses a channel-enabled app without it (Graph 400
+    // SubmissionContextMissingSupportsChannelFeatures); schema 1.25 is the
+    // first that knows the property, and `tier1` its only released value.
+    assert.equal(manifest.supportsChannelFeatures, 'tier1');
+    assert.equal(manifest.supportedChannelTypes, undefined, 'its predecessor blocks the upload from 1.25 on');
 
     // Identity — APP_ID and BOT_ID are DIFFERENT GUIDs, mapped to different fields.
     assert.equal(manifest.version, '1.3.0');
@@ -303,7 +308,8 @@ describe('#19 W0 — appPackage/manifest.json.template', () => {
     // commandLists is optional — the documented default is an empty list.
     assert.deepEqual(manifest.bots[0].commandLists, []);
     // The pinned schema + RSC grants are identical for every generated bot.
-    assert.equal(manifest.manifestVersion, '1.17');
+    assert.equal(manifest.manifestVersion, '1.25');
+    assert.equal(manifest.supportsChannelFeatures, 'tier1');
     assert.equal(manifest.authorization.permissions.resourceSpecific.length, RSC_GRANTS.length);
   });
 
@@ -382,7 +388,7 @@ describe('#19 W0 — appPackage icons + README', () => {
       'this permission makes every team install fail',
     );
     // Revision 3 = revision 2 without the refused permission.
-    assert.ok(Number(readFileSync(join(appPackageDir, 'TEMPLATE_REVISION.txt'), 'utf8')) >= 3);
+    assert.ok(Number(readFileSync(join(appPackageDir, 'TEMPLATE_REVISION.txt'), 'utf8')) >= 6);
   });
 
   it('the plugin reads revision and permissions from the shipped template', () => {
