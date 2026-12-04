@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.54.1 (2026-12-04)
+
 - **The instance's bot is the default bot again, whatever order the agents' bots are listed in.** The default bot (fallback of the no-slug routes `/api/messages` and `/api/teams/messages` for an activity that names no configured bot, unattributed proactive sends, the conversation rows of the channel directory, the "default-bot aliases" log line) was `teams_bots[0]`. The instance's own bot (the Microsoft 365 integration's `microsoft_app_id`) is merged in at the end of that list, so on an instance whose agents had their own Teams identities the first agent's bot became the default (idaria.byte5.net, 2026-12-04: Belegbert). The channel now puts the instance's bot first whenever it is served; without it the order is unchanged. Turns that name their bot (`recipient.id`) were and are authenticated by that bot. Same class of bug as #94.
 
 ## 0.54.0 (2026-12-04)
