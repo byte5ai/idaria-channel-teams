@@ -40,6 +40,7 @@ import type {
   TurnOrigin,
 } from '@idaria/channel-sdk';
 import { attributeGroupMessage, toSdkConversationType } from './teamsGroupPrimitives.js';
+import { teamsCoInviteHints } from './teamsCoInviteHints.js';
 import { inboundMessageId, isBotMentioned, readQuoteInfo, type TeamsConversationMessages } from './teamsConversationMessages.js';
 import type { TeamsMeetingSessions } from './teamsMeetingSessions.js';
 import type { TeamsQuestionCards } from './teamsQuestionCards.js';
@@ -877,6 +878,9 @@ export class TeamsBot extends TeamsActivityHandler {
         ...(conversationType ? { conversationType } : {}),
         members,
         ...(inviter ? { addedBy: inviter } : {}),
+        // idaria ADR 0386 — which bot was added and, in a team, which team,
+        // so the kernel can bring that agent's team along.
+        ...(botAdded ? teamsCoInviteHints(activity) : {}),
         occurredAt:
           activity.timestamp instanceof Date ? activity.timestamp.toISOString() : new Date().toISOString(),
         rawEvent: activity,
