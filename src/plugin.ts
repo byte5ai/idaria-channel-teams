@@ -60,7 +60,6 @@ import type { ChatAgentBundle } from '@idaria/orchestrator';
 import type {
   EmbeddingClient,
   TeamsConfigShim,
-  TeamsProvisionerAccessor,
   TopicDetector,
   TurnContextModule,
 } from './kernel-types.js';
@@ -95,9 +94,6 @@ import {
 import { createTeamsRouter, type TeamsRouterBotCredentials } from './messagesRouter.js';
 import { createTeamsCatalogRouter, createTeamsUiShellRouter } from './uiRouter.js';
 
-import { parseTeamsAgentAppsConfig } from './teamsAgentApps.js';
-import { TeamsAgentInstaller } from './teamsAgentInstaller.js';
-import type { TeamsAutoInviteDeps } from './teamsBot.js';
 
 /** Mount of the Hub / Tab-Config pages. Must equal (or lie beneath) the
  *  manifest's `permissions.public_paths` entry — the kernel refuses
@@ -603,11 +599,17 @@ export async function activate(
     ? (input: {
         channelType: 'teams';
         channelKey: string;
+        conversationId?: string;
+        scopeId?: string;
         principal?: string;
         locale?: string;
       }): TurnAgentDecision => {
         const result = resolveChannelRoute(ctx, input.channelType, input.channelKey, {
           ...(input.principal ? { principal: input.principal } : {}),
+          // idaria ADR 0386 — where the turn happens: with an agent's own bot
+          // the key is the bot, so the kernel learns the room only from here.
+          ...(input.conversationId && input.conversationId !== 'unknown' ? { conversationId: input.conversationId } : {}),
+          ...(input.scopeId ? { scopeId: input.scopeId } : {}),
           ...(input.locale ? { locale: input.locale } : {}),
         });
         // Published at activation, gone later: nothing to answer with.
@@ -640,49 +642,6 @@ export async function activate(
         conductorAwaitResolver.resolve(awaitId, responderId, approved)
     : undefined;
 
-  // --- #860 W2 — auto-invite agent apps (issue #20/#21/#22) -----------
-  // Late-resolved teamsProvisioner@1 (same pattern as CHANNEL_RESOLVER_SERVICE
-  // above): resolve with the BARE registry key — 'teamsProvisioner@1' is the
-  // CAPABILITY name for the manifest, never a lookup key. Feature is
-  // completely OFF when teams_agent_apps is empty/absent; when it is
-  // configured but the service is not published (older / no M365 connector),
-  // degrade gracefully with a log line instead of blocking activation.
-  // A malformed teams_agent_apps value throws here (TeamsAgentAppsConfigError)
-  // — loud at activate() like teams_bots, never a silently-empty list.
-  const teamsAgentApps = parseTeamsAgentAppsConfig(
-    ctx.config.get('teams_agent_apps'),
-  );
-  let autoInvite: TeamsAutoInviteDeps | undefined;
-  if (teamsAgentApps.length > 0) {
-    const teamsProvisioner = ctx.services.get<TeamsProvisionerAccessor>(
-      'teamsProvisioner',
-    );
-    if (teamsProvisioner) {
-      const agentInstaller = new TeamsAgentInstaller({
-        provisioner: teamsProvisioner,
-        apps: teamsAgentApps,
-        // Installer log lines carry slug/displayName labels only — never
-        // app ids or scope names (teamsBotLogLabel policy).
-        log: (msg) => core.log('info', msg),
-      });
-      autoInvite = {
-        installAgentApps: (request) =>
-          agentInstaller.installAgentApps(request),
-        probeAutoInstallMarker: (teamId) =>
-          agentInstaller.autoInstallMarker.probe(teamId),
-      };
-      core.log(
-        'info',
-        `Teams auto-invite active for ${String(teamsAgentApps.length)} agent app(s) via teamsProvisioner@1`,
-      );
-    } else {
-      core.log(
-        'info',
-        'teams_agent_apps configured but teamsProvisioner@1 not published — auto-invite disabled (needs the M365 connector with the Teams provisioner)',
-      );
-    }
-  }
-
   const bot = new TeamsBot(
     chatAgent,
     conversationHistoryStore,
@@ -701,7 +660,6 @@ export async function activate(
     resolveEmailByAad,
     resolveConductorAwait,
     groupPrimitives,
-    autoInvite,
   );
 
   if (resolveChatAgentForActivity) {
