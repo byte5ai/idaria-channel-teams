@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.52.0 (2026-12-04)
+
 - **A consulted agent answers as itself** (idaria ADR 0379). The block "Paul (konsultiert von Karen)" inside the asking agent's message is gone. The kernel posts Paul's answer through Paul's own bot, and consults Paul only where that bot is in the group chat or channel. A one-to-one chat and a chat with only the shared bot have no consultations. This plugin shows one quiet line when a colleague could not answer; that line is never dropped.
 - `compat.core` is now `>=1.115.0 <2.0`: on an older kernel the colleague's answer would be lost.
 - A text an agent posts as itself (`conversationSend` with `asChannelKey`, a consulted agent's answer, an agent discussion) and that is too long for one Teams message is split at paragraphs instead of failing. `messageId` is the first part.
