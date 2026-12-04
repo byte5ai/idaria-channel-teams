@@ -495,7 +495,7 @@ export async function activate(
     // scalar `microsoft_app_id` identity when one is configured (it was the
     // only bot that could have written pre-multi-bot rows), NOT whatever
     // the operator happened to list first in teams_bots[]. Falls back to
-    // teams_bots[0] when no scalar identity exists. Best-effort by
+    // the default bot when no scalar identity exists. Best-effort by
     // contract (the store logs + swallows every failure mode); awaited so
     // the keying is settled before the first proactive read.
     const legacyScalarAppId = ctx.config.get<string>('microsoft_app_id');
