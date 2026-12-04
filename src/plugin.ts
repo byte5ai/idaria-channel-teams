@@ -90,6 +90,7 @@ import {
   legacyTeamsBotFromScalars,
   mergeLegacyTeamsBot,
   parseTeamsBotsConfig,
+  pickInstanceCredentials,
 } from './teamsBotsConfig.js';
 import { createTeamsRouter, type TeamsRouterBotCredentials } from './messagesRouter.js';
 import { createTeamsCatalogRouter, createTeamsUiShellRouter } from './uiRouter.js';
@@ -255,7 +256,23 @@ export async function activate(
       clientSecret: credentials.appPassword,
       log: (m: string) => core.log('info', m),
     });
-  const graphResolver = graphResolverForBot(defaultBotCredentials);
+  // The Graph lookups every bot shares (directory rows, people directory,
+  // the tenant's directory of people, the organisation name) run under the
+  // INSTANCE's app registration (`microsoft_app_id`), the one that holds the
+  // Graph application permissions. They used to run under `teams_bots[0]`,
+  // which is the first agent's own bot as soon as an agent has one: that
+  // registration has no Graph role, so the directory sync and every name
+  // lookup answered 403 from then on.
+  const instanceAppId = ctx.config.get<string>('microsoft_app_id')?.trim().toLowerCase();
+  const instanceCredentials = pickInstanceCredentials(botCredentials, instanceAppId, configuredBots.length);
+  const sharedGraphCredentials = instanceCredentials ?? defaultBotCredentials;
+  if (!instanceCredentials) {
+    core.log(
+      'warn',
+      `[teams] the instance's app registration is not served by this channel; Graph lookups run under bot ${teamsBotLogLabel(defaultBot)}, which usually holds no Graph permissions (directory sync and name lookups will answer 403). Store the app password of the Microsoft 365 integration for the Teams channel.`,
+    );
+  }
+  const graphResolver = graphResolverForBot(sharedGraphCredentials);
   // Shared roster cache — constructed here (before the observer) because
   // the observer's member enrichment reads it: Bot-Framework group chats
   // (`19:…@thread.skype`) are invisible to Graph `/chats/{id}`, their
@@ -817,7 +834,7 @@ export async function activate(
       teamsBots.find((identity) => identity.appId.toLowerCase() === botAppId)?.displayName,
   });
   // People directory (Conductor human steps resolve "Teresita Biel" → her address). Same
-  // feature-detect lifecycle; Graph `/users` under the default bot's registration, needs
+  // feature-detect lifecycle; Graph `/users` under the instance's app registration, needs
   // the User.Read.All application permission — without it the provider answers
   // `not_configured` and the Conductor picker keeps its free-text field.
   core.registerPeopleDirectoryProvider?.(
@@ -832,7 +849,7 @@ export async function activate(
     core.registerDirectorySource?.(
       ctx.agentId,
       createTeamsDirectorySource({
-        tenantId: defaultBotCredentials.identity.tenantId,
+        tenantId: sharedGraphCredentials.identity.tenantId,
         resolver: graphResolver,
         log: (m: string) => core.log('warn', m),
       }),
@@ -846,10 +863,6 @@ export async function activate(
   // application permissions. That is the pre-provisioning bot's credential
   // set when it is served here; a deployment without it reports
   // `graph_unavailable` instead of asking under some agent's identity.
-  const instanceAppId = ctx.config.get<string>('microsoft_app_id')?.trim().toLowerCase();
-  const instanceCredentials =
-    botCredentials.find((candidate) => candidate.identity.appId.toLowerCase() === instanceAppId) ??
-    (configuredBots.length === 0 ? defaultBotCredentials : undefined);
   // Named precisely: the kernel refuses a facilitation whose readiness check
   // does not pass, so this text is what an operator has to act on.
   const graphUnavailableReason = instanceCredentials

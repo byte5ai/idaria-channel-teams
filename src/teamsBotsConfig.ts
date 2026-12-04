@@ -283,3 +283,29 @@ export function mergeLegacyTeamsBot(
 
   return [...configured, legacy];
 }
+
+/**
+ * The credential set of the INSTANCE's app registration (the Microsoft 365
+ * integration's `microsoft_app_id`) among the bots this channel serves.
+ *
+ * That registration holds the Graph application permissions; the per-agent
+ * bot registrations hold none. Everything that asks Graph on behalf of the
+ * instance (directory sync, people search, name lookups, the readiness
+ * check) must use it and never whichever bot happens to be first in
+ * `teams_bots[]`.
+ *
+ * Without operator-listed bots the one served bot IS the instance's. With
+ * them, `undefined` means the instance's registration is not served here.
+ */
+export function pickInstanceCredentials<T extends { readonly identity: { readonly appId: string } }>(
+  served: readonly T[],
+  instanceAppId: string | undefined,
+  configuredBotCount: number,
+): T | undefined {
+  const wanted = instanceAppId?.trim().toLowerCase();
+  const match =
+    wanted === undefined || wanted === ''
+      ? undefined
+      : served.find((candidate) => candidate.identity.appId.trim().toLowerCase() === wanted);
+  return match ?? (configuredBotCount === 0 ? served[0] : undefined);
+}
