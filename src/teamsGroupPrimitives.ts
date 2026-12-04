@@ -154,7 +154,7 @@ export class TeamsConversationReferenceCache {
 
   /** #860 W0a — which bot a lookup WITHOUT an explicit `botAppId` means
    *  (the legacy adapters' call shape). Wired by the config layer with
-   *  `teams_bots[0].appId`; unset, lookups fall back to the unique-holder
+   *  the default bot's appId (the instance bot when served); unset, lookups fall back to the unique-holder
    *  rule below, which is exactly the single-bot behaviour. */
   setDefaultBotAppId(botAppId: string): void {
     this.defaultBotAppId = normalizeTeamsBotAppId(botAppId);

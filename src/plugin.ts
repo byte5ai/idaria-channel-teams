@@ -89,6 +89,7 @@ import {
   legacyTeamsBotFromScalars,
   mergeLegacyTeamsBot,
   parseTeamsBotsConfig,
+  orderInstanceBotFirst,
   pickInstanceCredentials,
 } from './teamsBotsConfig.js';
 import { createTeamsRouter, type TeamsRouterBotCredentials } from './messagesRouter.js';
@@ -181,7 +182,7 @@ export async function activate(
   // Teams bot password under that name must keep activating (it simply has
   // no legacy bot). Every operator-listed bot stays strict — a missing
   // secret there is a real misconfiguration and must still fail loudly.
-  const botCredentials: TeamsRouterBotCredentials[] = [];
+  const resolvedBotCredentials: TeamsRouterBotCredentials[] = [];
   for (const identity of candidateBots) {
     const isMergedLegacyBot =
       configuredBots.length > 0 && identity === legacyScalarBot;
@@ -194,14 +195,23 @@ export async function activate(
         );
         continue;
       }
-      botCredentials.push({ identity, appPassword });
+      resolvedBotCredentials.push({ identity, appPassword });
       continue;
     }
-    botCredentials.push({
+    resolvedBotCredentials.push({
       identity,
       appPassword: await ctx.secrets.require(identity.appPasswordSecretRef),
     });
   }
+  // The instance's own bot (the Microsoft 365 integration's
+  // `microsoft_app_id`) is the DEFAULT bot whenever it is served: first in
+  // this list, so it answers the no-slug aliases (`/api/messages`,
+  // `/api/teams/messages`) and unattributed proactive sends. Without the
+  // reordering the default was `teams_bots[0]`, the first agent's own bot as
+  // soon as agents had Teams identities (the instance bot is merged in at the
+  // END of the list).
+  const instanceAppId = ctx.config.get<string>('microsoft_app_id')?.trim().toLowerCase();
+  const botCredentials = orderInstanceBotFirst(resolvedBotCredentials, instanceAppId);
   // Identities the channel actually serves — a legacy bot dropped just above
   // must not linger in the directory or the router's slug table.
   const teamsBots: readonly TeamsBotIdentity[] = botCredentials.map(
@@ -258,7 +268,6 @@ export async function activate(
   // which is the first agent's own bot as soon as an agent has one: that
   // registration has no Graph role, so the directory sync and every name
   // lookup answered 403 from then on.
-  const instanceAppId = ctx.config.get<string>('microsoft_app_id')?.trim().toLowerCase();
   const instanceCredentials = pickInstanceCredentials(botCredentials, instanceAppId, configuredBots.length);
   const sharedGraphCredentials = instanceCredentials ?? defaultBotCredentials;
   const graphUnavailableReason = instanceCredentials
@@ -296,7 +305,9 @@ export async function activate(
   // Graph-org label (legacy behaviour for the shimmed bot).
   const defaultBotDisplayLabel =
     channelDirectoryDisplayLabel ??
-    (configuredBots.length > 0 ? defaultBot.displayName : undefined);
+    (configuredBots.length > 0 && defaultBot !== legacyScalarBot
+      ? defaultBot.displayName
+      : undefined);
   const defaultBotDirectory = buildTeamsChannelKeyDirectory({
     microsoftAppId: defaultBot.appId,
     microsoftTenantId: defaultBot.tenantId,
@@ -465,7 +476,8 @@ export async function activate(
   }
 
   const conversationRefs = new TeamsConversationReferenceCache();
-  // #860 W0a — which bot an unattributed lookup means: teams_bots[0].
+  // #860 W0a — which bot an unattributed lookup means: the default bot (the
+  // instance's own bot when served).
   conversationRefs.setDefaultBotAppId(defaultBot.appId);
   // #330 field report — restart-proof proactive delivery: write the refs
   // through to the kernel's `teams_conversation_refs` table when a pool is
@@ -483,7 +495,7 @@ export async function activate(
     // scalar `microsoft_app_id` identity when one is configured (it was the
     // only bot that could have written pre-multi-bot rows), NOT whatever
     // the operator happened to list first in teams_bots[]. Falls back to
-    // teams_bots[0] when no scalar identity exists. Best-effort by
+    // the default bot when no scalar identity exists. Best-effort by
     // contract (the store logs + swallows every failure mode); awaited so
     // the keying is settled before the first proactive read.
     const legacyScalarAppId = ctx.config.get<string>('microsoft_app_id');
@@ -691,8 +703,9 @@ export async function activate(
   // #860 W0a — one CloudAdapter + BF credential factory PER BOT; the
   // returned `sendProactive` dispatches on the reference's owning bot
   // (explicit botAppId → reference.bot.id → default bot). Routes:
-  // `/api/messages` + `/api/teams/messages` alias the default bot
-  // (teams_bots[0], i.e. the shimmed legacy bot on scalar deployments);
+  // `/api/messages` + `/api/teams/messages` dispatch on the activity's
+  // recipient and fall back to the default bot (the instance's own bot when
+  // served, see orderInstanceBotFirst above);
   // `/api/teams/:botSlug/messages` hits exactly that bot's credentials.
   const { router, sendProactive, openDirectConversation } = createTeamsRouter({
     bot,

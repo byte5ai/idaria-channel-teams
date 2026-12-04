@@ -225,7 +225,7 @@ export class PgTeamsConversationRefStore implements TeamsConversationRefPersiste
    * onto the legacy single-bot app id — run at activation by the
    * config-wiring layer with the app id of the bot that actually captured
    * the legacy rows (the legacy scalar `microsoft_app_id`, falling back to
-   * `teams_bots[0].appId`). A single guarded UPDATE, a no-op on re-run:
+   * the default bot's appId). A single guarded UPDATE, a no-op on re-run:
    * attribute `''` rows to that bot where it has no newer row. Nothing is
    * ever deleted (coordinator decision #860 W0a: no destructive backfill in
    * the plugin — the kernel migration owns the column default); a `''` row

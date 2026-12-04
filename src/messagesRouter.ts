@@ -54,8 +54,8 @@ export interface TeamsRouterLegacyDeps {
 }
 
 /** Multi-bot dependency shape: the full `teams_bots[]` list with resolved
- *  passwords. `bots[0]` is the default bot (the one the legacy
- *  `/api/messages` alias serves). */
+ *  passwords. `bots[0]` is the default bot (the no-slug aliases' fallback);
+ *  plugin.ts puts the instance's own bot there when it is served. */
 export interface TeamsRouterMultiBotDeps {
   bot: TeamsBot;
   bots: readonly TeamsRouterBotCredentials[];
@@ -143,7 +143,7 @@ export interface TeamsRouterArtifacts {
   sendProactive: TeamsProactiveSend;
   /** Per-bot 1:1 opener — see {@link TeamsOpenDirectConversation}. */
   openDirectConversation: TeamsOpenDirectConversation;
-  /** One runtime per configured bot, in config order (`[0]` = default). */
+  /** One runtime per configured bot, in the order given (`[0]` = default). */
   botRuntimes: readonly TeamsBotRuntime[];
   /** The default (first / shimmed) bot's runtime. */
   defaultBotRuntime: TeamsBotRuntime;
@@ -386,7 +386,7 @@ export function createTeamsRouter(deps: TeamsRouterDeps): TeamsRouterArtifacts {
    * The alias carries no slug, so the only attribution available is the
    * activity's `recipient.id` (`28:<appId>`) — the bot Teams addressed. In a
    * multi-bot deployment every Azure registration still pointed at the legacy
-   * URL would otherwise be authenticated with `teams_bots[0]`'s credential
+   * URL would otherwise be authenticated with the default bot's credential
    * set and fail with `Invalid AppId passed on token` on every single turn.
    *
    * SAFETY: the body is unauthenticated at this point, so this only SELECTS

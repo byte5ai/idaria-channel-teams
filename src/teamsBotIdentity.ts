@@ -133,11 +133,12 @@ export function findTeamsBotByAppId(
 }
 
 /**
- * The default bot — first entry of the configured list. This is the bot
- * the legacy `/api/teams/messages` alias (no `:botSlug` segment) serves,
- * and the one the env shim maps the scalar `MICROSOFT_APP_*` credentials
- * onto (`teams_bots[0]`). `undefined` when the list is empty — the caller
- * decides whether that is a hard activation error.
+ * The default bot — first entry of the SERVED list. plugin.ts orders that
+ * list instance-bot-first (`orderInstanceBotFirst`), so this is the
+ * instance's own bot whenever it is served: the fallback of the no-slug
+ * aliases (`/api/messages`, `/api/teams/messages`). `undefined` when the
+ * list is empty — the caller decides whether that is a hard activation
+ * error.
  */
 export function getDefaultTeamsBot(
   bots: readonly TeamsBotIdentity[],
