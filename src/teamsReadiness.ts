@@ -474,7 +474,8 @@ export function createTeamsReadinessProvider(deps: TeamsReadinessDeps): TeamsRea
       // An install made from an earlier app package: the chat can be read,
       // but the permission set differs from the shipped template (revision 2
       // added the meeting permissions, revision 3 dropped one that no team
-      // accepts, revision 4 is the rename to idaria, revision 5 the idaria icons). The kernel's fix is `repairConsent`.
+      // accepts, revision 4 is the rename to idaria, revision 5 the idaria icons, revision 6
+      // manifest schema 1.25 with supportsChannelFeatures). The kernel's fix is `repairConsent`.
       const installedRevision =
         installation.state === 'read' ? templateRevisionOfAppVersion(installation.value?.version) : undefined;
       if (

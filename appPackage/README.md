@@ -110,7 +110,9 @@ identity alone would republish nothing after a template change.
 Revision history: 2 added the meeting permissions, 3 removed
 `FileStorageContainer.Selected.Group`, 4 (0.49.0) is the rename to idaria (static tab
 `entityId` `idaria-hub`, tab name, activity description; permissions unchanged),
-5 (0.50.0) is the idaria mark as default colour/outline icon (permissions unchanged).
+5 (0.50.0) is the idaria mark as default colour/outline icon (permissions unchanged),
+6 moves to manifest schema 1.25 and declares `supportsChannelFeatures: tier1`, which
+the organization catalog requires of a channel-enabled app (permissions unchanged).
 
 Consent belongs to the install. An app installed from an earlier package keeps
 the permission set it was installed with until its installation is upgraded

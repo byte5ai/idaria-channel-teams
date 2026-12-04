@@ -387,7 +387,7 @@ describe('#19 W0 — appPackage icons + README', () => {
       [],
       'this permission makes every team install fail',
     );
-    // Revision 3 = revision 2 without the refused permission.
+    // Revision 3 dropped the refused permission; 6 is the current template.
     assert.ok(Number(readFileSync(join(appPackageDir, 'TEMPLATE_REVISION.txt'), 'utf8')) >= 6);
   });
 
