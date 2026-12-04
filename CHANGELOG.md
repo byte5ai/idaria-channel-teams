@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.55.0 (2026-12-04)
+
 - **`members_added` says who added the people** (idaria ADR 0389 item 5). The event carries `addedBy`, the `from` of the Teams `conversationUpdate`, in the same form as on `bot_added` (`kind: 'teams-aad'`, the AAD object id, else the Teams id; the display name). The kernel gives the newcomers the use of an agent in the room only when this person may use that agent by their own availability. A person who joined by link is their own `from` and is passed on as such; the kernel decides. When `from` is missing or is a bot (`28:…`), the event has no `addedBy`. `members_removed` already named the people who left in `members` and the channel's bots in `removedBotChannelKeys`; now covered by tests. An older kernel ignores the field.
 - **A roster is `complete` only when it was read to its end** (idaria ADR 0389). A complete roster now decides who keeps the use of an agent in a room, so the member list is reported as `partial` (with `statusDetail`) when a page carries no member array, the platform repeats a continuation token (before, the read would have looped), the list goes on past 500 pages of 100, or an entry has no id. Before, such a page or entry was skipped and the list still called complete. Reading without `asChannelKey` (the default identity, ADR 0389 item 12) follows the same rules; now covered by tests.
 
