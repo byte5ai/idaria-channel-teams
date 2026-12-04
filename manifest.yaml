@@ -128,7 +128,10 @@ setup:
       agent teams then installs the Teams apps of that agent's team members
       into the same team or chat, for members available to the person who
       added the bot. The kernel does this with its own Teams provisioning;
-      this channel installs nothing and needs no extra Graph permission.
+      this channel installs nothing and needs no permission of its own for
+      it. The kernel's provisioning needs
+      `TeamsAppInstallation.ReadWriteForTeam.All` (for a chat the `ForChat`
+      equivalent) on the Microsoft 365 integration's app registration.
 
       ### 6. Teams tabs (Hub + Tab-Config)
       Teams loads `/p/channel-teams/hub` and `/tab-config` without an idaria
@@ -221,8 +224,11 @@ setup:
       Teammitglieder dieses Agenten in dasselbe Team bzw. denselben Chat,
       für Mitglieder, die der einladenden Person zur Verfügung stehen. Das
       erledigt der Kernel über seine eigene Teams-Provisionierung; dieser
-      Kanal installiert nichts und braucht keine zusätzliche
-      Graph-Berechtigung.
+      Kanal installiert nichts und braucht dafür keine eigene Berechtigung.
+      Die Provisionierung des Kernels braucht
+      `TeamsAppInstallation.ReadWriteForTeam.All` (für einen Chat das
+      `ForChat`-Gegenstück) auf der App-Registrierung der
+      Microsoft-365-Integration.
 
       ### 6. Teams-Tabs (Hub + Tab-Config)
       Teams lädt `/p/channel-teams/hub` und `/tab-config` ohne

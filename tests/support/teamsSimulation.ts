@@ -330,6 +330,20 @@ export function membersAddedActivity(input: BaseInput & { added: SimUser[] }): P
   };
 }
 
+/** `conversationUpdate` for members removed from the conversation; the bot
+ *  itself when `removed` holds its account (Teams tells the removed bot). */
+export function membersRemovedActivity(
+  input: BaseInput & { removed: { id: string; name?: string; aadObjectId?: string }[] },
+): Partial<Activity> {
+  const base = baseActivity(input);
+  return {
+    ...base,
+    type: 'conversationUpdate',
+    membersRemoved: input.removed.map((member) => ({ id: member.id, name: member.name ?? '', ...(member.aadObjectId ? { aadObjectId: member.aadObjectId } : {}) })),
+    channelData: { ...(base.channelData as Record<string, unknown>), eventType: 'teamMemberRemoved' },
+  };
+}
+
 /** The kernel side of the subscription: which bot moderates which chat. */
 export class SimulatedKernel {
   readonly events: ConversationMessageEvent[] = [];

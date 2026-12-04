@@ -118,9 +118,11 @@ the kernel which bot it was (`botChannelKey`) and, in a team, which team
 (`scopeId`, the team's group id). A kernel with agent teams (idaria ADR 0384,
 ADR 0386) installs the Teams apps of that agent's team members into the same
 team or chat, for members available to the person who added the bot. The
-kernel does this with its own Teams provisioning. This plugin installs nothing
-for it and needs no extra Graph permission. The earlier `teams_agent_apps`
-auto-invite is gone (0.54.0).
+kernel does this with its own Teams provisioning, which needs
+`TeamsAppInstallation.ReadWriteForTeam.All` (for a chat the `ForChat`
+equivalent) on the Microsoft 365 integration's app registration. This plugin
+installs nothing for it and needs no permission of its own for it. The earlier
+`teams_agent_apps` auto-invite is gone.
 
 ## Build, typecheck & test
 
