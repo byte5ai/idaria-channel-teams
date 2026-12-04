@@ -67,8 +67,15 @@ fail. `webApplicationInfo.id` must equal the bot's Entra app id, i.e.
   resource-specific consent (RSC) grants. They ship verbatim in every rendered
   package — the template is their single source of truth; do not edit, filter,
   or extend them at render time.
-- `$schema` and `"manifestVersion": "1.17"` are pinned in the template and are
-  not parameterizable.
+- `$schema`, `"manifestVersion": "1.25"` and `"supportsChannelFeatures": "tier1"`
+  are pinned in the template and are not parameterizable. The organization
+  catalog refuses a package of a channel-enabled app without
+  `supportsChannelFeatures` (Graph 400
+  `SubmissionContextMissingSupportsChannelFeatures`), and the property exists
+  from manifest schema 1.25 on. It declares that the app works in standard,
+  shared and private channels. Resource-specific permissions reach a shared or
+  private channel only once somebody adds the app to that channel
+  ([Microsoft Learn](https://learn.microsoft.com/en-us/microsoftteams/platform/build-apps-for-shared-private-channels)).
 
 ## Resource-specific permissions and the template revision
 
@@ -103,7 +110,9 @@ identity alone would republish nothing after a template change.
 Revision history: 2 added the meeting permissions, 3 removed
 `FileStorageContainer.Selected.Group`, 4 (0.49.0) is the rename to idaria (static tab
 `entityId` `idaria-hub`, tab name, activity description; permissions unchanged),
-5 (0.50.0) is the idaria mark as default colour/outline icon (permissions unchanged).
+5 (0.50.0) is the idaria mark as default colour/outline icon (permissions unchanged),
+6 moves to manifest schema 1.25 and declares `supportsChannelFeatures: tier1`, which
+the organization catalog requires of a channel-enabled app (permissions unchanged).
 
 Consent belongs to the install. An app installed from an earlier package keeps
 the permission set it was installed with until its installation is upgraded
