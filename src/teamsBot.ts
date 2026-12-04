@@ -40,7 +40,7 @@ import type {
   TurnOrigin,
 } from '@idaria/channel-sdk';
 import { attributeGroupMessage, toSdkConversationType } from './teamsGroupPrimitives.js';
-import { membershipHints, teamsCoInviteHints } from './teamsCoInviteHints.js';
+import { membershipActor, membershipHints, teamsCoInviteHints } from './teamsCoInviteHints.js';
 import { inboundMessageId, isBotMentioned, readQuoteInfo, type TeamsConversationMessages } from './teamsConversationMessages.js';
 import type { TeamsMeetingSessions } from './teamsMeetingSessions.js';
 import type { TeamsQuestionCards } from './teamsQuestionCards.js';
@@ -827,14 +827,9 @@ export class TeamsBot extends TeamsActivityHandler {
       }));
       const botAdded = change === 'added' && accounts.some((m) => m.id === activity.recipient?.id);
       const botRemoved = change === 'removed' && accounts.some((m) => m.id === activity.recipient?.id);
-      const inviter: ChannelUserRef | undefined =
-        botAdded && activity.from?.id && activity.from.id !== activity.recipient?.id
-          ? {
-              kind: 'teams-aad',
-              id: activity.from.aadObjectId ?? activity.from.id,
-              ...(activity.from.name ? { displayName: activity.from.name } : {}),
-            }
-          : undefined;
+      // Who did it: the inviter on `bot_added`, the person who added the
+      // people on `members_added` (idaria ADR 0389 item 5).
+      const inviter = change === 'added' ? membershipActor(activity, botAdded ? 'bot_added' : 'members_added') : undefined;
 
       const conversationType = toSdkConversationType(activity.conversation?.conversationType);
       this.groupPrimitives.emitMembershipEvent({
