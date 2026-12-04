@@ -134,7 +134,8 @@ import type {
   TeamsAgentInstallResult,
 } from './teamsAgentInstaller.js';
 import { buildRecalledContextCard } from './teamsRecall.js';
-import { consultedByOf, contributionsAsText, contributionsLength, systemNoticeAsText } from './teamsAnswerParts.js';
+import { contributionFailuresAsText, systemNoticeAsText } from './teamsAnswerParts.js';
+import { splitAtParagraphs, TEAMS_MAX_MESSAGE_CHARS } from './teamsTextSplit.js';
 import { TEAMS_PACE_PROFILE, TEAMS_REPLY_WINDOW_MS, teamsPaceHooks } from './teamsPace.js';
 import { teamsMessageLocale } from './teamsMessageLocale.js';
 import { readSideChannelData, sideChannelLength, type SideChannelTable } from './teamsSideChannelData.js';
@@ -165,10 +166,6 @@ function noticeLocale(locale: string | undefined): 'de' | 'en' | undefined {
   const language = locale?.trim().slice(0, 2).toLowerCase();
   return language === 'de' || language === 'en' ? language : undefined;
 }
-
-// Teams accepts long messages but the UI truncates around 28k chars. We leave a safety
-// margin and split on paragraph boundaries so tables aren't cut in half.
-const TEAMS_MAX_MESSAGE_CHARS = 25_000;
 
 /**
  * Member-scoped memory — how old a cached roster may be when the kernel reads
@@ -2447,12 +2444,12 @@ export class TeamsBot extends TeamsActivityHandler {
         // around a text that is not there, so none of it is posted.
         const hasAttachments =
           ((result as { attachments?: readonly unknown[] }).attachments?.length ?? 0) > 0;
-        const hasContributions = (result.contributions?.length ?? 0) > 0;
+        const hasFailedContribution = contributionFailuresAsText(result.contributions).length > 0;
         if (
           isEmptyAnswerText(result.text, result.aiDisclosure?.text) &&
           !result.interactive &&
           !hasAttachments &&
-          !hasContributions
+          !hasFailedContribution
         ) {
           console.error(
             `[teams] empty answer not posted conv=${input.conversationId.slice(0, 24)}…`,
@@ -2706,7 +2703,7 @@ function aiLabelEntities(chipDue: boolean): ReturnType<typeof aiLabelEntity>[] {
 /**
  * Sends the final turn reply (spec 2042 §5.14: minimal output):
  * - Short-answer path: one Adaptive Card with the answer text, the AI chip
- *   when due, the colleagues' contributions attributed to them, ONE collapsed
+ *   when due, a line when a consulted colleague could not answer, ONE collapsed
  *   "Details" element and buttons only for options the agent proposed. A
  *   `system` notice is a card of its own kind.
  * - Long-answer fallback (> TEAMS_MAX_MESSAGE_CHARS): paragraph-split plain
@@ -2740,10 +2737,10 @@ async function sendAnswer(
 
   const trimmed = text.trim();
   const hasAttachments = (attachments?.length ?? 0) > 0;
-  const hasContributions = (contributions?.length ?? 0) > 0;
+  const contributionFailures = contributionFailuresAsText(contributions);
   // Images are the whole point when diagrams come back: always use the
   // Adaptive-Card path even if the accompanying text is empty.
-  if (trimmed.length === 0 && !hasAttachments && !hasContributions) {
+  if (trimmed.length === 0 && !hasAttachments && contributionFailures.length === 0) {
     await context.sendActivity('Es ist keine Antwort zurückgekommen. Bitte versuch es erneut.');
     return;
   }
@@ -2765,7 +2762,7 @@ async function sendAnswer(
     resolvedText.length === 0 && hasAttachments ? 'Hier das angeforderte Diagramm:' : resolvedText;
 
   const dataLength = delivery.dataTables ? sideChannelLength(delivery.dataTables) : 0;
-  if (answerForCard.length + contributionsLength(contributions) + dataLength <= TEAMS_MAX_MESSAGE_CHARS) {
+  if (answerForCard.length + contributionFailures.length + dataLength <= TEAMS_MAX_MESSAGE_CHARS) {
     const details = isSystemNotice ? undefined : buildAnswerDetails(answer);
     const card = buildAnswerCard({
       answer: answerForCard,
@@ -2800,8 +2797,8 @@ async function sendAnswer(
   const disclosure = delivery.plainTextDisclosure?.trim();
   const body = [
     isSystemNotice ? systemNoticeAsText(resolvedText) : (delivery.fullText ?? resolvedText),
-    // INV-5: also under a system notice (a withheld answer keeps them).
-    contributionsAsText(contributions, consultedByOf(answer.speaker, answer.systemNotice)),
+    // Also under a system notice (a withheld answer keeps the line).
+    contributionFailures,
   ]
     .filter((part) => part.length > 0)
     .join('\n\n');
@@ -3052,23 +3049,6 @@ async function prepareMentions(
     text: outText,
     entities: resolution.entities,
   };
-}
-
-function splitAtParagraphs(text: string, maxLen: number): string[] {
-  const chunks: string[] = [];
-  let remaining = text;
-  while (remaining.length > maxLen) {
-    const window = remaining.slice(0, maxLen);
-    const lastParagraph = window.lastIndexOf('\n\n');
-    // Prefer paragraph break; fall back to line break; fall back to hard cut.
-    const lastLine = window.lastIndexOf('\n');
-    const cutAt =
-      lastParagraph > maxLen / 2 ? lastParagraph : lastLine > maxLen / 2 ? lastLine : maxLen;
-    chunks.push(remaining.slice(0, cutAt).trimEnd());
-    remaining = remaining.slice(cutAt).trimStart();
-  }
-  if (remaining.length > 0) chunks.push(remaining);
-  return chunks;
 }
 
 function isSharePointLike(url: string): boolean {

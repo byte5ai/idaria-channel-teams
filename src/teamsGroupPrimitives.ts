@@ -27,6 +27,7 @@ import {
   readPollRequest,
   renderMentions,
 } from './teamsOutboundMessage.js';
+import { splitAtParagraphs, TEAMS_MAX_MESSAGE_CHARS } from './teamsTextSplit.js';
 import { parseTeamsBotKey, TEAMS_BOT_KEY_PREFIX } from './teamsBotIdentity.js';
 import {
   bareConversationId,
@@ -958,12 +959,17 @@ export function createTeamsConversationSendAdapter(deps: {
                 const wanted = userId.toLowerCase();
                 return members.find((member) => member.aadObjectId?.toLowerCase() === wanted)?.channelUserId;
               });
-              const sent = await retryTransient(
-                () => turnContext.sendActivity(buildOutgoingActivity({ text: rendered.text, entities: rendered.entities })),
-                deps.retry,
-              );
-              textMessageId = sent?.id;
-              isTextPosted = true;
+              // Too long for one message (a colleague's long answer): split at
+              // paragraphs, each part with the mentions it contains.
+              for (const part of splitAtParagraphs(rendered.text, TEAMS_MAX_MESSAGE_CHARS)) {
+                const entities = rendered.entities.filter((entity) => part.includes(entity.text));
+                const sent = await retryTransient(
+                  () => turnContext.sendActivity(buildOutgoingActivity({ text: part, entities })),
+                  deps.retry,
+                );
+                textMessageId ??= sent?.id;
+                isTextPosted = true;
+              }
             }
             if (pollRequest) {
               const sent = await retryTransient(
@@ -999,7 +1005,7 @@ export function createTeamsConversationSendAdapter(deps: {
           code: 'channel_error',
           // Never silent about half a post: the caller must not send the
           // text a second time when only the card failed.
-          message: isTextPosted ? `the text was posted but the card was not: ${detail}` : detail,
+          message: isTextPosted ? `only a part was posted: ${detail}` : detail,
           ...(isTextPosted && textMessageId ? { messageId: textMessageId } : {}),
         };
       }

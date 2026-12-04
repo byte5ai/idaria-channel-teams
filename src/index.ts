@@ -344,15 +344,14 @@ export {
 } from './teamsAiMarkingMode.js';
 
 // #2086 — the Teams side of the kernel's decoration registry, the answer's
-// attributed parts (colleagues' contributions, system notices) and the details
+// parts around it (a colleague that could not answer, system notices) and the details
 // element of an answer card.
 export {
   admitTeamsDecorations,
   TEAMS_DECORATION_IDS,
 } from './teamsDecorations.js';
 export {
-  contributionLabel,
-  contributionsAsText,
+  contributionFailuresAsText,
   SYSTEM_NOTICE_LABEL,
   systemNoticeAsText,
 } from './teamsAnswerParts.js';

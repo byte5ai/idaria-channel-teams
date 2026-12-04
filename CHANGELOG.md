@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **A consulted agent answers as itself** (idaria ADR 0379). The block "Paul (konsultiert von Karen)" inside the asking agent's message is gone. The kernel posts Paul's answer through Paul's own bot, and consults Paul only where that bot is in the group chat or channel. A one-to-one chat and a chat with only the shared bot have no consultations. This plugin shows one quiet line when a colleague could not answer; that line is never dropped.
+- `compat.core` is now `>=1.115.0 <2.0`: on an older kernel the colleague's answer would be lost.
+- A text an agent posts as itself (`conversationSend` with `asChannelKey`, a consulted agent's answer, an agent discussion) and that is too long for one Teams message is split at paragraphs instead of failing. `messageId` is the first part.
+- Removed exports: `contributionLabel`, `contributionsAsText`; new: `contributionFailuresAsText`.
+
 ## 0.51.1 (2026-12-03)
 
 - Security: every POST on a Teams messaging route (`/api/messages`, `/api/teams/messages`, `/api/teams/<bot>/messages`) is answered. A body without an activity `type` used to leave the connection open forever, for unauthenticated callers too: botbuilder threw before its own error handling and the request was never answered. Now a request without a `Bearer` token gets `401` before its body is looked at, a body that is not an activity with a `type` gets `400`, a failure inside the adapter gets `500`, and a request that is not authenticated within 10 seconds gets `503` and runs no turn. Authenticated turns keep running as long as they need (reply window, see 0.36). Nothing changes for the Bot Framework, which always sends a token and a typed activity.

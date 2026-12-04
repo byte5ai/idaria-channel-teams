@@ -10,7 +10,7 @@ import type {
 } from './kernel-types.js';
 import type { MentionEntity } from './teamsMentions.js';
 import type { AgentAppInstallOutcome } from './teamsAgentInstaller.js';
-import { consultedByOf, contributionBlocks, systemNoticeBody } from './teamsAnswerParts.js';
+import { contributionFailureBlocks, systemNoticeBody } from './teamsAnswerParts.js';
 import {
   SIDE_CHANNEL_MAX_ROWS,
   sideChannelCellText,
@@ -171,9 +171,9 @@ export interface BuildAnswerCardInput {
   /** #2045 — the notice text of a `system` speaker; defaults to `answer`. */
   systemNotice?: SystemNotice;
   /**
-   * #2047 — colleagues' delivered contributions (spec 2042 §5.4), rendered
-   * attributed to the consulted agent, with its text unchanged, below the
-   * speaking agent's own text. A failed contribution is shown as failed.
+   * #2047 — colleagues' contributions as the kernel hands them over. A
+   * colleague's words are its own message (idaria ADR 0379), so only a failure
+   * line is rendered here, below the speaking agent's text.
    */
   contributions?: readonly Contribution[];
 }
@@ -431,7 +431,7 @@ const MAX_ATTACHMENTS_PER_CARD = 3;
  *
  *  - the discreet "✨ AI-generated" chip, when the kernel's disclosure
  *    settings ask for a visible marker on this answer (`ai_disclosure_chip`);
- *  - the colleagues' contributions, attributed to the consulted agent;
+ *  - one quiet line when a consulted colleague could not answer;
  *  - ONE collapsed "Details" element from the SDK's details projection
  *    (`answer_details`; `Action.ToggleVisibility` is evaluated on the viewer's
  *    client, so expanding never shows anything to the rest of a group chat);
@@ -441,7 +441,7 @@ const MAX_ATTACHMENTS_PER_CARD = 3;
  * A `system` speaker renders as a management-layer notice instead.
  *
  * Size-aware: if the serialised card would exceed Teams' 28 KB cap the answer
- * is truncated; images and contributions are never shortened.
+ * is truncated; images and failure lines are never shortened.
  */
 export function buildAnswerCard(input: BuildAnswerCardInput): Attachment {
   const cardBody =
@@ -449,8 +449,8 @@ export function buildAnswerCard(input: BuildAnswerCardInput): Attachment {
       ? {
           body: [
             ...systemNoticeBody(input.systemNotice?.text ?? input.answer),
-            // INV-5: a withheld answer keeps its colleagues' contributions.
-            ...contributionBlocks(input.contributions, consultedByOf(input.speaker, input.systemNotice)),
+            // A withheld answer still says that a colleague could not answer.
+            ...contributionFailureBlocks(input.contributions),
           ],
         }
       : buildCardBody(input);
@@ -618,8 +618,8 @@ function assemble(
     ...buildAnswerElements(answer, input.maskedValues ?? []),
     ...sideChannelElements(input),
     ...attachmentElements(attachments),
-    // Colleagues' words: attributed to them, unchanged, never dropped.
-    ...contributionBlocks(input.contributions, input.speaker),
+    // A colleague that could not answer: never dropped.
+    ...contributionFailureBlocks(input.contributions),
   ];
 
   const actions: unknown[] = [];
