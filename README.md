@@ -120,7 +120,7 @@ ADR 0386) installs the Teams apps of that agent's team members into the same
 team or chat, for members available to the person who added the bot. The
 kernel does this with its own Teams provisioning. This plugin installs nothing
 for it and needs no extra Graph permission. The earlier `teams_agent_apps`
-auto-invite is gone (0.53.0).
+auto-invite is gone (0.54.0).
 
 ## Build, typecheck & test
 
