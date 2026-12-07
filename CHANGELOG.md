@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.56.0 (2026-12-07)
+
 - **A failed turn shows its reference and expandable details** (#1, idaria ADR 0404). With a kernel that brands a failed turn (`ChatTurnError`, idaria 0.3.27 channel SDK), the notice says that no action of the request was completed, names the stage (language model, a limit, the system) and gives the reference the kernel's log is keyed on; a card adds a collapsed "Details" element (stage, reference as its own line, time). A turn that ran a tool and then failed (`degraded`) shows the kernel's notice with the tools that already ran, not as an ordinary answer card, and this channel's history keeps the kernel's language-free marker instead of the notice, so the next turn does not call those tools again. The details are the registry decoration `turn_error_details`; where the kernel's SDK does not declare it, the text goes out alone. With an older kernel nothing changes: an unbranded failure keeps the "state unconfirmed, check before repeating" text. The brand is read from the error's shape, nothing of its message reaches the chat.
 - **Failures reported to the kernel and the Teams tab no longer quote platform text** (#104, idaria ADR 0406). Sends, reactions, card updates, rosters, readiness, directory and people lookups now return a stable code and a fixed sentence (with the HTTP status); the original goes to the server log under the same code. Readiness keeps only the HTTP status of a failed post, so an earlier failure text is never replayed.
 - The tab pages show a fixed text and a `tab_*` code on failure and write the Teams SDK's own message to the browser console only; the MCP connect dialog's script, which failed to parse, runs again.
