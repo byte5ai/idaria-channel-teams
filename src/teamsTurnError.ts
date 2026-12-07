@@ -71,7 +71,10 @@ export function turnFailureOf(err: unknown): TurnFailure | undefined {
 
 /** What a degraded answer carries, when the kernel sent it. */
 export interface DegradedTurn {
+  /** For the details element: plain ids only, at most {@link TOOLS_SHOWN}. */
   readonly committedTools: readonly string[];
+  /** For the history marker: every tool, sanitised as the kernel does, uncut. */
+  readonly markerTools: readonly string[];
   readonly correlationId?: string;
 }
 
@@ -84,13 +87,24 @@ export function degradedTurnOf(answer: {
   readonly degraded?: unknown;
   readonly committedTools?: unknown;
   readonly correlationId?: unknown;
+  readonly answerSource?: unknown;
 }): DegradedTurn | undefined {
   if (answer.degraded !== true) return undefined;
-  const tools = Array.isArray(answer.committedTools)
-    ? answer.committedTools.filter((t): t is string => typeof t === 'string' && TOOL_ID_SHAPE.test(t))
+  // An answer Privacy Shield v4 already rendered stays the answer (the kernel
+  // keeps it instead of the notice, ADR-0404 §2A): not shown as an error.
+  if (answer.answerSource === 'privacy-render') return undefined;
+  const raw = Array.isArray(answer.committedTools)
+    ? answer.committedTools.filter((t): t is string => typeof t === 'string')
     : [];
+  const shown = raw.filter((t) => TOOL_ID_SHAPE.test(t));
+  // The marker is the #506 guard: every tool, the kernel's own sanitising.
+  const markerTools = raw.map((t) => t.replace(/[^A-Za-z0-9_.:-]/g, '')).filter((t) => t.length > 0);
   const correlationId = safeReference(answer.correlationId);
-  return { committedTools: tools.slice(0, TOOLS_SHOWN), ...(correlationId ? { correlationId } : {}) };
+  return {
+    committedTools: shown.slice(0, TOOLS_SHOWN),
+    markerTools,
+    ...(correlationId ? { correlationId } : {}),
+  };
 }
 
 const FAILED_LEAD: Readonly<Record<TeamsErrorLocale, string>> = Object.freeze({
@@ -219,7 +233,7 @@ export function buildTurnErrorCard(
  * (idaria #506), and never reads the notice as an answer.
  */
 export function turnIncompleteMarker(degraded: DegradedTurn): string {
-  const tools = degraded.committedTools.join(',');
+  const tools = degraded.markerTools.join(',');
   return `<turn-incomplete tools="${tools}"${degraded.correlationId ? ` ref="${degraded.correlationId}"` : ''}></turn-incomplete>`;
 }
 

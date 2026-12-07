@@ -2428,10 +2428,12 @@ export class TeamsBot extends TeamsActivityHandler {
               committedTools: degraded.committedTools,
               ...(degraded.correlationId ? { correlationId: degraded.correlationId } : {}),
             });
-            if (card) {
-              await target.sendActivity(MessageFactory.attachment(card));
-              return;
-            }
+            // The registry refused the details (a kernel whose SDK lacks
+            // them): the notice alone, still never as an answer card.
+            await target.sendActivity(
+              card ? MessageFactory.attachment(card) : nameLine ? `${nameLine}\n\n${answerText}` : answerText,
+            );
+            return;
           }
           await sendAnswer(target, result, answerText, {
             rosterProvider,

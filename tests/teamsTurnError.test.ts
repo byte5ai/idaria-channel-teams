@@ -88,11 +88,23 @@ describe('degradedTurnOf and the marker', () => {
       committedTools: ['create_routine', 'bad tool<script>', 42, 'send_mail'],
       correlationId: REF,
     });
-    assert.deepEqual(degraded, { committedTools: ['create_routine', 'send_mail'], correlationId: REF });
+    assert.deepEqual(degraded?.committedTools, ['create_routine', 'send_mail']);
     assert.equal(
       turnIncompleteMarker(degraded!),
-      `<turn-incomplete tools="create_routine,send_mail" ref="${REF}"></turn-incomplete>`,
+      `<turn-incomplete tools="create_routine,badtoolscript,send_mail" ref="${REF}"></turn-incomplete>`,
     );
+  });
+
+  it('keeps every tool in the marker, also beyond what the card shows', () => {
+    const tools = Array.from({ length: 12 }, (_, i) => `tool_${String(i)}`).concat(`mcp:${'x'.repeat(70)}`);
+    const degraded = degradedTurnOf({ degraded: true, committedTools: tools });
+    assert.equal(degraded?.committedTools.length, 10);
+    const marker = turnIncompleteMarker(degraded!);
+    for (const tool of tools) assert.ok(marker.includes(tool), `marker lost ${tool}`);
+  });
+
+  it('is undefined for an answer Privacy Shield v4 rendered: that answer stands', () => {
+    assert.equal(degradedTurnOf({ degraded: true, committedTools: ['v4_render_answer'], answerSource: 'privacy-render' }), undefined);
   });
 
   it('is undefined for an ordinary answer and an older kernel', () => {
