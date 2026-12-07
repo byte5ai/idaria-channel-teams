@@ -47,9 +47,6 @@ await build({
   external: [
     '@idaria/channel-teams',
     '@idaria/channel-sdk',
-    '@idaria/diagrams',
-    '@idaria/integration-microsoft365',
-    '@idaria/orchestrator',
     '@idaria/plugin-api',
     '@idaria/plugin-ui-helpers',
     // Kept external so a test that stubs `TeamsInfo` patches the same

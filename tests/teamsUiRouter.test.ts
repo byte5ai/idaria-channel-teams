@@ -153,8 +153,8 @@ describe('manifest — Teams tab routes (#1620)', () => {
     assert.match(manifestYaml, /^ {2}public_paths:\n {4}- "\/p\/channel-teams"$/m);
   });
 
-  it('requires a core whose plugin-api knows auth:teams-sso (1.51.0; 1.115.0, where a colleague posts its own answer, is above it)', () => {
-    assert.match(manifestYaml, /^ {2}core: ">=1\.115\.0 <2\.0"$/m);
+  it('requires a core whose plugin-api knows auth:teams-sso (1.51.0; 1.121.0, the SDK it is built against, is above it)', () => {
+    assert.match(manifestYaml, /^ {2}core: ">=1\.121\.0 <2\.0"$/m);
   });
 });
 

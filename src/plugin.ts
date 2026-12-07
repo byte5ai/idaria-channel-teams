@@ -53,9 +53,9 @@ interface ChannelDirectoryRegistryShim {
   unregister(channelType: string): void;
 }
 
-import type { TigrisStore } from '@idaria/diagrams';
-import type { Microsoft365Accessor } from '@idaria/integration-microsoft365';
-import type { ChatAgentBundle } from '@idaria/orchestrator';
+import type { TigrisStore } from '@idaria/plugin-api';
+import type { ChatAgentBundle } from '@idaria/channel-sdk';
+import type { Microsoft365Accessor } from './microsoft365Types.js';
 
 import type {
   EmbeddingClient,
