@@ -510,8 +510,8 @@ describe('#860 W0a — release artifact ships the appPackage template', () => {
     }
 
     // Held invariants from the packaging script: no node_modules, and the
-    // staged package.json ships without devDependencies (their file:../ paths
-    // describe one machine's directory layout, not the artifact's).
+    // staged package.json ships without devDependencies (ADR 0405 §7: they
+    // name the SDK versions the build used, not the host the plugin runs on).
     assert.ok(!existsSync(join(stageDir, 'node_modules')), 'node_modules leaked into the stage');
     const stagedPkg = JSON.parse(readFileSync(join(stageDir, 'package.json'), 'utf8')) as {
       version: string;
