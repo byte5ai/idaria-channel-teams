@@ -494,13 +494,14 @@ export function createTeamsRosterAdapter(deps: {
       } catch (err) {
         // The proactive turn itself failed (credentials, transport). Asked as
         // one bot that is "unknown", not a crash of the caller. The legacy
-        // path keeps throwing, as it always did.
-        // The error itself goes to the log only (ADR 0406, #104).
+        // path keeps throwing, as it always did, but a plugin-written error:
+        // the kernel may quote what it catches (ADR 0406, #104), so the
+        // original goes to the log only.
         logPlatformError('roster_turn_failed', `roster conv=${conversationForLog(conversationId)}`, err);
         turnFailure = platformErrorText('roster_turn_failed', platformErrorStatus(err));
         if (!botAppId) {
           log(conversationId, as, `status=unknown detail=${turnFailure}`);
-          throw err;
+          throw Object.assign(new Error(turnFailure), { code: 'roster_turn_failed' });
         }
       }
       const result = read ?? {

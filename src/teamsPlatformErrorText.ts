@@ -76,7 +76,7 @@ const MAX_LOGGED_MESSAGE = 500;
 export function describeErrorForLog(err: unknown): string {
   const record = (err ?? {}) as Record<string, unknown>;
   const fields: string[] = [];
-  if (err instanceof Error && err.name) fields.push(`name=${err.name}`);
+  if (err instanceof Error && err.name) fields.push(`name=${oneLine(err.name)}`);
   const status = platformErrorStatus(err);
   if (status !== undefined) fields.push(`status=${String(status)}`);
   if (typeof record['code'] === 'string' || typeof record['code'] === 'number') fields.push(`code=${String(record['code'])}`);

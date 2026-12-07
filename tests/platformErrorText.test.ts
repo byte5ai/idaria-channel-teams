@@ -273,6 +273,24 @@ describe('#104 place 4 — the roster', () => {
     assert.equal(roster?.statusDetail, 'No turn could be opened in this conversation as this bot, so the member list was not read. (HTTP 401, code roster_turn_failed)');
     assertNoLeak(roster, 'roster');
   });
+
+  it('the default-bot path still throws, but a plugin-written error', async () => {
+    const refs = new TeamsConversationReferenceCache();
+    capture(refs);
+    const adapter = createTeamsRosterAdapter({
+      refs,
+      roster: new TeamsRosterProvider({}),
+      sendProactive: async () => {
+        throw leakyConnectorError(401);
+      },
+    });
+
+    await assert.rejects(adapter.getRoster(GROUP_CHAT_ID), (err: unknown) => {
+      assertNoLeak((err as Error).message, 'roster throw');
+      assert.equal((err as { code?: unknown }).code, 'roster_turn_failed');
+      return true;
+    });
+  });
 });
 
 describe('#104 place 5 — readiness', () => {
