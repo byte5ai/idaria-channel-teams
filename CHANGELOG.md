@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Error messages say less and promise nothing** (#1, partly). When an agent turn fails, when the adapter's own error handler catches a failure, or when a routine card button or an approval click fails, the person now reads a fixed sentence in their language (German or English: the language of their message, else of their Teams client, else German). It says the request could not be completed, that it is unconfirmed whether anything was already carried out or changed, and asks to check before repeating it, instead of a blanket "try again", which can duplicate a change. The messages no longer contain internal error texts; the failure is logged server-side with the conversation and activity id. A reference the person can quote and expandable details (the rest of #1) need the kernel to report the turn's correlation id and committed tools on the non-streaming `chat()` path; until then the channel shows neither.
+
 ## 0.55.0 (2026-12-04)
 
 - **`members_added` says who added the people** (idaria ADR 0389 item 5). The event carries `addedBy`, the `from` of the Teams `conversationUpdate`, in the same form as on `bot_added` (`kind: 'teams-aad'`, the AAD object id, else the Teams id; the display name). The kernel gives the newcomers the use of an agent in the room only when this person may use that agent by their own availability. A person who joined by link is their own `from` and is passed on as such; the kernel decides. When `from` is missing or is a bot (`28:…`), the event has no `addedBy`. `members_removed` already named the people who left in `members` and the channel's bots in `removedBotChannelKeys`; now covered by tests. An older kernel ignores the field.
