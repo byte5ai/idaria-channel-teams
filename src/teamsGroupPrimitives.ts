@@ -44,6 +44,7 @@ import { questionCardProblem, TEAMS_CARD_CAPABILITY } from './teamsQuestionCardS
 import type { TeamsQuestionCards } from './teamsQuestionCards.js';
 import type { TeamsRosterProvider, TeamsRosterRead } from './teamsRoster.js';
 import { putTeamsReaction, TEAMS_REACTION_TYPES, TeamsReactionError, type TeamsReactionFetch } from './teamsReactions.js';
+import { logPlatformError, platformErrorStatus, platformErrorText } from './teamsPlatformErrorText.js';
 import type {
   ChatParticipant,
   QuestionCard,
@@ -143,7 +144,7 @@ export class TeamsConversationReferenceCache {
   private readonly teamIds = new Map<string, string>();
   /** #2043 — `${botAppId}|${conversationId}` → did the last proactive post
    *  of that bot into that conversation succeed? */
-  private readonly postResults = new Map<string, { ok: boolean; detail?: string }>();
+  private readonly postResults = new Map<string, { ok: boolean; httpStatus?: number }>();
 
   /** #330 field report — optional write-through store (kernel graph table
    *  `teams_conversation_refs`) so references survive restarts. Writes are
@@ -303,19 +304,20 @@ export class TeamsConversationReferenceCache {
 
   /** #2043 — record how a proactive post of `botAppId` into a conversation
    *  ended. "Can this bot post here" has no read-only answer in Teams; the
-   *  last real send is the evidence. */
-  recordPostResult(conversationId: string, botAppId: string | undefined, ok: boolean, detail?: string): void {
+   *  last real send is the evidence. Only the HTTP status of a failure is
+   *  kept, never its text: readiness reports it upward (ADR 0406, #104). */
+  recordPostResult(conversationId: string, botAppId: string | undefined, ok: boolean, httpStatus?: number): void {
     const bot = normalizeTeamsBotAppId(botAppId) ?? '';
     const key = `${bot}|${conversationId}`;
     this.postResults.delete(key);
-    this.postResults.set(key, { ok, ...(detail ? { detail } : {}) });
+    this.postResults.set(key, { ok, ...(httpStatus !== undefined && httpStatus > 0 ? { httpStatus } : {}) });
     if (this.postResults.size > MAX_CACHED_REFERENCES) {
       const oldest = this.postResults.keys().next().value;
       if (oldest !== undefined) this.postResults.delete(oldest);
     }
   }
 
-  lastPostResult(conversationId: string, botAppId: string): { ok: boolean; detail?: string } | undefined {
+  lastPostResult(conversationId: string, botAppId: string): { ok: boolean; httpStatus?: number } | undefined {
     return this.postResults.get(`${normalizeTeamsBotAppId(botAppId) ?? ''}|${conversationId}`);
   }
 
@@ -493,7 +495,9 @@ export function createTeamsRosterAdapter(deps: {
         // The proactive turn itself failed (credentials, transport). Asked as
         // one bot that is "unknown", not a crash of the caller. The legacy
         // path keeps throwing, as it always did.
-        turnFailure = err instanceof Error ? err.message : String(err);
+        // The error itself goes to the log only (ADR 0406, #104).
+        logPlatformError('roster_turn_failed', `roster conv=${conversationForLog(conversationId)}`, err);
+        turnFailure = platformErrorText('roster_turn_failed', platformErrorStatus(err));
         if (!botAppId) {
           log(conversationId, as, `status=unknown detail=${turnFailure}`);
           throw err;
@@ -712,8 +716,9 @@ export function createTeamsTargetedSendAdapter(deps: {
       return delivered(messageId, openedConversationId);
     } catch (err) {
       const outcome = classifyDirectSendError(err, botLabel);
-      // Log-safe: the bot's display name and the outcome code, no ids.
-      console.error(`[teams] direct message as '${botLabel}' not delivered: ${outcome.code}`);
+      // The bot's display name and the outcome code; the platform's own
+      // words go to the log, never into the outcome (ADR 0406, #104).
+      logPlatformError('direct_send_failed', `direct message as '${botLabel}' not delivered (${outcome.code})`, err);
       return outcome;
     }
   };
@@ -746,10 +751,11 @@ export function createTeamsTargetedSendAdapter(deps: {
           await sendOnReference(target.conversationRef as Partial<ConversationReference>, message.text, undefined),
         );
       } catch (err) {
+        logPlatformError('direct_send_failed', 'direct message on the kernel reference', err);
         return {
           outcome: 'unreachable',
           code: 'channel_error',
-          message: err instanceof Error ? err.message : String(err),
+          message: platformErrorText('direct_send_failed', platformErrorStatus(err)),
         };
       }
     },
@@ -998,14 +1004,16 @@ export function createTeamsConversationSendAdapter(deps: {
           ...(cardMessageId ? { cardMessageId } : {}),
         };
       } catch (err) {
-        const detail = err instanceof Error ? err.message : String(err);
-        deps.refs.recordPostResult(conversationId, senderAppId, false, detail);
+        const code = isTextPosted ? 'send_partial' : 'send_failed';
+        const status = platformErrorStatus(err);
+        logPlatformError(code, `post conv=${conversationForLog(conversationId)}`, err);
+        deps.refs.recordPostResult(conversationId, senderAppId, false, status);
         return {
           outcome: 'unreachable',
           code: 'channel_error',
           // Never silent about half a post: the caller must not send the
           // text a second time when only the card failed.
-          message: isTextPosted ? `only a part was posted: ${detail}` : detail,
+          message: platformErrorText(code, status),
           ...(isTextPosted && textMessageId ? { messageId: textMessageId } : {}),
         };
       }
@@ -1097,7 +1105,8 @@ export function createTeamsConversationSendAdapter(deps: {
           { botAppId },
         );
       } catch (err) {
-        return { outcome: 'unreachable', code: 'channel_error', message: err instanceof Error ? err.message : String(err) };
+        logPlatformError('card_update_failed', `card update conv=${conversationForLog(conversationId)}`, err);
+        return { outcome: 'unreachable', code: 'channel_error', message: platformErrorText('card_update_failed', platformErrorStatus(err)) };
       }
       if (update.state === 'open') {
         await cards.register({ card: update.card, conversationId, botAppId, messageId: cardMessageId });
@@ -1163,8 +1172,11 @@ export function createTeamsConversationSendAdapter(deps: {
         );
         return { outcome: 'reacted' };
       } catch (err) {
-        const code = err instanceof TeamsReactionError ? err.code : 'channel_error';
-        return { outcome: 'unreachable', code, message: err instanceof Error ? err.message : String(err) };
+        logPlatformError('reaction_failed', `reaction conv=${conversationForLog(conversationId)}`, err);
+        // A TeamsReactionError's message is written by this plugin; anything
+        // else (a failed proactive turn) is the platform's and stays in the log.
+        if (err instanceof TeamsReactionError) return { outcome: 'unreachable', code: err.code, message: err.message };
+        return { outcome: 'unreachable', code: 'channel_error', message: platformErrorText('reaction_failed', platformErrorStatus(err)) };
       }
     },
 

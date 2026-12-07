@@ -810,7 +810,7 @@ describe('#2089 question cards: updateCard', () => {
     assert.deepEqual([notABot.outcome, elsewhere.outcome, failed.outcome], ['unreachable', 'unreachable', 'unreachable']);
     assert.equal(notABot.outcome === 'unreachable' ? notABot.code : '', 'not_permitted');
     assert.equal(elsewhere.outcome === 'unreachable' ? elsewhere.code : '', 'not_permitted', 'the card was posted into another conversation');
-    assert.match(failed.outcome === 'unreachable' ? failed.message : '', /The message was deleted\./);
+    assert.match(failed.outcome === 'unreachable' ? failed.message : '', /^Teams did not accept the card update\. \(HTTP 404, code card_update_failed\)$/);
     assert.deepEqual(h.connector.updated, []);
   });
 

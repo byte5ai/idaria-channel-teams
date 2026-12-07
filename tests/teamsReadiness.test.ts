@@ -254,10 +254,10 @@ describe('#43 readiness provider', () => {
     seen(h, MIRA);
     assert.equal((await h.check(MIRA)).ready, true, 'a reference and no failed send');
 
-    h.refs.recordPostResult(GROUP_CHAT_ID, MIRA.appId, false, 'HTTP 403 BotNotInConversationRoster');
+    h.refs.recordPostResult(GROUP_CHAT_ID, MIRA.appId, false, 403);
     const failed = await h.check(MIRA);
     assert.equal(failed.canPost, false);
-    assert.match(failed.missing[0]?.message ?? '', /last post of 'Mira' .* failed \(HTTP 403/);
+    assert.match(failed.missing[0]?.message ?? '', /last post of 'Mira' .* failed \(HTTP 403, code send_failed\)\./);
 
     h.refs.recordPostResult(GROUP_CHAT_ID, MIRA.appId, true);
     assert.equal((await h.check(MIRA)).canPost, true);
@@ -502,7 +502,7 @@ describe('#43 consent repair through the Graph upgrade', () => {
     }
   });
 
-  it('reports a mismatch Graph answers as graph_error with the service text', async () => {
+  it('reports a mismatch Graph answers as graph_error with a fixed sentence, the service text only in the log', async () => {
     const h = harness();
     seen(h, MIRA);
     h.graph.install(GROUP_CHAT_ID, MIRA, { consented: ['TeamsActivity.Send.Chat'] });
@@ -511,7 +511,10 @@ describe('#43 consent repair through the Graph upgrade', () => {
     const outcome = await h.provider.repairConsent(GROUP_CHAT_ID, { asChannelKey: MIRA.key });
 
     assert.equal(outcome.outcome === 'failed' ? outcome.code : '', 'graph_error');
-    assert.match(outcome.outcome === 'failed' ? outcome.message : '', /ResourceSpecificPermissionsMismatch/);
+    assert.equal(
+      outcome.outcome === 'failed' ? outcome.message : '',
+      'could not upgrade the app installation in this chat: Microsoft Graph did not complete the request. (HTTP 400, code graph_request_failed)',
+    );
   });
 
   it('does nothing when every chat permission of the definition is granted', async () => {

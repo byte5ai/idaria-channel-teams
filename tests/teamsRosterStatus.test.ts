@@ -121,7 +121,7 @@ describe('#43 / #2091 roster status', () => {
     assert.equal(roster?.status, 'unknown');
     assert.equal(roster?.partial, true, 'the older flag says the same to a kernel that does not know `status`');
     assert.deepEqual(roster?.participants, []);
-    assert.equal(roster?.statusDetail, 'HTTP 403: Forbidden: the app lacks ChatMember.Read.Chat in this chat');
+    assert.equal(roster?.statusDetail, 'HTTP 403: Teams did not return the member list of this conversation. (code roster_read_failed)');
     assert.equal(roster?.readAt, '2026-11-19T09:00:00.000Z', 'the time of the attempt');
     assert.equal(roster?.self?.userRef.id, MIRA.key, 'who asked is still known');
   });
@@ -135,7 +135,7 @@ describe('#43 / #2091 roster status', () => {
     assert.equal(roster?.status, 'partial');
     assert.equal(roster?.partial, true);
     assert.deepEqual(names(roster), [ANNA.name, BERT.name], 'what was read');
-    assert.equal(roster?.statusDetail, 'HTTP 429: Too many requests');
+    assert.equal(roster?.statusDetail, 'HTTP 429: Teams did not return the member list of this conversation. (code roster_read_failed)');
   });
 
   it('unknown: a read that comes back without any member is not "nobody is here"', async () => {
@@ -193,7 +193,7 @@ describe('#43 / #2091 roster status', () => {
 
     assert.equal(fresh?.status, 'unknown', 'the engine must not decide on an old list it asked to refresh');
     assert.deepEqual(fresh?.participants, []);
-    assert.equal(fresh?.statusDetail, 'HTTP 503: Service unavailable');
+    assert.equal(fresh?.statusDetail, 'HTTP 503: Teams did not return the member list of this conversation. (code roster_read_failed)');
   });
 
   it('a partial or unknown read is kept 30 seconds, not five minutes', async () => {
