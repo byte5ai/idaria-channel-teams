@@ -18,6 +18,7 @@ import { findTeamsBotBySlug, parseTeamsBotKey, teamsBotLogLabel } from './teamsB
 import { normalizeTeamsBotAppId } from './teamsConversationRefStore.js';
 import { isAllowedProactiveServiceUrl } from './teamsServiceUrl.js';
 import { runGuardedTurn } from './teamsInboundGuard.js';
+import { errorForLog, teamsTurnErrorText } from './teamsUserErrorText.js';
 
 /**
  * #860 W0a — multi-bot: one Bot-Framework credential set per bot. Each
@@ -191,6 +192,27 @@ interface BotCredentialConfig {
   identity?: TeamsBotIdentity;
 }
 
+/**
+ * The adapter's last-resort error handler (byte5ai/idaria-channel-teams#1):
+ * the failure goes to the log with the conversation and activity it belongs
+ * to; the person gets the same fixed, unconfirmed-state sentence as a failed
+ * agent turn, never the error's own text.
+ */
+export async function teamsOnTurnError(
+  context: Pick<TurnContext, 'activity' | 'sendActivity'>,
+  error: unknown,
+): Promise<void> {
+  console.error(
+    `[teams] onTurnError conv=${context.activity.conversation?.id ?? '-'} activity=${context.activity.id ?? '-'}:`,
+    errorForLog(error),
+  );
+  try {
+    await context.sendActivity(teamsTurnErrorText(context.activity));
+  } catch (sendErr) {
+    console.error('[teams] onTurnError: could not send error activity:', errorForLog(sendErr));
+  }
+}
+
 /** Build one bot's long-lived credential factory + CloudAdapter. */
 function buildBotRuntime(config: BotCredentialConfig): TeamsBotRuntime {
   const credentialsFactory = new ConfigurationServiceClientCredentialFactory({
@@ -207,14 +229,7 @@ function buildBotRuntime(config: BotCredentialConfig): TeamsBotRuntime {
 
   const adapter = new CloudAdapter(botFrameworkAuthentication);
 
-  adapter.onTurnError = async (context, error) => {
-    console.error('[teams] onTurnError:', error);
-    try {
-      await context.sendActivity('Es gab einen internen Fehler. Bitte erneut versuchen.');
-    } catch (sendErr) {
-      console.error('[teams] onTurnError: could not send error activity', sendErr);
-    }
-  };
+  adapter.onTurnError = teamsOnTurnError;
 
   const sendProactive: TeamsProactiveSend = async (reference, build) => {
     if (reference.serviceUrl !== undefined && !isAllowedProactiveServiceUrl(reference.serviceUrl)) {

@@ -4,6 +4,7 @@ import { strict as assert } from 'node:assert';
 import { paceAckText } from '@idaria/channel-sdk';
 
 import { TEAMS_REPLY_WINDOW_MS } from '../src/teamsPace.js';
+import { TURN_FAILED_TEXT } from '../src/teamsUserErrorText.js';
 
 import { ANNA, messageActivity, MIRA, SimulatedKernel, simulatedBot } from './support/teamsSimulation.js';
 
@@ -114,7 +115,7 @@ describe('a failing Teams turn ends in a notice (criterion 10)', () => {
     const texts = (sim.sent as unknown[]).filter((a): a is string => typeof a === 'string');
     assert.equal(texts.length, 2, 'the acknowledgement, then the notice');
     assert.equal(texts[0], paceAckText('de'));
-    assert.match(texts[1] ?? '', /Fehler aufgetreten/);
+    assert.equal(texts[1], TURN_FAILED_TEXT.de);
     assert.equal(sim.appended.length, 0, 'a failed turn is not conversation content');
   });
 });

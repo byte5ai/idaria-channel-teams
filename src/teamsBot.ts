@@ -133,6 +133,14 @@ import { contributionFailuresAsText, systemNoticeAsText } from './teamsAnswerPar
 import { splitAtParagraphs, TEAMS_MAX_MESSAGE_CHARS } from './teamsTextSplit.js';
 import { TEAMS_PACE_PROFILE, TEAMS_REPLY_WINDOW_MS, teamsPaceHooks } from './teamsPace.js';
 import { teamsMessageLocale } from './teamsMessageLocale.js';
+import {
+  APPROVAL_FAILED_TEXT,
+  clientLocale,
+  errorForLog,
+  errorTextLocale,
+  routineActionFailedText,
+  TURN_FAILED_TEXT,
+} from './teamsUserErrorText.js';
 import { readSideChannelData, sideChannelLength, type SideChannelTable } from './teamsSideChannelData.js';
 import type { TeamsRosterProvider } from './teamsRoster.js';
 import type { TeamsConversationObserver } from './teamsConversationObserver.js';
@@ -156,11 +164,6 @@ function isAgentCommandText(text: string): boolean {
   return parseAgentCommand(text) !== undefined;
 }
 
-/** The notice language the management layer knows (`de`, `en`) from Teams' `activity.locale` (`de-DE`). */
-function noticeLocale(locale: string | undefined): 'de' | 'en' | undefined {
-  const language = locale?.trim().slice(0, 2).toLowerCase();
-  return language === 'de' || language === 'en' ? language : undefined;
-}
 
 /**
  * Member-scoped memory — how old a cached roster may be when the kernel reads
@@ -1096,7 +1099,7 @@ export class TeamsBot extends TeamsActivityHandler {
     let identityBotKey: string | undefined;
     try {
       const principal = await this.senderPrincipal(context);
-      const locale = noticeLocale(activity.locale);
+      const locale = clientLocale(activity.locale);
       const roomScopeId = teamsCoInviteHints(activity).scopeId;
       const picked = pickTurnDecision({
         ...(conversationId ? { conversationId } : {}),
@@ -1403,17 +1406,14 @@ export class TeamsBot extends TeamsActivityHandler {
         });
         await context.sendActivity(ack);
       } catch (err) {
-        const detail = err instanceof Error ? err.message : String(err);
-        const verb =
-          routineAction.action === 'pause'
-            ? 'pausieren'
-            : routineAction.action === 'resume'
-              ? 'aktivieren'
-              : routineAction.action === 'trigger_now'
-                ? 'jetzt auslösen'
-                : 'löschen';
+        // #1 — the failure's own text stays in the log; the person gets a
+        // fixed sentence that does not claim the change did not happen.
+        console.error(
+          `[teams] routine card action '${routineAction.action}' failed conv=${context.activity.conversation?.id ?? '-'} activity=${context.activity.id ?? '-'}:`,
+          errorForLog(err),
+        );
         await context.sendActivity(
-          `Konnte die Routine nicht ${verb}: ${detail}`,
+          routineActionFailedText(routineAction.action, clientLocale(context.activity.locale) ?? 'de'),
         );
       }
       return;
@@ -1861,8 +1861,12 @@ export class TeamsBot extends TeamsActivityHandler {
       const outcome = await this.resolveConductorAwait(approval.awaitId, responderId, approved);
       await context.sendActivity(approvalAckText(outcome, approved));
     } catch (err) {
-      const detail = err instanceof Error ? err.message : String(err);
-      await context.sendActivity(`Konnte die Freigabe nicht verarbeiten: ${detail}`);
+      // #1 — detail to the log, a fixed sentence to the person.
+      console.error(
+        `[teams] approval decision failed conv=${context.activity.conversation?.id ?? '-'} activity=${context.activity.id ?? '-'}:`,
+        errorForLog(err),
+      );
+      await context.sendActivity(APPROVAL_FAILED_TEXT[clientLocale(context.activity.locale) ?? 'de']);
     }
   }
 
@@ -2291,7 +2295,7 @@ export class TeamsBot extends TeamsActivityHandler {
         // The acknowledgement speaks the language the person wrote in, as the
         // answer will (ADR-0220); Teams' locale is only the client's language.
         const locale =
-          teamsMessageLocale(input.userMessage) ?? noticeLocale(context.activity.locale);
+          teamsMessageLocale(input.userMessage) ?? clientLocale(context.activity.locale);
         // Pace (spec 2042 §5.8): typing from the start of the work, renewed;
         // ONE short acknowledgement when it clearly takes longer than a normal
         // answer, under the speaker of the agent (its bot, or with its name
@@ -2477,10 +2481,16 @@ export class TeamsBot extends TeamsActivityHandler {
           `[teams] turn done (attach=${attachmentCount}, history=${String(input.priorTurns.length + 1)}, conv=${input.conversationId}, user=${input.userId ?? 'anon'})`,
         );
       } catch (err) {
-        console.error('[teams] orchestrator failure:', err);
-        const detail = err instanceof Error ? err.message : String(err);
+        // #1 — the failure's own text (provider errors, ids, URLs) stays in
+        // the log. The person gets a fixed sentence: the channel cannot tell
+        // whether the turn had already changed something, so it says the
+        // state is unconfirmed instead of asking to simply try again.
+        console.error(
+          `[teams] orchestrator failure conv=${input.conversationId} activity=${context.activity.id ?? '-'}:`,
+          errorForLog(err),
+        );
         await context.sendActivity(
-          `Entschuldigung, beim Verarbeiten deiner Anfrage ist ein Fehler aufgetreten: ${detail}. Versuch es gleich nochmal oder stell die Frage anders.`,
+          TURN_FAILED_TEXT[errorTextLocale(input.userMessage, context.activity.locale)],
         );
       }
     };
