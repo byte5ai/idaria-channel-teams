@@ -155,10 +155,12 @@ describe('#2043 roster asked as the facilitator\'s own bot', () => {
     assert.deepEqual(names(asDefault), [], 'the default bot sees nobody');
     assert.equal(asDefault?.status, 'unknown', 'and says that this is not an answer');
     assert.equal(asDefault?.partial, true);
-    assert.match(asDefault?.statusDetail ?? '', /^HTTP 403: The bot is not part of the conversation roster\.$/);
+    assert.match(asDefault?.statusDetail ?? '', /^HTTP 403: Teams did not return the member list of this conversation\. \(code roster_read_failed\)$/);
     assert.deepEqual(names(asMira), [ANNA.name, BERT.name, MIRA.name], 'the cached empty read of the other bot is not reused');
     assert.deepEqual(net.asked.map((call) => call.as), [JONAS.key, MIRA.key]);
-    assert.ok(lines.some((line) => /as=default-bot status=unknown count=0 http=403 detail=The bot is not part of the conversation roster\./.test(line)), lines.join('\n'));
+    assert.ok(lines.some((line) => /as=default-bot status=unknown count=0 http=403 detail=.*\(code roster_read_failed\)/.test(line)), lines.join('\n'));
+    // The platform's own words are in the log, under the same code.
+    assert.ok(lines.some((line) => /roster_read_failed .*status=403 message=The bot is not part of the conversation roster\./.test(line)), lines.join('\n'));
   });
 
   it('without asChannelKey behaves as before: the default bot\'s reference and view', async () => {

@@ -1,5 +1,6 @@
 import { TeamsInfo, type TurnContext } from 'botbuilder';
 import type { ChatParticipant } from './kernel-types.js';
+import { logPlatformError, platformErrorText } from './teamsPlatformErrorText.js';
 
 /** How complete a member list is (kernel spec B §5.5, byte5ai/idaria#2091). */
 export type TeamsRosterStatus = 'complete' | 'partial' | 'unknown';
@@ -178,9 +179,13 @@ export class TeamsRosterProvider {
       failure = await readAllPages(context, members);
     } catch (err) {
       const httpStatus = statusOf(err);
+      // `detail` goes upward as the roster's `statusDetail`: a fixed sentence,
+      // the platform's text only into the log (ADR 0406, #104). The status
+      // travels in `httpStatus`, so the sentence does not repeat it.
+      logPlatformError('roster_read_failed', `roster conv=${convId}`, err);
       failure = {
         ...(httpStatus !== undefined ? { httpStatus } : {}),
-        detail: err instanceof Error ? err.message : String(err),
+        detail: platformErrorText('roster_read_failed'),
       };
     }
 

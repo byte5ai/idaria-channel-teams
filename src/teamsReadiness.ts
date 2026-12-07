@@ -40,6 +40,7 @@ import {
   reportBotKeyPrefixedConversationId,
 } from './teamsConversationIds.js';
 import type { TeamsConversationReferenceCache } from './teamsGroupPrimitives.js';
+import { logPlatformError, platformErrorReference, platformErrorStatus, platformErrorText } from './teamsPlatformErrorText.js';
 
 export const CHAT_READ_ALL_RSC_PERMISSION = 'ChatMessage.Read.Chat';
 export const CHANNEL_READ_ALL_RSC_PERMISSION = 'ChannelMessage.Read.Group';
@@ -117,7 +118,7 @@ type Lookup<T> =
   | { state: 'read'; value: T }
   | { state: 'forbidden'; status: number }
   | { state: 'unknown_resource' }
-  | { state: 'failed'; detail: string };
+  | { state: 'failed'; status?: number };
 
 function statusOf(err: unknown): number | undefined {
   const record = (err ?? {}) as { status?: unknown; statusCode?: unknown };
@@ -125,20 +126,18 @@ function statusOf(err: unknown): number | undefined {
   return typeof status === 'number' ? status : undefined;
 }
 
-function describeError(err: unknown): string {
-  const status = statusOf(err);
-  const text = err instanceof Error ? err.message : String(err);
-  return status !== undefined && status > 0 ? `HTTP ${String(status)}: ${text}` : text;
-}
-
-async function lookup<T>(read: () => Promise<T>): Promise<Lookup<T>> {
+async function lookup<T>(read: () => Promise<T>, what: string): Promise<Lookup<T>> {
   try {
     return { state: 'read', value: await read() };
   } catch (err) {
     const status = statusOf(err);
     if (status === HTTP_UNAUTHORIZED || status === HTTP_FORBIDDEN) return { state: 'forbidden', status };
     if (status === HTTP_NOT_FOUND) return { state: 'unknown_resource' };
-    return { state: 'failed', detail: describeError(err) };
+    // What Graph said stays in the log; the issue names status and code
+    // only (ADR 0406, #104).
+    logPlatformError('graph_request_failed', `readiness: read ${what}`, err);
+    const failedStatus = platformErrorStatus(err);
+    return { state: 'failed', ...(failedStatus !== undefined ? { status: failedStatus } : {}) };
   }
 }
 
@@ -279,7 +278,10 @@ function graphIssue(what: string, result: Exclude<Lookup<unknown>, { state: 'rea
       message: `Microsoft Graph does not know this ${scope.kind} (HTTP 404), so its ${what} cannot be read.`,
     };
   }
-  return { code: 'graph_error', message: `the ${what} of this ${scope.kind} could not be read (${result.detail}). Try again.` };
+  return {
+    code: 'graph_error',
+    message: `the ${what} of this ${scope.kind} could not be read: ${platformErrorText('graph_request_failed', result.status)} Try again.`,
+  };
 }
 
 function report(
@@ -410,7 +412,7 @@ export function createTeamsReadinessProvider(deps: TeamsReadinessDeps): TeamsRea
         : {
             code: 'cannot_post',
             message: reference
-              ? `the last post of '${label}' into this conversation failed (${lastPost?.detail ?? 'unknown error'}). It was probably removed, or its app registration credentials are no longer valid.`
+              ? `the last post of '${label}' into this conversation failed ${platformErrorReference('send_failed', lastPost?.httpStatus)}. It was probably removed, or its app registration credentials are no longer valid.`
               : `'${label}' has no conversation reference here: no activity from this conversation has reached the bot yet. Mention the bot once, or remove and add its app again.`,
           };
 
@@ -444,8 +446,8 @@ export function createTeamsReadinessProvider(deps: TeamsReadinessDeps): TeamsRea
       const graph = deps.graph;
 
       const [installation, grants] = await Promise.all([
-        lookup(() => findInstallation(graph, scope, botAppId)),
-        lookup(() => readGrants(graph, scope, botAppId)),
+        lookup(() => findInstallation(graph, scope, botAppId), 'installed apps'),
+        lookup(() => readGrants(graph, scope, botAppId), 'permission grants'),
       ]);
 
       const installed = installation.state === 'read' && installation.value !== undefined;
@@ -500,7 +502,7 @@ export function createTeamsReadinessProvider(deps: TeamsReadinessDeps): TeamsRea
       const scope = await scopeFor(conversationId, reference?.teamsType, identity.botAppId);
       if ('missingTeamId' in scope || scope.kind !== 'chat') return undefined;
       const graph = deps.graph;
-      const grants = await lookup(() => readGrants(graph, scope, identity.botAppId));
+      const grants = await lookup(() => readGrants(graph, scope, identity.botAppId), 'permission grants');
       return grants.state === 'read' ? grants.value : undefined;
     },
 
@@ -540,7 +542,12 @@ export function createTeamsReadinessProvider(deps: TeamsReadinessDeps): TeamsRea
               message: `Microsoft Graph refused to ${what} (HTTP ${String(status)}). The instance's app registration (the one of the Microsoft 365 integration) needs the application permission ${permission} with admin consent.`,
             };
           }
-          return { outcome: 'failed', code: 'graph_error', message: `could not ${what}: ${describeError(err)}` };
+          logPlatformError('graph_request_failed', `consent repair: ${what}`, err);
+          return {
+            outcome: 'failed',
+            code: 'graph_error',
+            message: `could not ${what}: ${platformErrorText('graph_request_failed', platformErrorStatus(err))}`,
+          };
         }
       };
 

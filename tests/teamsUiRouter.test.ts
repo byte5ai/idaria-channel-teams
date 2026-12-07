@@ -214,11 +214,16 @@ function fakeElement(id = ''): FakeElement {
   return el;
 }
 
-async function runTabConfigPage(catalog: { status: number; routes?: unknown[] }): Promise<{
+async function runTabConfigPage(
+  catalog: { status: number; routes?: unknown[] },
+  failures: { signIn?: Error; save?: Error } = {},
+): Promise<{
   validity: boolean[];
   status: string;
   options: { value: string; title: string }[];
-  save(): Promise<{ config?: Record<string, string>; result: string }>;
+  /** What the page wrote to the browser console with `console.warn`. */
+  warned: unknown[][];
+  save(): Promise<{ config?: Record<string, string>; result: string; reason?: string }>;
 }> {
   const router: unknown = createTeamsUiShellRouter({ catalogUrl: '/p/channel-teams/catalog', hubUrl: '/p/channel-teams/hub' });
   const page = await dispatch(router, '/tab-config');
@@ -230,11 +235,17 @@ async function runTabConfigPage(catalog: { status: number; routes?: unknown[] })
     'idaria-status': fakeElement('idaria-status'),
   };
   const validity: boolean[] = [];
+  const warned: unknown[][] = [];
   let saveHandler: ((event: { notifySuccess(): void; notifyFailure(reason?: string): void }) => void) | undefined;
   let savedConfig: Record<string, string> | undefined;
   const teams = {
     app: { initialize: async () => {} },
-    authentication: { getAuthToken: async () => 'sso-token' },
+    authentication: {
+      getAuthToken: async () => {
+        if (failures.signIn) throw failures.signIn;
+        return 'sso-token';
+      },
+    },
     pages: {
       config: {
         registerOnSaveHandler: (handler: typeof saveHandler) => {
@@ -244,6 +255,7 @@ async function runTabConfigPage(catalog: { status: number; routes?: unknown[] })
           validity.push(state);
         },
         setConfig: async (config: Record<string, string>) => {
+          if (failures.save) throw failures.save;
           savedConfig = config;
         },
       },
@@ -267,7 +279,7 @@ async function runTabConfigPage(catalog: { status: number; routes?: unknown[] })
     windowStub,
     documentStub,
     fetchStub,
-    { log: () => {} },
+    { log: () => {}, warn: (...parts: unknown[]) => void warned.push(parts) },
     () => 0,
     URL,
   );
@@ -278,18 +290,21 @@ async function runTabConfigPage(catalog: { status: number; routes?: unknown[] })
     validity,
     status: (elements['idaria-status'] as FakeElement).textContent,
     options: select.options.map((o) => ({ value: o.value, title: o.textContent })),
+    warned,
     save: async () => {
       let result = 'no-handler';
+      let reason: string | undefined;
       saveHandler?.({
         notifySuccess: () => {
           result = 'success';
         },
-        notifyFailure: () => {
+        notifyFailure: (why?: string) => {
           result = 'failure';
+          reason = why;
         },
       });
       for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setImmediate(resolve));
-      return { ...(savedConfig ? { config: savedConfig } : {}), result };
+      return { ...(savedConfig ? { config: savedConfig } : {}), result, ...(reason !== undefined ? { reason } : {}) };
     },
   };
 }
@@ -334,6 +349,38 @@ describe('Teams tab configuration page enables Save', () => {
     const page = await runTabConfigPage({ status: 401 });
     assert.deepEqual(page.validity, []);
     assert.match(page.status, /Not authorised \(401\)/);
+  });
+
+  // byte5ai/idaria-channel-teams#104 (idaria ADR 0406): the SDK's own error
+  // text goes to the browser console, the page shows a fixed text and a code.
+  it('shows a fixed text and a code when Teams sign-in fails; the SDK text only in the console', async () => {
+    const leak = new Error('AADSTS50058 https://leak.example/x sk-test-LEAK leak@example.com');
+    const page = await runTabConfigPage({ status: 200, routes: [] }, { signIn: leak });
+
+    assert.equal(page.status, 'Teams sign-in failed. Code: tab_sign_in_failed.');
+    assert.deepEqual(page.validity, []);
+    assert.ok(page.warned.some((parts) => parts.includes(leak)), 'the original goes to the console');
+  });
+
+  it('tells Teams only a code when saving the tab fails', async () => {
+    const page = await runTabConfigPage({ status: 200, routes: [] }, { save: new Error('https://leak.example/x sk-test-LEAK') });
+
+    const saved = await page.save();
+
+    assert.deepEqual({ result: saved.result, reason: saved.reason }, { result: 'failure', reason: 'tab_save_failed' });
+  });
+
+  // The /connect script once carried a bare `'` from a `\'` in the TS
+  // template and did not parse at all; no page script may fail to compile.
+  it('every page script parses', async () => {
+    const router: unknown = createTeamsUiShellRouter({});
+    for (const url of ['/hub', '/tab-config', '/connect']) {
+      const page = await dispatch(router, url);
+      const scripts = [...page.body.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1] ?? '');
+      assert.ok(scripts.length > 0, url);
+      // eslint-disable-next-line @typescript-eslint/no-implied-eval
+      for (const script of scripts) assert.doesNotThrow(() => new Function(script), url);
+    }
   });
 
   it('tabConfigChoices never returns an empty list and skips unusable routes', () => {

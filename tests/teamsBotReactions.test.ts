@@ -192,7 +192,7 @@ describe('bot reactions: identity', () => {
 });
 
 describe('bot reactions: platform errors are returned, never thrown', () => {
-  it('a deleted message: channel_error with the platform message, not retried', async () => {
+  it('a deleted message: channel_error with a fixed sentence and the status, not retried', async () => {
     const h = harness([{ status: 404, body: { error: { code: 'NotFound', message: 'Activity not found' } } }]);
     const messageId = h.inbound(MIRA);
 
@@ -201,7 +201,7 @@ describe('bot reactions: platform errors are returned, never thrown', () => {
     assert.deepEqual(outcome, {
       outcome: 'unreachable',
       code: 'channel_error',
-      message: 'Bot Connector answered 404: NotFound: Activity not found',
+      message: 'Teams did not accept the reaction. (HTTP 404, code reaction_failed)',
     });
     assert.equal(h.http.requests.length, 1);
   });
@@ -213,7 +213,7 @@ describe('bot reactions: platform errors are returned, never thrown', () => {
     const outcome = await h.provider.react(GROUP_CHAT_ID, messageId, 'acknowledge', { asChannelKey: MIRA.key });
 
     assert.equal(outcome.outcome === 'unreachable' && outcome.code, 'channel_error');
-    assert.match(outcome.outcome === 'unreachable' ? outcome.message : '', /403: Forbidden: Bot is not part/);
+    assert.match(outcome.outcome === 'unreachable' ? outcome.message : '', /^Teams did not accept the reaction\. \(HTTP 403, code reaction_failed\)$/);
     assert.equal(h.http.requests.length, 1);
   });
 
@@ -253,8 +253,7 @@ describe('bot reactions: platform errors are returned, never thrown', () => {
     });
     const turn = await refused.react(GROUP_CHAT_ID, messageId, 'acknowledge', { asChannelKey: MIRA.key });
 
-    assert.deepEqual(network, { outcome: 'unreachable', code: 'channel_error', message: 'socket hang up' });
-    assert.equal(turn.outcome === 'unreachable' && turn.code, 'channel_error');
-    assert.match(turn.outcome === 'unreachable' ? turn.message : '', /serviceUrl outside/);
+    assert.deepEqual(network, { outcome: 'unreachable', code: 'channel_error', message: 'Teams did not accept the reaction. (code reaction_failed)' });
+    assert.deepEqual(turn, { outcome: 'unreachable', code: 'channel_error', message: 'Teams did not accept the reaction. (code reaction_failed)' });
   });
 });

@@ -97,23 +97,41 @@ const TEAMS_JS_URL =
   'https://res.cdn.office.net/teams-js/2.34.0/js/MicrosoftTeams.min.js';
 
 /**
+ * A failure on a tab page shows a fixed text and a code; what the Teams SDK
+ * or the browser said goes to the browser console only (idaria ADR 0406,
+ * #104). `idariaFailure` builds such an error; `idariaTabCode` reads the code
+ * back (`tab_failed` for an error this page did not build).
+ */
+const TAB_FAILURE_JS = `
+    var idariaFailure = function (code, text, detail) {
+      if (detail !== undefined) { try { console.warn('[idaria-tab] ' + code, detail); } catch (e) {} }
+      var e = new Error(text + ' Code: ' + code + '.');
+      e.idariaCode = code;
+      return e;
+    };
+    var idariaTabCode = function (err) { return (err && err.idariaCode) || 'tab_failed'; };
+`;
+
+/**
  * Client bootstrap shared by both pages: load teams-js, initialise, fetch an
  * SSO token, call `/catalog` with it. Resolves with the route list; rejects
- * with a human-readable reason (never with data).
+ * with a fixed, human-readable reason and a code (never with data, never
+ * with the SDK's own error text).
  */
 function catalogLoaderJs(catalogUrl: string): string {
   return `
+    ${TAB_FAILURE_JS}
     var idariaLoadCatalog = function () {
       var sdk = new Promise(function (resolve, reject) {
         var s = document.createElement('script');
         s.src = ${JSON.stringify(TEAMS_JS_URL)};
         s.onload = function () { resolve(window.microsoftTeams); };
-        s.onerror = function () { reject(new Error('Teams SDK failed to load')); };
+        s.onerror = function () { reject(idariaFailure('tab_sdk_unavailable', 'The Teams SDK could not be loaded.')); };
         document.head.appendChild(s);
       });
       var outsideTeams = new Promise(function (_resolve, reject) {
         setTimeout(function () {
-          reject(new Error('Open this page inside Microsoft Teams.'));
+          reject(idariaFailure('tab_outside_teams', 'Open this page inside Microsoft Teams.'));
         }, 8000);
       });
       return Promise.race([
@@ -129,9 +147,9 @@ function catalogLoaderJs(catalogUrl: string): string {
             cache: 'no-store',
           });
         }, function (err) {
-          throw new Error('Teams sign-in failed: ' + ((err && err.message) || err));
+          throw idariaFailure('tab_sign_in_failed', 'Teams sign-in failed.', err);
         }).then(function (res) {
-          if (!res.ok) throw new Error('Not authorised (' + res.status + ').');
+          if (!res.ok) throw idariaFailure('tab_not_authorised', 'Not authorised (' + res.status + ').');
           return res.json().then(function (body) {
             return { teams: t, routes: (body && body.routes) || [] };
           });
@@ -139,8 +157,9 @@ function catalogLoaderJs(catalogUrl: string): string {
       });
     };
     var idariaShowError = function (err) {
+      var shown = err && err.idariaCode ? err : idariaFailure('tab_load_failed', 'The page could not be loaded.', err);
       var box = document.getElementById('idaria-status');
-      if (box) box.textContent = (err && err.message) || String(err);
+      if (box) box.textContent = shown.message;
     };
   `;
 }
@@ -258,17 +277,18 @@ export function createTeamsUiShellRouter(
     renderRoute(() => {
       const connectJs = `
         (function () {
+          ${TAB_FAILURE_JS}
           var de = (navigator.language || '').toLowerCase().indexOf('de') === 0;
           var T = de ? {
             working: 'Verbindung wird vorbereitet…', popup: 'Melde dich im geöffneten Fenster beim Anbieter an.',
             done: 'Verbunden. Du kannst dieses Fenster schließen und deine Frage wiederholen.',
             notPerson: 'Dein Konto ist nicht im Verzeichnis dieser Instanz. Bitte wende dich an den Betrieb.',
-            failed: 'Die Verbindung ist fehlgeschlagen: ', outside: 'Öffne diese Seite in Microsoft Teams.'
+            failed: 'Die Verbindung ist fehlgeschlagen.', outside: 'Öffne diese Seite in Microsoft Teams.'
           } : {
             working: 'Preparing the connection…', popup: 'Sign in to the provider in the window that opened.',
             done: 'Connected. You can close this window and ask again.',
-            notPerson: 'Your account is not in this instance\'s directory. Please contact your operator.',
-            failed: 'The connection failed: ', outside: 'Open this page inside Microsoft Teams.'
+            notPerson: 'Your account is not in this instance\\'s directory. Please contact your operator.',
+            failed: 'The connection failed.', outside: 'Open this page inside Microsoft Teams.'
           };
           var status = function (m) { document.getElementById('idaria-status').textContent = m; };
           var q = new URLSearchParams(location.search);
@@ -285,7 +305,11 @@ export function createTeamsUiShellRouter(
               });
             }).then(function (res) {
               return res.json().catch(function () { return {}; }).then(function (b) {
-                if (!res.ok) { var e = new Error((b && b.code) || String(res.status)); e.code = b && b.code; throw e; }
+                if (!res.ok) {
+                  // The kernel's own code, if it is one; never its text.
+                  var kernelCode = b && typeof b.code === 'string' && /^[A-Za-z0-9_.]{1,64}$/.test(b.code) ? b.code : undefined;
+                  throw idariaFailure(kernelCode || 'tab_http_' + res.status, 'The kernel refused the request.');
+                }
                 return b;
               });
             });
@@ -294,13 +318,13 @@ export function createTeamsUiShellRouter(
             var s = document.createElement('script');
             s.src = ${JSON.stringify(TEAMS_JS_URL)};
             s.onload = function () { resolve(window.microsoftTeams); };
-            s.onerror = function () { reject(new Error(T.outside)); };
+            s.onerror = function () { reject(idariaFailure('tab_sdk_unavailable', T.outside)); };
             document.head.appendChild(s);
           });
           status(T.working);
           sdk.then(function (t) { return t.app.initialize().then(function () { return t; }); })
             .then(function (t) {
-              if (!server) throw new Error('server');
+              if (!server) throw idariaFailure('tab_server_missing', 'No server is named.');
               return post(t, encodeURIComponent(server) + '/start').then(function (b) {
                 status(T.popup);
                 return t.authentication.authenticate({ url: location.origin + b.startUrl, width: 600, height: 700 });
@@ -310,7 +334,11 @@ export function createTeamsUiShellRouter(
               });
             })
             .then(function () { status(T.done); }, function (err) {
-              status(err && err.code === 'directory.not_a_person' ? T.notPerson : T.failed + ((err && err.message) || err));
+              // Fixed text and a code; the SDK's or provider's words go to
+              // the console only (ADR 0406, #104).
+              var code = idariaTabCode(err);
+              if (!(err && err.idariaCode)) { try { console.warn('[idaria-tab] ' + code, err); } catch (e) {} }
+              status(code === 'directory.not_a_person' ? T.notPerson : T.failed + ' Code: ' + code + '.');
             });
         })();
       `;
@@ -372,8 +400,9 @@ export function createTeamsUiShellRouter(
                 }).then(function () {
                   saveEvent.notifySuccess();
                 }).catch(function (err) {
+                  // The SDK's words to the console; Teams gets the code only.
                   log('setConfig error: ' + (err && err.message));
-                  saveEvent.notifyFailure(err && err.message);
+                  saveEvent.notifyFailure('tab_save_failed');
                 });
               });
               // The picker is never empty (see tabConfigChoices), so Save is

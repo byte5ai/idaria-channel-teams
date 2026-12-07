@@ -1,6 +1,7 @@
 import type { DirectoryDeltaResult, DirectoryPersonChange, DirectorySource } from '@idaria/channel-sdk';
 
 import { GraphRequestError, type GraphDeltaUser, type TeamsGraphResolver } from './teamsGraphResolver.js';
+import { logPlatformError, platformErrorStatus, platformErrorText } from './teamsPlatformErrorText.js';
 
 /**
  * ADR-0300 (idaria#2335) — the tenant's directory of people for the kernel.
@@ -38,13 +39,15 @@ export function createTeamsDirectorySource(opts: {
       } catch (err) {
         const status = err instanceof GraphRequestError ? err.status : undefined;
         if (status === 410) return { outcome: 'resync' };
-        const message = err instanceof Error ? err.message : String(err);
-        if (status === 401 || status === 403) {
-          opts.log(
-            `[teams] directory sync unavailable (graph ${String(status)}) — grant the User.Read.All application permission (admin consent)`,
-          );
-        }
-        return { outcome: 'unavailable', message };
+        // Graph's own words go to the log only (ADR 0406, #104).
+        const code = status === 401 || status === 403 ? 'directory_forbidden' : 'directory_read_failed';
+        logPlatformError(
+          code,
+          code.endsWith('_forbidden') ? 'directory sync — grant the User.Read.All application permission (admin consent)' : 'directory sync',
+          err,
+          opts.log,
+        );
+        return { outcome: 'unavailable', message: platformErrorText(code, platformErrorStatus(err)) };
       }
     },
   };

@@ -141,6 +141,14 @@ import {
   routineActionFailedText,
   TURN_FAILED_TEXT,
 } from './teamsUserErrorText.js';
+import {
+  buildTurnErrorCard,
+  degradedTurnOf,
+  sendTurnErrorNotice,
+  turnFailedText,
+  turnFailureOf,
+  turnIncompleteMarker,
+} from './teamsTurnError.js';
 import { readSideChannelData, sideChannelLength, type SideChannelTable } from './teamsSideChannelData.js';
 import type { TeamsRosterProvider } from './teamsRoster.js';
 import type { TeamsConversationObserver } from './teamsConversationObserver.js';
@@ -2393,6 +2401,8 @@ export class TeamsBot extends TeamsActivityHandler {
         const nameLine = isSystemNotice
           ? undefined
           : this.nameLineFor(input.sessionScope, result.speaker, isNativeIdentity);
+        // idaria ADR-0404 — absent on an ordinary answer and on older kernels.
+        const degraded = degradedTurnOf(result);
         // Delivery of the answer: through the live turn, or, when the work
         // outlived the reply window, as a follow-up on a proactive
         // continuation of the same conversation (spec 2042 §6 criterion 10,
@@ -2406,6 +2416,24 @@ export class TeamsBot extends TeamsActivityHandler {
             if (recallCard) {
               await target.sendActivity(MessageFactory.attachment(recallCard));
             }
+          }
+          // idaria ADR-0404 — a degraded turn: a tool committed, then the turn
+          // threw. `answerText` is the kernel's notice; it goes out with the
+          // collapsed details (tools that already ran, reference), not as an
+          // answer card with follow-ups or memory buttons.
+          if (degraded) {
+            const card = buildTurnErrorCard(nameLine ? `${nameLine}\n\n${answerText}` : answerText, {
+              locale: errorTextLocale(input.userMessage, context.activity.locale),
+              at: new Date(),
+              committedTools: degraded.committedTools,
+              ...(degraded.correlationId ? { correlationId: degraded.correlationId } : {}),
+            });
+            // The registry refused the details (a kernel whose SDK lacks
+            // them): the notice alone, still never as an answer card.
+            await target.sendActivity(
+              card ? MessageFactory.attachment(card) : nameLine ? `${nameLine}\n\n${answerText}` : answerText,
+            );
+            return;
           }
           await sendAnswer(target, result, answerText, {
             rosterProvider,
@@ -2471,7 +2499,9 @@ export class TeamsBot extends TeamsActivityHandler {
             userMessage: input.userMessage,
             // Stripped variant — the disclosure sentence is channel chrome,
             // not conversation content, and would pollute the verbatim tail.
-            assistantAnswer: answerText,
+            // A degraded turn keeps the kernel's language-free marker instead
+            // of its notice: the next turn reads the tools as already run.
+            assistantAnswer: degraded ? turnIncompleteMarker(degraded) : answerText,
             at: Date.now(),
           });
         }
@@ -2482,16 +2512,28 @@ export class TeamsBot extends TeamsActivityHandler {
         );
       } catch (err) {
         // #1 — the failure's own text (provider errors, ids, URLs) stays in
-        // the log. The person gets a fixed sentence: the channel cannot tell
-        // whether the turn had already changed something, so it says the
-        // state is unconfirmed instead of asking to simply try again.
+        // the log. The person gets a fixed sentence. A kernel with idaria
+        // ADR-0404 brands the failure: then no action of the request was
+        // completed, and the notice says so with the stage and the
+        // reference. Without the brand (an older kernel, a failure outside
+        // the turn) the channel cannot tell whether something already
+        // changed, so it says the state is unconfirmed.
+        const failure = turnFailureOf(err);
         console.error(
-          `[teams] orchestrator failure conv=${input.conversationId} activity=${context.activity.id ?? '-'}:`,
+          `[teams] orchestrator failure conv=${input.conversationId} activity=${context.activity.id ?? '-'}${failure?.correlationId ? ` correlationId=${failure.correlationId}` : ''}:`,
           errorForLog(err),
         );
-        await context.sendActivity(
-          TURN_FAILED_TEXT[errorTextLocale(input.userMessage, context.activity.locale)],
-        );
+        const errLocale = errorTextLocale(input.userMessage, context.activity.locale);
+        if (failure) {
+          await sendTurnErrorNotice(context, turnFailedText(failure, errLocale), {
+            locale: errLocale,
+            at: new Date(),
+            stage: failure.stage,
+            ...(failure.correlationId ? { correlationId: failure.correlationId } : {}),
+          });
+        } else {
+          await context.sendActivity(TURN_FAILED_TEXT[errLocale]);
+        }
       }
     };
 

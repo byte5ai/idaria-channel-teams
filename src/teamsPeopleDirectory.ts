@@ -5,6 +5,7 @@ import type {
 } from '@idaria/channel-sdk';
 
 import type { TeamsGraphResolver, GraphUser } from './teamsGraphResolver.js';
+import { logPlatformError, platformErrorStatus, platformErrorText } from './teamsPlatformErrorText.js';
 
 /**
  * Teams people directory — the kernel's `PeopleDirectoryProvider` for
@@ -43,15 +44,21 @@ export function createTeamsPeopleDirectoryProvider(opts: {
           partial: result.truncated,
         };
       } catch (err) {
-        const status = (err as { status?: unknown }).status;
-        const message = err instanceof Error ? err.message : String(err);
-        if (status === 401 || status === 403) {
-          opts.log(
-            `[teams] people directory unavailable (graph ${String(status)}) — grant the User.Read.All application permission (admin consent) to resolve people by name`,
-          );
-          return { outcome: 'unavailable', code: 'not_configured', message };
-        }
-        return { outcome: 'unavailable', code: 'source_error', message };
+        // Graph's own words go to the log only (ADR 0406, #104).
+        const status = platformErrorStatus(err);
+        const forbidden = status === 401 || status === 403;
+        const code = forbidden ? 'people_search_forbidden' : 'people_search_failed';
+        logPlatformError(
+          code,
+          code.endsWith('_forbidden') ? 'people search — grant the User.Read.All application permission (admin consent)' : 'people search',
+          err,
+          opts.log,
+        );
+        return {
+          outcome: 'unavailable',
+          code: forbidden ? 'not_configured' : 'source_error',
+          message: platformErrorText(code, status),
+        };
       }
     },
   };

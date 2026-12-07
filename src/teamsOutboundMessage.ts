@@ -7,6 +7,7 @@ import type { Activity } from 'botbuilder';
 import type { FacilitatorDeliveryOutcome, TargetedMention, TargetedPoll } from './kernel-types.js';
 import { aiLabelEntity } from './teamsCard.js';
 import type { MentionEntity } from './teamsMentions.js';
+import { platformErrorText } from './teamsPlatformErrorText.js';
 import { buildPollCard, buildPollText, validatePollInput, type BuildPollCardInput } from './teamsPollCard.js';
 
 const HTTP_FORBIDDEN = 403;
@@ -212,28 +213,30 @@ export function classifyDirectSendError(
   botLabel: string,
 ): Extract<FacilitatorDeliveryOutcome, { outcome: 'unreachable' }> {
   const status = connectorStatus(err);
+  // The platform's text decides the class here and goes nowhere else: the
+  // messages below are this plugin's own (ADR 0406, #104); the caller logs
+  // the original.
   const haystack = errorHaystack(err);
-  const detail = err instanceof Error ? err.message : String(err);
   if (status === HTTP_FORBIDDEN && BLOCKED_MARKERS.some((marker) => haystack.includes(marker))) {
     return {
       outcome: 'unreachable',
       code: 'blocked',
-      message: `the user blocked '${botLabel}' or removed its app; Teams refuses direct messages from it (${detail})`,
+      message: `the user blocked '${botLabel}' or removed its app; Teams refuses direct messages from it`,
     };
   }
   if (status === HTTP_FORBIDDEN && NOT_INSTALLED_MARKERS.some((marker) => haystack.includes(marker))) {
     return {
       outcome: 'unreachable',
       code: 'app_not_installed',
-      message: `the app of '${botLabel}' is not installed for this user, so a first direct message is not possible. It counts as installed when the user added it personally or is a member of a team that has it; sharing a group chat with it is not enough (${detail})`,
+      message: `the app of '${botLabel}' is not installed for this user, so a first direct message is not possible. It counts as installed when the user added it personally or is a member of a team that has it; sharing a group chat with it is not enough`,
     };
   }
   if (status === HTTP_NOT_FOUND) {
     return {
       outcome: 'unreachable',
       code: 'user_not_found',
-      message: `Teams does not know this user or conversation for '${botLabel}' (${detail})`,
+      message: `Teams does not know this user or conversation for '${botLabel}'`,
     };
   }
-  return { outcome: 'unreachable', code: 'channel_error', message: detail };
+  return { outcome: 'unreachable', code: 'channel_error', message: platformErrorText('direct_send_failed', status) };
 }

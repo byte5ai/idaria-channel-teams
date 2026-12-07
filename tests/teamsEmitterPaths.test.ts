@@ -21,7 +21,12 @@ const EXPECTED_SITES: Readonly<Record<string, number>> = {
   // The rest are the channel's own notices (no agent, retired button,
   // approval acknowledgement, failure line): speaker `system` by origin.
   // idaria#2312: the MCP Connect card is a sidecar of the answer, in the same reply as the slot and consent cards.
-  'teamsBot.ts': 26,
+  // idaria ADR-0404: a degraded answer goes out as the turn-error card under
+  // the agent's bot, with its name line where one is due.
+  'teamsBot.ts': 27,
+  // idaria ADR-0404: the notice of a failed turn (card or text), the
+  // channel's own failure line: speaker `system` by origin.
+  'teamsTurnError.ts': 2,
   'teamsPace.ts': 2,
   // The kernel's seams: posts as an agent's own bot or the shared bot,
   // stamped by the kernel (`TargetedMessage.speaker`).

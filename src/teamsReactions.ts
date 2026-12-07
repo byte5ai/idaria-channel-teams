@@ -20,6 +20,7 @@
 import type { TurnContext } from 'botbuilder';
 
 import type { ConversationReaction } from './kernel-types.js';
+import { platformErrorText } from './teamsPlatformErrorText.js';
 import { isAllowedProactiveServiceUrl } from './teamsServiceUrl.js';
 
 /** The Teams reaction id of each kernel reaction: `like` is the thumbs-up. */
@@ -37,12 +38,18 @@ export type TeamsReactionFetch = (
  *  must not hold the proactive turn (and the facilitator) for minutes. */
 export const TEAMS_REACTION_TIMEOUT_MS = 10_000;
 
-/** A failed reaction request. `statusCode` lets `retryTransient` retry a 429. */
+/**
+ * A failed reaction request. `statusCode` lets `retryTransient` retry a 429.
+ * `message` is always written by this plugin and may go to the kernel;
+ * what the platform said is in `platformDetail`, for the server log only
+ * (ADR 0406, #104).
+ */
 export class TeamsReactionError extends Error {
   constructor(
     message: string,
     readonly code: 'channel_error' | 'not_permitted',
     readonly statusCode?: number,
+    readonly platformDetail?: string,
   ) {
     super(message);
     this.name = 'TeamsReactionError';
@@ -78,17 +85,18 @@ async function signedHeaders(credentials: TurnCredentials): Promise<Record<strin
   return headers;
 }
 
-/** "403 Forbidden: <code>: <message>" from the service's error body. */
-async function platformErrorMessage(response: { status: number; text(): Promise<string> }): Promise<string> {
+/** "<code>: <message>" from the service's error body, for the server log
+ *  only: it is the platform's text and never goes upward. */
+async function platformErrorDetail(response: { status: number; text(): Promise<string> }): Promise<string> {
   const body = await response.text().catch(() => '');
   try {
     const error = (JSON.parse(body) as { error?: { code?: unknown; message?: unknown } }).error;
     const parts = [error?.code, error?.message].filter((part): part is string => typeof part === 'string' && part.length > 0);
-    if (parts.length > 0) return `Bot Connector answered ${response.status}: ${parts.join(': ')}`;
+    if (parts.length > 0) return parts.join(': ');
   } catch {
     // Not JSON: the raw body below.
   }
-  return `Bot Connector answered ${response.status}${body ? `: ${body.slice(0, 300)}` : ''}`;
+  return body.slice(0, 300);
 }
 
 /**
@@ -121,6 +129,11 @@ export async function putTeamsReaction(
   const url = teamsReactionUrl(serviceUrl, request.conversationId, request.messageId, request.reactionType);
   const response = await fetchImpl(url, { method: 'PUT', headers: await signedHeaders(credentials), signal: AbortSignal.timeout(TEAMS_REACTION_TIMEOUT_MS) });
   if (!response.ok) {
-    throw new TeamsReactionError(await platformErrorMessage(response), 'channel_error', response.status);
+    throw new TeamsReactionError(
+      platformErrorText('reaction_failed', response.status),
+      'channel_error',
+      response.status,
+      await platformErrorDetail(response),
+    );
   }
 }
