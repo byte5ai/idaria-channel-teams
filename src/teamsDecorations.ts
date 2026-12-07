@@ -24,6 +24,8 @@ export const TEAMS_DECORATION_IDS = Object.freeze({
   consentCard: 'consent_card',
   routineList: 'routine_list',
   facilitationPoll: 'facilitation_poll',
+  // idaria ADR-0404 — the collapsed details under a failed or incomplete turn.
+  turnErrorDetails: 'turn_error_details',
 } as const);
 
 export type TeamsDecorationId = (typeof TEAMS_DECORATION_IDS)[keyof typeof TEAMS_DECORATION_IDS];

@@ -9,10 +9,14 @@
  *    person gets a fixed sentence from this module, nothing interpolated from
  *    the error.
  *  - **No blanket "try again".** The channel cannot tell whether the failed
- *    work had already changed something (the kernel's `chat()` reports neither
- *    the committed tools nor a correlation id to the channel), and repeating a
+ *    work had already changed something (an older kernel's `chat()` reports
+ *    neither the committed tools nor a correlation id to the channel), and repeating a
  *    change can duplicate it. So every text says the state is unconfirmed and
- *    asks the person to check it before repeating.
+ *    asks the person to check it before repeating. A kernel with idaria
+ *    ADR-0404 says more (a branded failure means nothing was completed, a
+ *    degraded answer names what ran): those notices live in
+ *    `teamsTurnError.ts`; the texts here stay the fallback for every failure
+ *    without the brand.
  *
  * German and English, in the language the person wrote in where there is a
  * text, else the language of their Teams client; German otherwise, as the

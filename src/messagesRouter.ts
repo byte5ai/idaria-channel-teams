@@ -18,7 +18,8 @@ import { findTeamsBotBySlug, parseTeamsBotKey, teamsBotLogLabel } from './teamsB
 import { normalizeTeamsBotAppId } from './teamsConversationRefStore.js';
 import { isAllowedProactiveServiceUrl } from './teamsServiceUrl.js';
 import { runGuardedTurn } from './teamsInboundGuard.js';
-import { errorForLog, teamsTurnErrorText } from './teamsUserErrorText.js';
+import { errorForLog, errorTextLocale, teamsTurnErrorText } from './teamsUserErrorText.js';
+import { sendTurnErrorNotice, turnFailedText, turnFailureOf } from './teamsTurnError.js';
 
 /**
  * #860 W0a — multi-bot: one Bot-Framework credential set per bot. Each
@@ -202,11 +203,27 @@ export async function teamsOnTurnError(
   context: Pick<TurnContext, 'activity' | 'sendActivity'>,
   error: unknown,
 ): Promise<void> {
+  // idaria ADR-0404 — a branded turn failure that reached the adapter gets
+  // the same notice as in the bot (stage, reference); anything else the
+  // unconfirmed-state text.
+  const failure = turnFailureOf(error);
   console.error(
-    `[teams] onTurnError conv=${context.activity.conversation?.id ?? '-'} activity=${context.activity.id ?? '-'}:`,
+    `[teams] onTurnError conv=${context.activity.conversation?.id ?? '-'} activity=${context.activity.id ?? '-'}${failure?.correlationId ? ` correlationId=${failure.correlationId}` : ''}:`,
     errorForLog(error),
   );
   try {
+    if (failure) {
+      const text = typeof context.activity.text === 'string' ? context.activity.text : undefined;
+      const locale = typeof context.activity.locale === 'string' ? context.activity.locale : undefined;
+      const errLocale = errorTextLocale(text, locale);
+      await sendTurnErrorNotice(context, turnFailedText(failure, errLocale), {
+        locale: errLocale,
+        at: new Date(),
+        stage: failure.stage,
+        ...(failure.correlationId ? { correlationId: failure.correlationId } : {}),
+      });
+      return;
+    }
     await context.sendActivity(teamsTurnErrorText(context.activity));
   } catch (sendErr) {
     console.error('[teams] onTurnError: could not send error activity:', errorForLog(sendErr));
