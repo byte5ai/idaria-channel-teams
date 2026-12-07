@@ -24,9 +24,6 @@
   "peerDependencies": {
     "@anthropic-ai/sdk": "^1.12.0",
     "@idaria/channel-sdk": "*",
-    "@idaria/diagrams": "*",
-    "@idaria/integration-microsoft365": "*",
-    "@idaria/orchestrator": "*",
     "@idaria/plugin-api": "*",
     "@idaria/plugin-ui-helpers": "*",
     "botbuilder": "^4.23.3",
@@ -43,10 +40,9 @@
     "express": "^5.0.0",
     "pg": "^8.13.0",
     "esbuild": "^0.24.0",
-    "@idaria/plugin-api": "file:../odoo-bot/middleware/packages/plugin-api",
-    "@idaria/channel-sdk": "file:../odoo-bot/middleware/packages/harness-channel-sdk",
-    "@idaria/diagrams": "file:../odoo-bot/middleware/packages/harness-diagrams",
-    "@idaria/plugin-ui-helpers": "file:../odoo-bot/middleware/packages/harness-ui-helpers"
+    "@idaria/plugin-api": "1.121.0",
+    "@idaria/channel-sdk": "0.3.28",
+    "@idaria/plugin-ui-helpers": "0.2.0"
   },
   "engines": {
     "node": ">=20"
