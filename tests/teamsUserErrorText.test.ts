@@ -8,6 +8,7 @@ import { TeamsBot } from '../src/teamsBot.js';
 import { APPROVAL_VALUE_TYPE } from '../src/teamsCard.js';
 import {
   APPROVAL_FAILED_TEXT,
+  errorForLog,
   errorTextLocale,
   routineActionFailedText,
   TURN_FAILED_TEXT,
@@ -82,6 +83,12 @@ describe('error texts (#1)', () => {
     }
   });
 
+  it('a failed trigger asks to check whether the routine already ran', () => {
+    assert.match(routineActionFailedText('trigger_now', 'de'), /schon gelaufen/);
+    assert.match(routineActionFailedText('trigger_now', 'en'), /already run/);
+    assert.doesNotMatch(routineActionFailedText('trigger_now', 'de'), /Änderung/);
+  });
+
   it('follow the language of the message, then the client, then German', () => {
     assert.equal(errorTextLocale('can you please check the report for me', 'de-DE'), 'en');
     assert.equal(errorTextLocale('kannst du bitte den Bericht für mich prüfen', 'en-US'), 'de');
@@ -127,6 +134,25 @@ describe('a failing agent turn (#1)', () => {
     await sim.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'can you please create a routine for me', mention: true }));
 
     assert.deepEqual(texts(sim.sent as unknown[]), [TURN_FAILED_TEXT.en]);
+  });
+});
+
+describe('errorForLog (#1)', () => {
+  it('keeps the cause chain and diagnostic fields, never request config or headers', () => {
+    const err = Object.assign(new Error('outer', { cause: new Error('inner cause') }), {
+      statusCode: 503,
+      config: { headers: { Authorization: 'Bearer s3cr3t' } },
+    });
+    const logged = errorForLog(err);
+    assert.match(logged, /outer/);
+    assert.match(logged, /caused by: Error: inner cause/);
+    assert.match(logged, /statusCode=503/);
+    assert.ok(!logged.includes('s3cr3t'));
+  });
+
+  it('logs a thrown non-Error object by its message and diagnostic fields', () => {
+    assert.equal(errorForLog({ code: 'E_X', message: 'bad' }), 'non-Error thrown: bad [code=E_X]');
+    assert.equal(errorForLog('plain'), 'plain');
   });
 });
 

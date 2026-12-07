@@ -164,8 +164,6 @@ function isAgentCommandText(text: string): boolean {
   return parseAgentCommand(text) !== undefined;
 }
 
-/** The notice language the management layer knows (`de`, `en`) from Teams' `activity.locale` (`de-DE`). */
-const noticeLocale = clientLocale;
 
 /**
  * Member-scoped memory — how old a cached roster may be when the kernel reads
@@ -1101,7 +1099,7 @@ export class TeamsBot extends TeamsActivityHandler {
     let identityBotKey: string | undefined;
     try {
       const principal = await this.senderPrincipal(context);
-      const locale = noticeLocale(activity.locale);
+      const locale = clientLocale(activity.locale);
       const roomScopeId = teamsCoInviteHints(activity).scopeId;
       const picked = pickTurnDecision({
         ...(conversationId ? { conversationId } : {}),
@@ -2297,7 +2295,7 @@ export class TeamsBot extends TeamsActivityHandler {
         // The acknowledgement speaks the language the person wrote in, as the
         // answer will (ADR-0220); Teams' locale is only the client's language.
         const locale =
-          teamsMessageLocale(input.userMessage) ?? noticeLocale(context.activity.locale);
+          teamsMessageLocale(input.userMessage) ?? clientLocale(context.activity.locale);
         // Pace (spec 2042 §5.8): typing from the start of the work, renewed;
         // ONE short acknowledgement when it clearly takes longer than a normal
         // answer, under the speaker of the agent (its bot, or with its name

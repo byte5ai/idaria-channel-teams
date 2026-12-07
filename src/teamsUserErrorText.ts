@@ -48,14 +48,22 @@ const ROUTINE_ACTION_FAILED_TEXT: Readonly<Record<TeamsErrorLocale, Readonly<Rec
     }),
   });
 
-const ROUTINE_UNCONFIRMED: Readonly<Record<TeamsErrorLocale, string>> = Object.freeze({
-  de: 'Ob die Änderung trotzdem wirksam ist, ist nicht bestätigt. Bitte prüfe die Routine, bevor du es noch einmal versuchst.',
-  en: 'Whether the change took effect anyway is unconfirmed. Please check the routine before you try again.',
-});
+const ROUTINE_UNCONFIRMED: Readonly<Record<TeamsErrorLocale, Readonly<Record<'change' | 'run', string>>>> =
+  Object.freeze({
+    de: Object.freeze({
+      change: 'Ob die Änderung trotzdem wirksam ist, ist nicht bestätigt. Bitte prüfe die Routine, bevor du es noch einmal versuchst.',
+      run: 'Ob sie trotzdem gestartet wurde, ist nicht bestätigt. Bitte prüfe, ob die Routine schon gelaufen ist, bevor du sie noch einmal auslöst.',
+    }),
+    en: Object.freeze({
+      change: 'Whether the change took effect anyway is unconfirmed. Please check the routine before you try again.',
+      run: 'Whether it started anyway is unconfirmed. Please check whether the routine has already run before you trigger it again.',
+    }),
+  });
 
 /** A routine card button (pause, resume, trigger, delete) failed. */
 export function routineActionFailedText(action: RoutineCardAction, locale: TeamsErrorLocale): string {
-  return `${ROUTINE_ACTION_FAILED_TEXT[locale][action]} ${ROUTINE_UNCONFIRMED[locale]}`;
+  const unconfirmed = ROUTINE_UNCONFIRMED[locale][action === 'trigger_now' ? 'run' : 'change'];
+  return `${ROUTINE_ACTION_FAILED_TEXT[locale][action]} ${unconfirmed}`;
 }
 
 /** An approve/reject click on an approval card failed. */
@@ -91,11 +99,44 @@ export function teamsTurnErrorText(activity: { readonly text?: unknown; readonly
   return TURN_FAILED_TEXT[errorTextLocale(text, locale)];
 }
 
+/** How many nested `cause`s of a failure are logged. */
+const LOG_CAUSE_DEPTH = 4;
+
 /**
- * The failure as one line for the server log, with the stack where there is
- * one. This is where the detail goes that the person no longer sees.
+ * Diagnostic fields of a failure that are logged when they hold a primitive
+ * (a status, a code, a request id). An allow-list on purpose: HTTP client
+ * errors also carry `config`, `request` and `headers`, which can hold a
+ * bearer token, so the whole object is never printed.
  */
-export function errorForLog(err: unknown): string {
-  if (err instanceof Error) return err.stack ?? `${err.name}: ${err.message}`;
+const LOG_FIELDS = ['name', 'code', 'status', 'statusCode', 'requestId', 'request_id', 'type'] as const;
+
+function primitiveFields(value: object): string {
+  const record = value as Record<string, unknown>;
+  const parts = LOG_FIELDS.flatMap((key) => {
+    const field = record[key];
+    return typeof field === 'string' || typeof field === 'number' || typeof field === 'boolean'
+      ? [`${key}=${String(field)}`]
+      : [];
+  });
+  return parts.length > 0 ? ` [${parts.join(' ')}]` : '';
+}
+
+/**
+ * The failure for the server log: the stack (or message), the allow-listed
+ * diagnostic fields and the `cause` chain. This is where the detail goes that
+ * the person no longer sees.
+ */
+export function errorForLog(err: unknown, depth = 0): string {
+  if (err instanceof Error) {
+    const own = `${err.stack ?? `${err.name}: ${err.message}`}${primitiveFields(err)}`;
+    const cause = (err as { cause?: unknown }).cause;
+    return cause !== undefined && depth < LOG_CAUSE_DEPTH
+      ? `${own}\n  caused by: ${errorForLog(cause, depth + 1)}`
+      : own;
+  }
+  if (typeof err === 'object' && err !== null) {
+    const message = (err as { message?: unknown }).message;
+    return `non-Error thrown${typeof message === 'string' ? `: ${message}` : ''}${primitiveFields(err)}`;
+  }
   return String(err);
 }
