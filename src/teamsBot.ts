@@ -11,6 +11,7 @@ import {
   type TaskModuleRequest,
   type TaskModuleResponse,
 } from 'botbuilder';
+import { stripAttachmentHint } from './attachmentHint.js';
 import {
   buildMcpConnectCard,
   connectBaseUrl,
@@ -1531,9 +1532,11 @@ export class TeamsBot extends TeamsActivityHandler {
     // command typed into a running conversation must not be read as a break.
     if (this.topicDetector && priorTurns.length > 0 && !isAgentCommandText(userMessage)) {
       try {
+        // idaria ADR 0433 — the detector's embedding and classifier get the
+        // person's text, never the attachment hint (file names, keys, links).
         const verdict = await this.topicDetector.classify({
-          userMessage,
-          history: priorTurns,
+          userMessage: rawUserMessage || '(keine Texteingabe — nur eine Datei)',
+          history: priorTurns.map((turn) => ({ ...turn, userMessage: stripAttachmentHint(turn.userMessage) })),
         });
         // stderr so Fly's log aggregator doesn't silently drop it — this is
         // the only signal that tells us which branch fired per turn, and we
@@ -1552,18 +1555,23 @@ export class TeamsBot extends TeamsActivityHandler {
         } else if (verdict.decision === 'ask') {
           const lastTurn = priorTurns.at(-1);
           const summary = lastTurn
-            ? `Deine letzte Frage: "${truncate(lastTurn.userMessage, 180)}"`
+            ? `Deine letzte Frage: "${truncate(stripAttachmentHint(lastTurn.userMessage), 180)}"`
             : 'Der vorherige Chat-Kontext liegt vor.';
-          await sendTopicAsk(context, summary, userMessage);
+          // idaria ADR 0433 — the card (visible to the chat's members, and
+          // client-controlled on its way back) carries the person's text, not
+          // the attachment hint; the click rebuilds the hint from the
+          // server-side pending entry.
+          const askedText = stripAttachmentHint(userMessage);
+          await sendTopicAsk(context, summary, askedText);
           const pendingUploads = toStoredTurnAttachments(persistedAttachments);
           this.history.markPending(sessionScope, {
-            userMessage,
+            userMessage: askedText,
             askedAt: Date.now(),
             // idaria#2304 — the click starts the turn these files belong to.
             ...(pendingUploads.length > 0 ? { storedAttachments: pendingUploads } : {}),
           });
           console.error(
-            `[topic] asked user conv=${conversationId} msg="${truncate(userMessage, 60)}"`,
+            `[topic] asked user conv=${conversationId} msg="${truncate(askedText, 60)}"`,
           );
           return;
         }
@@ -1599,7 +1607,9 @@ export class TeamsBot extends TeamsActivityHandler {
         activityId: context.activity.id ?? null, // idempotency key — Bot Framework redelivers on 5xx/timeout
         userId: userId ?? null,
         userName: from?.name ?? null,
-        text: userMessage,
+        // idaria ADR 0433 — the person's text, without the attachment hint:
+        // a workflow's run context is no place for file names, keys or links.
+        text: rawUserMessage,
         mentioned,
         // WHICH BOT THE PERSON ADDRESSED — the same `28:<appId>` key routing
         // resolves an Agent from (`activity.recipient.id`).
@@ -1802,7 +1812,7 @@ export class TeamsBot extends TeamsActivityHandler {
    * announce.
    */
   private buildAttachmentHint(
-    persisted: readonly PersistedAttachment[],
+    persisted: readonly Pick<PersistedAttachment, 'fileName' | 'contentType' | 'sizeBytes' | 'storageKey' | 'signedUrl'>[],
   ): string {
     if (persisted.length === 0) return '';
     const lines: string[] = [
@@ -1910,12 +1920,23 @@ export class TeamsBot extends TeamsActivityHandler {
     // idaria#2304 (ADR-0178) — the uploads of the asked message come from the
     // server-side pending entry, and only when the card names that very
     // message: the card payload is client-controlled and never states keys.
-    const storedAttachments = topicDecisionUploads(pending, decision.originalMessage);
+    // A card posted before 0.57 still carries the hint: compare and send the
+    // person's text only, so the hint is never doubled.
+    const originalMessage = stripAttachmentHint(decision.originalMessage);
+    const storedAttachments = topicDecisionUploads(
+      pending ? { ...pending, userMessage: stripAttachmentHint(pending.userMessage) } : undefined,
+      originalMessage,
+    );
+    // idaria ADR 0433 — the hint is rebuilt here from the pending entry, never
+    // taken from the card.
+    const hint = storedAttachments
+      ? this.buildAttachmentHint(storedAttachments.map((a) => ({ ...a, sizeBytes: a.sizeBytes ?? 0 })))
+      : '';
     await this.runOrchestratorTurnDetached(context, {
       conversationId,
       sessionScope,
       userId,
-      userMessage: decision.originalMessage,
+      userMessage: `${originalMessage}${hint}`,
       priorTurns,
       ...(storedAttachments ? { storedAttachments } : {}),
     });
