@@ -437,7 +437,7 @@ describe('#860 W0a — release artifact ships the appPackage template', () => {
       recursive: true,
       filter: (src) => !['node_modules', 'dist', 'out', '.test-build', '.git'].includes(basename(src)),
     });
-    symlinkSync(join(pkgRoot, 'node_modules'), join(packRoot, 'node_modules'), 'dir');
+    symlinkSync(join(pkgRoot, 'node_modules'), join(packRoot, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
   });
   after(() => {
     if (packRoot !== pkgRoot) rmSync(packRoot, { recursive: true, force: true });
