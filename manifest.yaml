@@ -3,7 +3,7 @@ schema_version: "1"
 identity:
   id: "@idaria/channel-teams"
   name: "Microsoft Teams Channel"
-  version: "0.56.0"
+  version: "0.57.0"
   kind: "channel"
   domain: "channel.teams"
   description: "Microsoft Teams als Kanal für idaria. Bot-Framework-Adapter, Adaptive-Card-Rendering, Roster + Mention-Resolution, Attachment-Persistenz mit HMAC-signiertem Proxy. Konsumiert den geteilten Graph-Client aus `@idaria/integration-microsoft365` für Attachment-Downloads + Roster-Lookups."
@@ -18,11 +18,16 @@ identity:
 
 compat:
   # Lower bound = exact @idaria/plugin-api devDependency (ADR 0405 §8).
-  # 1.121.0 is the first plugin-api with `TigrisStore` and `isNotFound`, which
-  # this plugin now imports from there instead of `@idaria/diagrams`; the
-  # first idaria core with it is v0.276.0. `npm run package` refuses to build
-  # when this bound and the devDependency differ.
-  # (History of the earlier bounds. Placeholder floor: the plugin-api of the
+  # 1.137.0 is the first plugin-api that reads `permissions.sql.tables`
+  # (idaria ADR 0426, the person data declaration below); the contract test
+  # validates it with that version's `parseSqlTablesDeclaration`. The first
+  # idaria core with it is v0.305.0; an older host ignores the key.
+  # `npm run package` refuses to build when this bound and the devDependency
+  # differ.
+  # (History of the earlier bounds. Up to 0.56.x: 1.121.0, the first
+  # plugin-api with `TigrisStore` and `isNotFound`, which this plugin imports
+  # from there instead of `@idaria/diagrams` (idaria core v0.276.0).
+  # Placeholder floor: the plugin-api of the
   # S6 kernel (1.75.0 on landing, the parent session confirms the number
   # before publishing). It carries the
   # management layer's routing contract (spec 2042 §5.3, #2055) and the channel
@@ -35,7 +40,7 @@ compat:
   # colleague's answer through that agent's own bot (idaria ADR 0379) and this
   # plugin no longer renders one inside another agent's message. On an older
   # kernel the colleague's answer would be lost.)
-  core: ">=1.121.0 <2.0"
+  core: ">=1.137.0 <2.0"
   node: ">=20"
 
 lifecycle:
@@ -316,6 +321,30 @@ permissions:
   sql:
     migrations: "migrations"
     ledger: "plg_idaria_channel_teams_migrations"
+    # idaria ADR 0426 — the tables this plugin owns and what a user purge does
+    # with one person's rows in them. The kernel stores this list at
+    # activation and runs it itself, also after an uninstall.
+    #  - `teams_attachments` and `teams_conversation_refs` are NOT listed: they
+    #    are kernel tables this plugin uses, declared by the kernel itself
+    #    (`kernelPersonData.ts`); a manifest naming them is refused.
+    #  - `teams_meeting_states` holds no person data: a bot's view of a
+    #    meeting (meeting ref and flags).
+    #  - `teams_question_cards` and `teams_observed_conversations` are left
+    #    out ON PURPOSE. Both hold person data no key of ADR 0426 can reach:
+    #    an assignment card lists the participants as candidates inside the
+    #    `card` jsonb (`questions[].candidates[].id`, the AAD object id, with
+    #    the display name), a path with two array levels where `json_path`
+    #    allows one; a 1:1 conversation row holds the person's display name
+    #    (`peerName`, label) and a group row the members' display names, with
+    #    no id at all. `person: none` would claim there is nothing to erase.
+    #    Undeclared, the purge names both to the operator as data it cannot
+    #    reach (`plugin_data_undeclared`). Cards go 14 days after their close
+    #    (60 days without one), conversations 180 days after the last message.
+    tables:
+      - name: plg_idaria_channel_teams_migrations
+        person: none
+      - name: teams_meeting_states
+        person: none
   # US4 (Conductor Surface) — provisions `ctx.events`; a plugin may only emit an
   # event id it declared via an `event_emit` capability (see `capabilities` above).
   events:

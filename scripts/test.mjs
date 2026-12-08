@@ -54,6 +54,8 @@ await build({
     'botbuilder',
     // CJS with dynamic requires; the inbound-guard test runs a real server.
     'express',
+    // CJS with dynamic requires (the manifest contract test parses YAML).
+    'yaml',
   ],
 });
 
