@@ -1920,7 +1920,13 @@ export class TeamsBot extends TeamsActivityHandler {
     // idaria#2304 (ADR-0178) — the uploads of the asked message come from the
     // server-side pending entry, and only when the card names that very
     // message: the card payload is client-controlled and never states keys.
-    const storedAttachments = topicDecisionUploads(pending, decision.originalMessage);
+    // A card posted before 0.57 still carries the hint: compare and send the
+    // person's text only, so the hint is never doubled.
+    const originalMessage = stripAttachmentHint(decision.originalMessage);
+    const storedAttachments = topicDecisionUploads(
+      pending ? { ...pending, userMessage: stripAttachmentHint(pending.userMessage) } : undefined,
+      originalMessage,
+    );
     // idaria ADR 0433 — the hint is rebuilt here from the pending entry, never
     // taken from the card.
     const hint = storedAttachments
@@ -1930,7 +1936,7 @@ export class TeamsBot extends TeamsActivityHandler {
       conversationId,
       sessionScope,
       userId,
-      userMessage: `${decision.originalMessage}${hint}`,
+      userMessage: `${originalMessage}${hint}`,
       priorTurns,
       ...(storedAttachments ? { storedAttachments } : {}),
     });
