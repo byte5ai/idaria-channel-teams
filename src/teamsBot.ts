@@ -1557,16 +1557,21 @@ export class TeamsBot extends TeamsActivityHandler {
           const summary = lastTurn
             ? `Deine letzte Frage: "${truncate(stripAttachmentHint(lastTurn.userMessage), 180)}"`
             : 'Der vorherige Chat-Kontext liegt vor.';
-          await sendTopicAsk(context, summary, userMessage);
+          // idaria ADR 0433 — the card (visible to the chat's members, and
+          // client-controlled on its way back) carries the person's text, not
+          // the attachment hint; the click rebuilds the hint from the
+          // server-side pending entry.
+          const askedText = stripAttachmentHint(userMessage);
+          await sendTopicAsk(context, summary, askedText);
           const pendingUploads = toStoredTurnAttachments(persistedAttachments);
           this.history.markPending(sessionScope, {
-            userMessage,
+            userMessage: askedText,
             askedAt: Date.now(),
             // idaria#2304 — the click starts the turn these files belong to.
             ...(pendingUploads.length > 0 ? { storedAttachments: pendingUploads } : {}),
           });
           console.error(
-            `[topic] asked user conv=${conversationId} msg="${truncate(userMessage, 60)}"`,
+            `[topic] asked user conv=${conversationId} msg="${truncate(askedText, 60)}"`,
           );
           return;
         }
@@ -1807,7 +1812,7 @@ export class TeamsBot extends TeamsActivityHandler {
    * announce.
    */
   private buildAttachmentHint(
-    persisted: readonly PersistedAttachment[],
+    persisted: readonly Pick<PersistedAttachment, 'fileName' | 'contentType' | 'sizeBytes' | 'storageKey' | 'signedUrl'>[],
   ): string {
     if (persisted.length === 0) return '';
     const lines: string[] = [
@@ -1916,11 +1921,16 @@ export class TeamsBot extends TeamsActivityHandler {
     // server-side pending entry, and only when the card names that very
     // message: the card payload is client-controlled and never states keys.
     const storedAttachments = topicDecisionUploads(pending, decision.originalMessage);
+    // idaria ADR 0433 — the hint is rebuilt here from the pending entry, never
+    // taken from the card.
+    const hint = storedAttachments
+      ? this.buildAttachmentHint(storedAttachments.map((a) => ({ ...a, sizeBytes: a.sizeBytes ?? 0 })))
+      : '';
     await this.runOrchestratorTurnDetached(context, {
       conversationId,
       sessionScope,
       userId,
-      userMessage: decision.originalMessage,
+      userMessage: `${decision.originalMessage}${hint}`,
       priorTurns,
       ...(storedAttachments ? { storedAttachments } : {}),
     });

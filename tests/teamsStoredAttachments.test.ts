@@ -65,6 +65,13 @@ describe('topicDecisionUploads', () => {
     assert.deepEqual(topicDecisionUploads(pending, 'Transkribiere das'), [upload]);
   });
 
+  it('matches the card text, which carries no attachment hint (idaria ADR 0433)', () => {
+    // The pending entry and the card both hold the person's text; the hint
+    // is rebuilt server-side from these uploads when the click arrives.
+    assert.equal(topicDecisionUploads(pending, 'Transkribiere das\n---\n[attachments-info] …'), undefined);
+    assert.deepEqual(topicDecisionUploads(pending, 'Transkribiere das'), [upload]);
+  });
+
   it('hands nothing when the card names another message', () => {
     assert.equal(topicDecisionUploads(pending, 'etwas anderes'), undefined);
   });
