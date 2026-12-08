@@ -11,6 +11,7 @@ import {
   type TaskModuleRequest,
   type TaskModuleResponse,
 } from 'botbuilder';
+import { stripAttachmentHint } from './attachmentHint.js';
 import {
   buildMcpConnectCard,
   connectBaseUrl,
@@ -1531,9 +1532,11 @@ export class TeamsBot extends TeamsActivityHandler {
     // command typed into a running conversation must not be read as a break.
     if (this.topicDetector && priorTurns.length > 0 && !isAgentCommandText(userMessage)) {
       try {
+        // idaria ADR 0433 — the detector's embedding and classifier get the
+        // person's text, never the attachment hint (file names, keys, links).
         const verdict = await this.topicDetector.classify({
-          userMessage,
-          history: priorTurns,
+          userMessage: rawUserMessage || '(keine Texteingabe — nur eine Datei)',
+          history: priorTurns.map((turn) => ({ ...turn, userMessage: stripAttachmentHint(turn.userMessage) })),
         });
         // stderr so Fly's log aggregator doesn't silently drop it — this is
         // the only signal that tells us which branch fired per turn, and we
@@ -1552,7 +1555,7 @@ export class TeamsBot extends TeamsActivityHandler {
         } else if (verdict.decision === 'ask') {
           const lastTurn = priorTurns.at(-1);
           const summary = lastTurn
-            ? `Deine letzte Frage: "${truncate(lastTurn.userMessage, 180)}"`
+            ? `Deine letzte Frage: "${truncate(stripAttachmentHint(lastTurn.userMessage), 180)}"`
             : 'Der vorherige Chat-Kontext liegt vor.';
           await sendTopicAsk(context, summary, userMessage);
           const pendingUploads = toStoredTurnAttachments(persistedAttachments);
@@ -1599,7 +1602,9 @@ export class TeamsBot extends TeamsActivityHandler {
         activityId: context.activity.id ?? null, // idempotency key — Bot Framework redelivers on 5xx/timeout
         userId: userId ?? null,
         userName: from?.name ?? null,
-        text: userMessage,
+        // idaria ADR 0433 — the person's text, without the attachment hint:
+        // a workflow's run context is no place for file names, keys or links.
+        text: rawUserMessage,
         mentioned,
         // WHICH BOT THE PERSON ADDRESSED — the same `28:<appId>` key routing
         // resolves an Agent from (`activity.recipient.id`).
