@@ -1,9 +1,9 @@
-import { describe, it } from 'node:test';
+import { after, before, describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { readTeamsAppTemplateInfo, templateRevisionOfAppVersion } from '@idaria/channel-teams';
@@ -427,6 +427,22 @@ describe('#19 W0 — appPackage icons + README', () => {
  * version invariant its drift guard enforces.
  */
 describe('#860 W0a — release artifact ships the appPackage template', () => {
+  // build-zip empties dist/ and recompiles it (idaria-plugin-starter#15). The
+  // other test files import the built dist/ while they run in parallel, so the
+  // real packaging run happens in a copy of the package, never in pkgRoot.
+  let packRoot = pkgRoot;
+  before(() => {
+    packRoot = mkdtempSync(join(tmpdir(), 'teams-package-'));
+    cpSync(pkgRoot, packRoot, {
+      recursive: true,
+      filter: (src) => !['node_modules', 'dist', 'out', '.test-build', '.git'].includes(basename(src)),
+    });
+    symlinkSync(join(pkgRoot, 'node_modules'), join(packRoot, 'node_modules'), 'dir');
+  });
+  after(() => {
+    if (packRoot !== pkgRoot) rmSync(packRoot, { recursive: true, force: true });
+  });
+
   const pkgJson = JSON.parse(readFileSync(join(pkgRoot, 'package.json'), 'utf8')) as {
     name: string;
     version: string;
@@ -485,16 +501,16 @@ describe('#860 W0a — release artifact ships the appPackage template', () => {
 
   it('npm run package produces a flat artifact containing the template', () => {
     // Runs the real packaging script (which also exercises the drift guard).
-    // Requires `npm run build` first — same precondition as the whole suite.
-    const res = spawnSync(process.execPath, [join(pkgRoot, 'scripts', 'build-zip.mjs')], {
-      cwd: pkgRoot,
+    // It compiles dist/ itself, in a copy of the package (see packRoot).
+    const res = spawnSync(process.execPath, [join(packRoot, 'scripts', 'build-zip.mjs')], {
+      cwd: packRoot,
       encoding: 'utf8',
     });
     assert.equal(res.status, 0, `build-zip.mjs failed:\n${res.stdout}\n${res.stderr}`);
 
     const safeName = pkgJson.name.replace(/^@/, '').replace(/\//g, '-');
-    const stageDir = join(pkgRoot, 'out', `${safeName}-${pkgJson.version}-stage`);
-    const zipPath = join(pkgRoot, 'out', `${safeName}-${pkgJson.version}.zip`);
+    const stageDir = join(packRoot, 'out', `${safeName}-${pkgJson.version}-stage`);
+    const zipPath = join(packRoot, 'out', `${safeName}-${pkgJson.version}.zip`);
     assert.ok(existsSync(zipPath), `missing release ZIP: ${zipPath}`);
 
     // The stage dir mirrors the archive root (createFlatZip archives its
@@ -527,7 +543,7 @@ describe('#860 W0a — release artifact ships the appPackage template', () => {
   // test above, in the same suite, so the zip they read is the one just built.
   it('the built zip contains no entry the kernel ingest refuses', () => {
     const safeName = pkgJson.name.replace(/^@/, '').replace(/\//g, '-');
-    const entries = readZipEntries(join(pkgRoot, 'out', `${safeName}-${pkgJson.version}.zip`));
+    const entries = readZipEntries(join(packRoot, 'out', `${safeName}-${pkgJson.version}.zip`));
 
     assert.ok(entries.length > 50, `only ${String(entries.length)} entries read from the zip`);
     const refused = entries.flatMap((entry) => {
