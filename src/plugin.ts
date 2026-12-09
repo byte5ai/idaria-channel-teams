@@ -2,7 +2,6 @@ import type { Pool } from 'pg';
 
 import {
   CONDUCTOR_AWAIT_RESOLVER_V2_SERVICE_NAME,
-  isPluginServiceRefusal,
   ROUTINES_INTEGRATION_SERVICE_NAME,
   UI_ROUTE_CATALOG_SERVICE_NAME,
   type ConductorAwaitOutcome,
@@ -29,6 +28,7 @@ import {
 } from '@idaria/channel-sdk';
 
 import { resolveGraphPool } from './graphPoolAccess.js';
+import { attachmentKeyPrefixOf, registerChannelDirectory } from './kernelBoundServices.js';
 import { buildTeamsChannelKeyDirectory } from './channelKeyDirectory.js';
 import { TeamsConversationObserver } from './teamsConversationObserver.js';
 import { TeamsGraphResolver } from './teamsGraphResolver.js';
@@ -333,14 +333,12 @@ export async function activate(
     CHANNEL_DIRECTORY_REGISTRY_SERVICE_NAME,
   );
   if (channelDirectoryRegistry) {
-    try {
-      channelDirectoryRegistry.register(channelDirectory);
+    if (registerChannelDirectory(channelDirectoryRegistry, channelDirectory)) {
       core.log(
         'info',
         `channel-key directory contributed: teams · ${String(teamsBots.length)} bot catch-all row(s)`,
       );
-    } catch (err) {
-      if (!isPluginServiceRefusal(err)) throw err;
+    } else {
       core.log(
         'warn',
         "channel-key directory refused: the channel type 'teams' is held by another plugin — skipping /operator/channels contribution",
@@ -378,8 +376,7 @@ export async function activate(
   const diagramStore = ctx.services.get<TigrisStore>('tigrisStore');
   // The key space the kernel states for this plugin (ADR 0446), without its
   // trailing `/`; an older kernel states none and the configured prefix holds.
-  const attachmentKeyPrefix =
-    diagramStore?.keyPrefix?.replace(/\/+$/, '') || configuredKeyPrefix;
+  const attachmentKeyPrefix = attachmentKeyPrefixOf(diagramStore?.keyPrefix, configuredKeyPrefix);
   // idaria#838 — the pool needs the operator's `permissions.sql` grant (C7,
   // ADR-0050). Without it the kernel refuses the pool with a
   // SqlPermissionError; the channel then runs without a database (cards,
