@@ -78,17 +78,17 @@ describe('approval click (idaria ADR 0446)', () => {
     assert.match(sent[0]!, /Genehmigt/);
   });
 
-  it('falls back to the Teams id when the activity has no object id', async () => {
+  it('answers not_a_holder without calling the kernel when the activity has no object id', async () => {
     const calls: Responder[] = [];
     const bot = approvalBot(async (_id, responder) => {
       calls.push(responder);
-      return 'not_a_holder';
+      return 'resumed';
     }, []);
     const { context, sent } = click({ id: '29:anna' }, 'reject');
 
     await bot.run(context);
 
-    assert.deepEqual(calls, [{ kind: 'teams-aad', id: '29:anna' }]);
+    assert.deepEqual(calls, []);
     assert.match(sent[0]!, /nicht als freigebende Person hinterlegt/);
   });
 

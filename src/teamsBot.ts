@@ -1847,8 +1847,8 @@ export class TeamsBot extends TeamsActivityHandler {
 
   /**
    * Resolve a Conductor human-await from an approve/reject card click. Out-of-band (no orchestrator
-   * turn). idaria ADR 0446: the channel names who clicked as the Teams user (`from.aadObjectId`, else
-   * the Teams id); the kernel resolves the person through its directory or an account link and
+   * turn). idaria ADR 0446: the channel names who clicked as the Teams user (`from.aadObjectId`; a
+   * click without one is answered as `not_a_holder`); the kernel resolves the person through its directory or an account link and
    * decides whether they hold the await — the channel no longer looks up an address for it. Errors
    * surface a friendly message — a resolve failure must never throw out of the turn.
    */
@@ -1863,15 +1863,18 @@ export class TeamsBot extends TeamsActivityHandler {
       return;
     }
     const from = context.activity.from;
-    const userId =
-      from?.aadObjectId ?? (typeof from?.id === 'string' ? from.id : undefined);
-    if (!userId || userId.trim() === '') {
+    const approved = approval.decision === 'approve';
+    const namesNobody = !from || (typeof from.id !== 'string' && typeof from.aadObjectId !== 'string');
+    // `teams-aad` names an Entra object id; a click without one names nobody the kernel could resolve.
+    const userId = typeof from?.aadObjectId === 'string' ? from.aadObjectId.trim() : '';
+    if (userId === '') {
       await context.sendActivity(
-        'Ich konnte deine Identität für diese Freigabe nicht bestätigen — bitte versuche es gleich noch einmal.',
+        namesNobody
+          ? 'Ich konnte deine Identität für diese Freigabe nicht bestätigen — bitte versuche es gleich noch einmal.'
+          : approvalAckText('not_a_holder', approved),
       );
       return;
     }
-    const approved = approval.decision === 'approve';
     try {
       const outcome = await this.resolveConductorAwait(
         approval.awaitId,
