@@ -3,7 +3,7 @@ schema_version: "1"
 identity:
   id: "@idaria/channel-teams"
   name: "Microsoft Teams Channel"
-  version: "0.57.0"
+  version: "0.58.0"
   kind: "channel"
   domain: "channel.teams"
   description: "Microsoft Teams als Kanal für idaria. Bot-Framework-Adapter, Adaptive-Card-Rendering, Roster + Mention-Resolution, Attachment-Persistenz mit HMAC-signiertem Proxy. Konsumiert den geteilten Graph-Client aus `@idaria/integration-microsoft365` für Attachment-Downloads + Roster-Lookups."
@@ -18,7 +18,11 @@ identity:
 
 compat:
   # Lower bound = exact @idaria/plugin-api devDependency (ADR 0405 §8).
-  # 1.137.0 is the first plugin-api that reads `permissions.sql.tables`
+  # 1.139.0 is the first plugin-api with
+  # `conductorAwaitResolver@2` and the caller-bound service contracts of idaria
+  # ADR 0446; the same kernel no longer answers `conductorAwaitResolver@1`, so
+  # this version and that kernel ship together.
+  # (Before 0.58.0: 1.137.0, the first plugin-api that reads `permissions.sql.tables`
   # (idaria ADR 0426, the person data declaration below); the contract test
   # validates it with that version's `parseSqlTablesDeclaration`. The first
   # idaria core with it is v0.305.0; an older host ignores the key.
@@ -40,7 +44,7 @@ compat:
   # colleague's answer through that agent's own bot (idaria ADR 0379) and this
   # plugin no longer renders one inside another agent's message. On an older
   # kernel the colleague's answer would be lost.)
-  core: ">=1.137.0 <2.0"
+  core: ">=1.139.0 <2.0"
   node: ">=20"
 
 lifecycle:
@@ -271,7 +275,7 @@ setup:
     - key: "teams_attachment_key_prefix"
       type: "string"
       label: "Tigris-Key-Präfix für Attachments"
-      help: "Namespace-Präfix für persistierte Teams-Attachments im gemeinsamen Tigris-Bucket. Erlaubt Co-Existenz mit den Diagram-Renderings (`diagrams/`). Default 'teams-attachments'."
+      help: "Namespace-Präfix für persistierte Teams-Attachments im gemeinsamen Objektspeicher. Der Kernel bindet den Speicher dieses Plugins an genau dieses Präfix (idaria ADR 0446) und löscht Anhänge bei der Datenlöschung darunter, auch nach einer Deinstallation. Es darf nicht mit `plugins/`, `web-chat/`, `documents/` oder `default/` beginnen oder deren Präfix sein, sonst bleibt der Speicher gesperrt. Leer → TEAMS_ATTACHMENT_KEY_PREFIX, Default 'teams-attachments'. Eine Änderung macht vorhandene Anhänge unter dem alten Präfix für das Plugin unerreichbar."
       required: false
       default: "teams-attachments"
     - key: "teams_notify_team_id"
@@ -430,9 +434,11 @@ requires:
 #     /operator/channels contribution.
 #   - `channelResolver@1`          — per-turn Agent routing; absent means every
 #                                    turn goes to the default `chatAgent`.
-#   - `conductorAwaitResolver@1`   — in-process approve/reject of a Conductor
-#                                    await; absent means card clicks fall back
-#                                    to the HTTP path.
+#   - `conductorAwaitResolver@2`   — in-process approve/reject of a Conductor
+#                                    await (idaria ADR 0446: the plugin names
+#                                    the Teams user, the kernel the person);
+#                                    absent means a card click answers that
+#                                    the Conductor is not available.
 #   - `embeddingClient@1`          — passed through, currently unused.
 #   - `graphPool@1` + `tigrisStore@1` — both guarded by the same `if`; without
 #                                    either, attachment persistence is off.
@@ -459,7 +465,7 @@ requires:
 optional_requires:
   - "channelDirectoryRegistry@1"
   - "channelResolver@1"
-  - "conductorAwaitResolver@1"
+  - "conductorAwaitResolver@2"
   - "embeddingClient@1"
   - "graphPool@1"
   - "graphTenantId@1"
