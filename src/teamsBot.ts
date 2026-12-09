@@ -461,7 +461,8 @@ function approvalAckText(
     case 'already_resolved':
       return 'Diese Freigabe wurde bereits bearbeitet.';
     case 'not_a_holder':
-      return 'Du bist für diese Freigabe nicht berechtigt.';
+      // idaria ADR 0446 — also when idaria cannot match the Teams account to a person.
+      return 'Du bist für diese Freigabe nicht als freigebende Person hinterlegt, oder idaria kann dein Teams-Konto noch keiner Person zuordnen.';
   }
 }
 
@@ -643,12 +644,13 @@ export class TeamsBot extends TeamsActivityHandler {
     private readonly resolveEmailByAad?: (aadObjectId: string) => Promise<string | null>,
     /**
      * Resolves a Conductor human-await when the user clicks an approve/reject card button —
-     * in-process via the kernel's `conductorAwaitResolver` service (no HTTP). `responderId` is the
-     * user's email (matches the email-keyed await holder). Undefined when Conductor isn't wired.
+     * in-process via the kernel's `conductorAwaitResolver@2` service (no HTTP, idaria ADR 0446).
+     * `responder` is the Teams user who clicked (`teams-aad`); the kernel resolves the person and
+     * checks them against the await's holders. Undefined when Conductor isn't wired.
      */
     private readonly resolveConductorAwait?: (
       awaitId: string,
-      responderId: string,
+      responder: { readonly kind: 'teams-aad'; readonly id: string },
       approved: boolean,
     ) => Promise<'resumed' | 'recorded' | 'already_resolved' | 'not_a_holder'>,
     /**
@@ -1845,9 +1847,10 @@ export class TeamsBot extends TeamsActivityHandler {
 
   /**
    * Resolve a Conductor human-await from an approve/reject card click. Out-of-band (no orchestrator
-   * turn). Responder is keyed by the user's email (matching the email-keyed await holder); falls back
-   * to the AAD object id when the email can't be resolved. Errors surface a friendly message — a
-   * resolve failure must never throw out of the turn.
+   * turn). idaria ADR 0446: the channel names who clicked as the Teams user (`from.aadObjectId`, else
+   * the Teams id); the kernel resolves the person through its directory or an account link and
+   * decides whether they hold the await — the channel no longer looks up an address for it. Errors
+   * surface a friendly message — a resolve failure must never throw out of the turn.
    */
   private async handleApprovalDecision(
     context: TurnContext,
@@ -1862,13 +1865,7 @@ export class TeamsBot extends TeamsActivityHandler {
     const from = context.activity.from;
     const userId =
       from?.aadObjectId ?? (typeof from?.id === 'string' ? from.id : undefined);
-    // Fail closed: resolve the responder into the SAME id space as the await holder (the user's
-    // email). Do NOT fall back to the AAD object id — it never matches an email-keyed holder, so the
-    // kernel rejects it and a quorum='all' vote would be silently stranded (review H2). Ask to retry.
-    const responderId = userId
-      ? await this.resolveBindingEmail(context, userId)
-      : undefined;
-    if (!responderId) {
+    if (!userId || userId.trim() === '') {
       await context.sendActivity(
         'Ich konnte deine Identität für diese Freigabe nicht bestätigen — bitte versuche es gleich noch einmal.',
       );
@@ -1876,7 +1873,11 @@ export class TeamsBot extends TeamsActivityHandler {
     }
     const approved = approval.decision === 'approve';
     try {
-      const outcome = await this.resolveConductorAwait(approval.awaitId, responderId, approved);
+      const outcome = await this.resolveConductorAwait(
+        approval.awaitId,
+        { kind: 'teams-aad', id: userId },
+        approved,
+      );
       await context.sendActivity(approvalAckText(outcome, approved));
     } catch (err) {
       // #1 — detail to the log, a fixed sentence to the person.

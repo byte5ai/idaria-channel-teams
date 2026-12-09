@@ -1,12 +1,16 @@
 import type { Pool } from 'pg';
 
 import {
-  CONDUCTOR_AWAIT_RESOLVER_SERVICE_NAME,
+  CONDUCTOR_AWAIT_RESOLVER_V2_SERVICE_NAME,
+  isPluginServiceRefusal,
   ROUTINES_INTEGRATION_SERVICE_NAME,
+  UI_ROUTE_CATALOG_SERVICE_NAME,
   type ConductorAwaitOutcome,
-  type ConductorAwaitResolver,
+  type ConductorAwaitResolverV2,
+  type ConductorAwaitResponderRef,
   type PluginContext,
   type RoutinesIntegration,
+  type UiRouteCatalogReader,
 } from '@idaria/plugin-api';
 import {
   CHANNEL_RESOLVER_SERVICE,
@@ -16,6 +20,8 @@ import {
   resolveChannelRoute,
   type ChannelBindingResolver,
   type ChannelHandle,
+  CHANNEL_DIRECTORY_REGISTRY_SERVICE_NAME,
+  type ChannelDirectoryRegistry,
   type ChannelKeyDirectory,
   type ChannelKeyEntry,
   type ChatAgent,
@@ -41,17 +47,6 @@ import type {
 import { createTeamsDefaultChannelKeyProvider } from './teamsDefaultChannelKey.js';
 import { createTeamsDirectorySource } from './teamsDirectorySource.js';
 import { createTeamsPeopleDirectoryProvider } from './teamsPeopleDirectory.js';
-
-/**
- * Narrow shim for the kernel's `channelDirectoryRegistry@1` service so
- * the plugin doesn't drag in `@idaria/middleware` types. The kernel-side
- * surface has more methods (size, types, listAll) — we only consume
- * register / unregister.
- */
-interface ChannelDirectoryRegistryShim {
-  register(directory: ChannelKeyDirectory): void;
-  unregister(channelType: string): void;
-}
 
 import type { TigrisStore } from '@idaria/plugin-api';
 import type { ChatAgentBundle } from '@idaria/channel-sdk';
@@ -105,20 +100,6 @@ const TEAMS_UI_MOUNT_PATH = '/p/channel-teams';
  *  so `/p/channel-teams/catalog` reaches this router, not the shell router. */
 const TEAMS_CATALOG_MOUNT_PATH = `${TEAMS_UI_MOUNT_PATH}/catalog`;
 
-/**
- * Minimal shape of the kernel's UiRouteCatalog service. Declared here
- * so the plugin doesn't need a hard dep on @idaria/plugin-api's
- * UiRouteDescriptor type — keeps the plugin compilable in isolation
- * even if the host's plugin-api version skews ahead.
- */
-interface UiRouteCatalogShim {
-  list(): readonly {
-    readonly pluginId: string;
-    readonly routeId: string;
-    readonly path: string;
-    readonly title: string;
-  }[];
-}
 
 /**
  * Microsoft Teams as a first-class ChannelPlugin. The Bot Framework App
@@ -229,8 +210,12 @@ export async function activate(
   const ssoConnectionName = ctx.config.get<string>(
     'teams_sso_connection_name',
   );
-  const attachmentKeyPrefix =
-    ctx.config.get<string>('teams_attachment_key_prefix') ??
+  // idaria ADR 0446 — the kernel binds this plugin's `tigrisStore` to a key
+  // space read from the same source (the setup field, else
+  // TEAMS_ATTACHMENT_KEY_PREFIX): trimmed, a blank field falls back. Where
+  // the store states the key space (`keyPrefix`), that wins below.
+  const configuredKeyPrefix =
+    ctx.config.get<string>('teams_attachment_key_prefix')?.trim() ||
     config.TEAMS_ATTACHMENT_KEY_PREFIX;
 
   // --- Channels-directory contribution (A+B) ---------------------------
@@ -341,16 +326,26 @@ export async function activate(
             return [...base, ...perBotCatchAlls];
           },
         };
-  const channelDirectoryRegistry =
-    ctx.services.get<ChannelDirectoryRegistryShim>(
-      'channelDirectoryRegistry',
-    );
+  // idaria ADR 0446 — the registry binds the entry to this plugin and takes
+  // a directory only for a channel type it holds (`teams`); a refusal (the
+  // type is another plugin's) costs the dashboard rows, not the activation.
+  const channelDirectoryRegistry = ctx.services.get<ChannelDirectoryRegistry>(
+    CHANNEL_DIRECTORY_REGISTRY_SERVICE_NAME,
+  );
   if (channelDirectoryRegistry) {
-    channelDirectoryRegistry.register(channelDirectory);
-    core.log(
-      'info',
-      `channel-key directory contributed: teams · ${String(teamsBots.length)} bot catch-all row(s)`,
-    );
+    try {
+      channelDirectoryRegistry.register(channelDirectory);
+      core.log(
+        'info',
+        `channel-key directory contributed: teams · ${String(teamsBots.length)} bot catch-all row(s)`,
+      );
+    } catch (err) {
+      if (!isPluginServiceRefusal(err)) throw err;
+      core.log(
+        'warn',
+        "channel-key directory refused: the channel type 'teams' is held by another plugin — skipping /operator/channels contribution",
+      );
+    }
   } else {
     core.log(
       'info',
@@ -381,6 +376,10 @@ export async function activate(
   }
   const embeddingClient = ctx.services.get<EmbeddingClient>('embeddingClient');
   const diagramStore = ctx.services.get<TigrisStore>('tigrisStore');
+  // The key space the kernel states for this plugin (ADR 0446), without its
+  // trailing `/`; an older kernel states none and the configured prefix holds.
+  const attachmentKeyPrefix =
+    diagramStore?.keyPrefix?.replace(/\/+$/, '') || configuredKeyPrefix;
   // idaria#838 — the pool needs the operator's `permissions.sql` grant (C7,
   // ADR-0050). Without it the kernel refuses the pool with a
   // SqlPermissionError; the channel then runs without a database (cards,
@@ -645,13 +644,15 @@ export async function activate(
     : undefined;
 
   // Conductor await resolution — let an approve/reject card click resolve the human await in-process
-  // (no HTTP). Undefined when Conductor isn't wired (no Postgres / conductor inert).
-  const conductorAwaitResolver = ctx.services.get<ConductorAwaitResolver>(
-    CONDUCTOR_AWAIT_RESOLVER_SERVICE_NAME,
+  // (no HTTP). idaria ADR 0446: the second major; the plugin names the Teams user who clicked and the
+  // kernel resolves the person (directory or account link). Undefined when Conductor isn't wired (no
+  // Postgres / conductor inert) or the kernel predates `@2`; the click then says so.
+  const conductorAwaitResolver = ctx.services.get<ConductorAwaitResolverV2>(
+    CONDUCTOR_AWAIT_RESOLVER_V2_SERVICE_NAME,
   );
   const resolveConductorAwait = conductorAwaitResolver
-    ? (awaitId: string, responderId: string, approved: boolean): Promise<ConductorAwaitOutcome> =>
-        conductorAwaitResolver.resolve(awaitId, responderId, approved)
+    ? (awaitId: string, responder: ConductorAwaitResponderRef, approved: boolean): Promise<ConductorAwaitOutcome> =>
+        conductorAwaitResolver.resolve(awaitId, responder, approved)
     : undefined;
 
   const bot = new TeamsBot(
@@ -974,8 +975,10 @@ export async function activate(
   // `uiRouteCatalog` service. Every Hub + Tab-Config request pulls the
   // current set from it, so plugins that come and go via upload/uninstall
   // surface automatically without a channel-teams code change.
-  const uiRouteCatalog = ctx.services.get<UiRouteCatalogShim>(
-    'uiRouteCatalog',
+  // idaria ADR 0446 — read-only (`list()`, copies); this plugin's own
+  // routes go through `ctx.uiRoutes`.
+  const uiRouteCatalog = ctx.services.get<UiRouteCatalogReader>(
+    UI_ROUTE_CATALOG_SERVICE_NAME,
   );
   if (!uiRouteCatalog) {
     throw new Error(
