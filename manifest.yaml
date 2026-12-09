@@ -18,7 +18,7 @@ identity:
 
 compat:
   # Lower bound = exact @idaria/plugin-api devDependency (ADR 0405 §8).
-  # 1.139.0 (provisional until the core release) is the first plugin-api with
+  # 1.139.0 is the first plugin-api with
   # `conductorAwaitResolver@2` and the caller-bound service contracts of idaria
   # ADR 0446; the same kernel no longer answers `conductorAwaitResolver@1`, so
   # this version and that kernel ship together.
@@ -275,7 +275,7 @@ setup:
     - key: "teams_attachment_key_prefix"
       type: "string"
       label: "Tigris-Key-Präfix für Attachments"
-      help: "Namespace-Präfix für persistierte Teams-Attachments im gemeinsamen Objektspeicher. Der Kernel bindet den Speicher dieses Plugins an genau dieses Präfix (idaria ADR 0446) und löscht Anhänge bei der Datenlöschung darunter. Es darf nicht mit `plugins/`, `web-chat/`, `documents/` oder `default/` beginnen oder deren Präfix sein, sonst bleibt der Speicher gesperrt. Leer → TEAMS_ATTACHMENT_KEY_PREFIX, Default 'teams-attachments'. Eine Änderung macht vorhandene Anhänge unter dem alten Präfix für das Plugin unerreichbar."
+      help: "Namespace-Präfix für persistierte Teams-Attachments im gemeinsamen Objektspeicher. Der Kernel bindet den Speicher dieses Plugins an genau dieses Präfix (idaria ADR 0446) und löscht Anhänge bei der Datenlöschung darunter, auch nach einer Deinstallation. Es darf nicht mit `plugins/`, `web-chat/`, `documents/` oder `default/` beginnen oder deren Präfix sein, sonst bleibt der Speicher gesperrt. Leer → TEAMS_ATTACHMENT_KEY_PREFIX, Default 'teams-attachments'. Eine Änderung macht vorhandene Anhänge unter dem alten Präfix für das Plugin unerreichbar."
       required: false
       default: "teams-attachments"
     - key: "teams_notify_team_id"
