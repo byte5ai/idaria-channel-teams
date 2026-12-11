@@ -2435,7 +2435,7 @@ export class TeamsBot extends TeamsActivityHandler {
         const deliver = async (target: TurnContext): Promise<void> => {
           // Cross-session KG-recall — surface what the per-turn probe pulled
           // from PRIOR sessions as a read-only card ABOVE the answer (context
-          // first), mirroring the web-ui RecalledContextCard. No-op when empty.
+          // first), mirroring the RecalledContextCard of idaria Admin. No-op when empty.
           if (result.recalled) {
             const recallCard = buildRecalledContextCard(result.recalled);
             if (recallCard) {

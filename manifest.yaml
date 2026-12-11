@@ -152,7 +152,7 @@ setup:
       Teams loads `/p/channel-teams/hub` and `/tab-config` without an idaria
       session. Two things make them work:
       1. **Grant the public path** `/p/channel-teams` for this plugin in the
-         admin UI (Plugins → Microsoft Teams Channel → Grants). The
+         idaria Admin (Plugins → Microsoft Teams Channel → Grants). The
          pages are data-free; the plugin catalogue (`/p/channel-teams/catalog`)
          is only served to a Teams SSO token the idaria kernel verified
          (requires idaria kernel with plugin-api >= 1.51.0).

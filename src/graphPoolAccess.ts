@@ -18,7 +18,7 @@ export function resolveGraphPool(
     // other error (an undeclared service, a broken registry) is a real fault.
     if (!(err instanceof Error) || err.name !== 'SqlPermissionError') throw err;
     warn(
-      `teams: no database access (${err.message}). Grant the plugin's database permission on its page in the admin UI (needs a kernel that runs channel migrations, idaria#838); until then question cards, meeting state and conversation references are kept in memory only.`,
+      `teams: no database access (${err.message}). Grant the plugin's database permission on its page in idaria Admin (needs a kernel that runs channel migrations, idaria#838); until then question cards, meeting state and conversation references are kept in memory only.`,
     );
     return undefined;
   }

@@ -79,7 +79,7 @@ export interface TeamsCatalogRouterOptions {
    *  the channel plugin to inject a discovery strategy without coupling
    *  to the kernel's route-registry type. */
   readonly discover: () => DiscoveredUiRoute[] | Promise<DiscoveredUiRoute[]>;
-  /** Origin (scheme + host) that web-ui presents to the browser; this is
+  /** Origin (scheme + host) that idaria Admin presents to the browser; this is
    *  the URL Teams iframes resolve against. Pass via env in production;
    *  default `''` produces relative URLs which the iframe origin resolves. */
   readonly webUiOrigin?: string;

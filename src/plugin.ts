@@ -964,7 +964,7 @@ export async function activate(
 
   // --- Teams bridge uiRoutes (Hub + Tab-Config) -----------------------
   // Mount at /p/channel-teams via ctx.routes.register so the URLs are
-  // browser-reachable through web-ui's /p/:path* rewrite. The Teams
+  // browser-reachable through idaria Admin's /p/:path* rewrite. The Teams
   // App-Manifest's staticTabs[] points at /p/channel-teams/hub and
   // configurableTabs[].configurationUrl at /p/channel-teams/tab-config.
   //
