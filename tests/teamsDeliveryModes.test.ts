@@ -39,8 +39,8 @@ import {
  * byte5ai/idaria#2043 / #2089 (K4.3, channel-sdk 0.3.5) — DELIVERY MODES.
  *
  * The kernel answers per bot and conversation what it is handed: `all`,
- * `addressed` or `none`. A facilitation in follow-up holds `addressed`: the
- * mention gate is back, and what addresses the facilitator still reaches the
+ * `addressed` or `none`. A moderation in follow-up holds `addressed`: the
+ * mention gate is back, and what addresses the moderator still reaches the
  * process as an event.
  *
  * The simulated kernel here COLLECTS what the adapter hands over. It does not
@@ -69,7 +69,7 @@ const quoteOfReminder = (text: string, extra: { mention?: boolean; conversationI
     ...extra,
   });
 
-describe('#2089 addressed mode in a group chat (a facilitation in follow-up)', () => {
+describe('#2089 addressed mode in a group chat (a moderation in follow-up)', () => {
   it('a message that addresses nobody is not handed over and starts no turn: the mention gate is back', async () => {
     const { kernel, sim } = followUp();
 
@@ -271,7 +271,7 @@ describe('#2089 all, none, and a kernel without delivery modes', () => {
   });
 });
 
-describe('#2089 / #2118 private messages to a facilitator bot', () => {
+describe('#2089 / #2118 private messages to a moderator bot', () => {
   const DM = directConversationId(`${MIRA.appId}|${ANNA.aadObjectId}`);
   const privateMessage = (text: string) =>
     messageActivity({ bot: MIRA, from: ANNA, text, conversationId: DM, conversationType: 'personal' });
@@ -454,7 +454,7 @@ describe('K4.8 the turn origin names the message, by the id its message event ca
     assert.deepEqual([direct.origin.messageId, direct.event?.messageId], [privately.id, privately.id]);
   });
 
-  it('a turn is named also where the kernel takes no event (no facilitation)', async () => {
+  it('a turn is named also where the kernel takes no event (no moderation)', async () => {
     const kernel = new SimulatedKernel();
     const sim = simulatedBot(kernel);
     const mention = messageActivity({ bot: MIRA, from: ANNA, text: 'hallo', mention: true });

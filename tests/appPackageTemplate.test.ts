@@ -23,10 +23,10 @@ import {
  * #19 (epic byte5ai/idaria#860, W0) — versioned Teams appPackage template.
  *
  * The Teams app package used to be an unversioned, hand-cut artifact in the
- * middleware deployment. This template versions it and is the input to the
+ * idaria instance. This template versions it and is the input to the
  * provisioner's per-agent manifest generator. Two things must hold:
  *
- *  1. **Nothing moves for single-bot deployments.** Rendered with the legacy
+ *  1. **Nothing moves for single-bot instances.** Rendered with the legacy
  *     values, the template must reproduce today's shipped manifest exactly —
  *     same fields, same values, same RSC grants.
  *  2. **Everything per-bot is a placeholder.** In particular the Teams app id
@@ -100,7 +100,7 @@ const LEGACY_COMMAND_LISTS = [
   },
 ];
 
-/** The values of today's shipped single-bot manifest (middleware v1.3.0). */
+/** The values of today's shipped single-bot manifest (kernel v1.3.0). */
 const LEGACY_VALUES: Record<string, string | unknown[]> = {
   VERSION: '1.3.0',
   APP_ID: 'bc0bd6cf-7037-4c7c-9e29-de86c4b77177',
@@ -314,7 +314,7 @@ describe('#19 W0 — appPackage/manifest.json.template', () => {
   });
 
   it('JSON-escaping contract: hostile string values neither break nor override the manifest', () => {
-    // Routine-hostile operator input: quotes, backslashes, newlines — plus a
+    // Routine-hostile administrator input: quotes, backslashes, newlines — plus a
     // deliberate duplicate-key injection attempt through accentColor. Under
     // the README's escaping rule (JSON.stringify(value).slice(1, -1)) all of
     // it stays INSIDE the string literal it was substituted into.

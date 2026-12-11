@@ -1,4 +1,4 @@
-// Simulated Bot Framework transport for the native-facilitator tests
+// Simulated Bot Framework transport for the native-moderator tests
 // (byte5ai/idaria#2043, issues #43 / #44).
 //
 // There is no Teams test tenant. The activities below follow the payload
@@ -417,9 +417,9 @@ export interface SimulatedBot {
 }
 
 /**
- * A real `TeamsBot` (every bot of the deployment shares one instance, as in
+ * A real `TeamsBot` (every bot of the idaria instance shares one `TeamsBot` object, as in
  * production) wired to the simulated kernel. Calling it again with the same
- * kernel models a middleware restart: new process state, same subscriptions.
+ * kernel models a kernel restart: new process state, same subscriptions.
  */
 export function simulatedBot(
   kernel: SimulatedKernel,
@@ -432,7 +432,7 @@ export function simulatedBot(
     answer?: Record<string, unknown>;
     meetingSessions?: TeamsMeetingSessions;
     /** Every bot is an agent's OWN provisioned identity, as every
-     *  facilitator's is: the session scope is then bot-qualified. */
+     *  moderator's is: the session scope is then bot-qualified. */
     ownIdentity?: boolean;
     /** The management layer's decision per resolved key (#2055). Wins over
      *  `ownIdentity`. Receives what the bot asked: key, principal, locale. */

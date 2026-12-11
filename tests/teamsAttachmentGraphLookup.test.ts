@@ -3,10 +3,10 @@ import { strict as assert } from 'node:assert';
 
 import { TeamsAttachmentStore, graphMessageLookup } from '@idaria/channel-teams';
 
-// Live finding 2026-11-21: at a facilitation start in a channel thread the
+// Live finding 2026-11-21: at a moderation start in a channel thread the
 // attachment lookup asked Graph `/chats/{id}/messages/{id}` with the channel
 // thread id and got 404 "Invalid ThreadId". A channel message is read under
-// its team; without a team id or a connector that has the route, nothing is
+// its team; without a team id or an integration that has the route, nothing is
 // asked at all.
 
 const CHANNEL = '19:abc@thread.tacv2';
@@ -78,7 +78,7 @@ describe('attachment lookup through Graph: chat vs. channel thread', () => {
     assert.ok(logs.some((l) => l.includes('graph-discover skip') && l.includes('without team id')));
   });
 
-  it('skips a channel message when the connector has no channel route', async () => {
+  it('skips a channel message when the integration has no channel route', async () => {
     const { client, calls } = fakeGraph(false);
     const logs: string[] = [];
     assert.deepEqual(await store(client, logs).discoverFromGraphMessage(THREAD, '1', 'team-guid'), []);

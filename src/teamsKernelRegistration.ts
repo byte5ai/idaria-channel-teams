@@ -1,4 +1,4 @@
-// What this plugin hands to the kernel for native facilitators (#2043), in
+// What this plugin hands to the kernel for native moderators (#2043), in
 // one place so it can be tested on the very objects that get registered.
 //
 // The kernel does not take a provider's word for granted:
@@ -38,7 +38,7 @@ export interface TeamsSendProviderDeps {
   botLabel(botAppId: string): string | undefined;
   /** #2089 — the question cards registry the bot answers clicks from. */
   cards?: TeamsQuestionCards;
-  /** D24 — the platform AI label was confirmed in a Teams client (operator
+  /** D24 — the platform AI label was confirmed in a Teams client (administrator
    *  switch `teams_native_ai_label`). Only then do the providers declare
    *  `supports.aiLabel`. */
   nativeAiLabel?: boolean;

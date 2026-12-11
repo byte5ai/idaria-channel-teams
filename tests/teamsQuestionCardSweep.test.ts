@@ -28,7 +28,7 @@ import {
 /**
  * 0.40.2 — A CARD WHOSE CLOSE NEVER ARRIVED CLOSES ITSELF.
  *
- * Rollout pass 6, observation O2: an operator's kill switch made the kernel
+ * Rollout pass 6, observation O2: an administrator's kill switch made the kernel
  * refuse the engine's card update. The refusal happens in the kernel, so the
  * Teams channel was never called; the engine does not retry a card update.
  * The row stayed `open` and the card kept its inputs. These tests reproduce

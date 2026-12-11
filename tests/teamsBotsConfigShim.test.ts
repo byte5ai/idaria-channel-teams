@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 
-// #860 W0a — legacy scalar-credential shim: existing single-bot deployments
+// #860 W0a — legacy scalar-credential shim: existing single-bot instances
 // (microsoft_app_id / microsoft_tenant_id / vault microsoft_app_password /
 // env MICROSOFT_APP_TYPE) map onto teams_bots[0] with zero config changes.
 import {
@@ -44,7 +44,7 @@ describe('legacyTeamsBotFromScalars — teams_bots[0] mapping', () => {
 });
 
 describe('legacyTeamsBotFromScalars — MICROSOFT_APP_TYPE (shimmed bot ONLY)', () => {
-  it('defaults to MultiTenant when the env knob is unset — existing deployments were provisioned under that default', () => {
+  it('defaults to MultiTenant when the env knob is unset — existing instances were provisioned under that default', () => {
     assert.equal(legacyTeamsBotFromScalars(SCALARS).appType, 'MultiTenant');
     assert.equal(
       legacyTeamsBotFromScalars({ ...SCALARS, appTypeEnv: undefined }).appType,
@@ -76,7 +76,7 @@ describe('legacyTeamsBotFromScalars — MICROSOFT_APP_TYPE (shimmed bot ONLY)', 
 });
 
 describe('legacyTeamsBotFromScalars — displayName', () => {
-  it('reuses the operator label (teams_directory_label) when present', () => {
+  it('reuses the administrator label (teams_directory_label) when present', () => {
     const bot = legacyTeamsBotFromScalars({
       ...SCALARS,
       displayName: 'Teams · Production · Marketing',

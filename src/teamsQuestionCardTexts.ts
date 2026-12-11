@@ -53,7 +53,7 @@ const DE: QuestionCardTexts = {
   closedAt: (time) => `Geschlossen am ${time}.`,
   noLongerActive: 'Diese Abstimmung ist nicht mehr aktiv.',
   proposalChanged: 'Der Vorschlag wurde inzwischen geändert. Bitte antworte auf die aktuelle Fassung.',
-  notForThisConversation: 'Diese Karte gehört nicht in diese Unterhaltung. Deine Antwort wurde nicht übernommen.',
+  notForThisConversation: 'Diese Karte gehört nicht in diesen Chat. Deine Antwort wurde nicht übernommen.',
   unverifiedAnswerer:
     'Deine Antwort wurde übermittelt. Teams hat nicht mitgeteilt, wer du bist, deshalb kann sie dir nicht sicher zugeordnet werden.',
   couldNotRead: 'Diese Antwort konnte nicht gelesen werden. Bitte öffne die Karte erneut.',
@@ -92,7 +92,7 @@ const EN: QuestionCardTexts = {
   closedAt: (time) => `Closed on ${time}.`,
   noLongerActive: 'This vote is no longer active.',
   proposalChanged: 'The proposal has changed since. Please answer the current version.',
-  notForThisConversation: 'This card does not belong to this conversation. Your answer was not taken.',
+  notForThisConversation: 'This card does not belong to this chat. Your answer was not taken.',
   unverifiedAnswerer:
     'Your answer was passed on. Teams did not state who you are, so it cannot be attributed to you with certainty.',
   couldNotRead: 'This answer could not be read. Please open the card again.',

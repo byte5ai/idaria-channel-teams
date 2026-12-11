@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * build-zip.mjs — stage the built connector into an uploadable ZIP.
+ * build-zip.mjs — stage the built plugin into an uploadable ZIP.
  *
  *     npm run package                      # → out/<id>-<version>.zip
  *
@@ -8,19 +8,19 @@
  *
  * Until now this repository could not produce its own release artifact. The ZIP
  * was cut by `scripts/package-all.mjs` in the `omadia-byte5-plugins` monorepo —
- * which stopped being the source of truth when the connectors were split into
+ * which stopped being the source of truth when the plugins were split into
  * their own repositories. A repo that cannot build its own artifact is a repo
  * whose releases silently keep flowing through a tree nobody edits any more.
  *
- * ## Why it does NOT bundle, unlike the Telegram connector's build-zip
+ * ## Why it does NOT bundle, unlike the Telegram plugin's build-zip
  *
  * `idaria-channel-telegram` esbuild-bundles `src/plugin.ts` into a single
  * `dist/plugin.js`, because it pulls in dependencies the idaria host does not
- * ship. This connector deliberately keeps plain `tsc` output and ships `dist/`
+ * ship. This plugin deliberately keeps plain `tsc` output and ships `dist/`
  * as-is: `botbuilder` and friends are resolved from the host's own
  * `node_modules` at runtime, exactly as every previously published
  * `@idaria/channel-teams` release did. Bundling here would change dependency
- * resolution for a connector that has been installed in production for months,
+ * resolution for a plugin that has been installed in production for months,
  * which is not something a packaging script should decide.
  *
  * ## Archive layout: FLAT, on purpose
@@ -29,8 +29,8 @@
  * no wrapping `<id>-<version>-package/` directory. This matches every
  * `@idaria/channel-teams` ZIP published so far (verified against the live
  * 0.12.7 artifact). The Telegram script nests its payload one level deeper; the
- * two shapes are not interchangeable, so this one is pinned to what the hub has
- * always received from this connector.
+ * two shapes are not interchangeable, so this one is pinned to what the idaria Hub has
+ * always received from this plugin.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -42,7 +42,7 @@ const pkgRoot = process.cwd();
 /** Everything the host needs at runtime. `node_modules` must never be in here. */
 const REQUIRED_FILES = ['manifest.yaml'];
 // `appPackage/` is the versioned Teams app-package template (#19, epic
-// byte5ai/idaria#860 W0): the middleware's per-agent ZIP generator reads it
+// byte5ai/idaria#860 W0): the kernel's per-agent ZIP generator reads it
 // out of the INSTALLED plugin, so a release artifact without it would leave
 // the provisioner with nothing to render. Required, not optional — a template
 // that silently drops out of the ZIP is exactly the unversioned manual
@@ -60,7 +60,7 @@ if (!pkg.name || !pkg.version) {
 }
 
 // --- version drift guard ---------------------------------------------------
-// The version lives in two files and the hub reads the MANIFEST, not
+// The version lives in two files and the idaria Hub reads the MANIFEST, not
 // package.json. When they disagree, the published artifact carries a different
 // version than the repository believes it cut — which is how a release ends up
 // unattributable to a commit. Measured drift of exactly this kind is why the
@@ -73,7 +73,7 @@ if (!manifestVersion) {
 if (manifestVersion !== pkg.version) {
   throw new Error(
     `version drift: package.json says ${pkg.version}, manifest.yaml says ${manifestVersion}. ` +
-      'The hub reads the manifest — bump both.',
+      'The idaria Hub reads the manifest — bump both.',
   );
 }
 
@@ -131,7 +131,7 @@ for (const rel of REQUIRED_FILES) {
 // none). They once pointed at sibling checkouts (`file:../odoo-bot/...`); today
 // they are the exact SDK versions from npm the build used, which says nothing
 // about the host the plugin runs on (that is `compat.core`). Every artifact the
-// hub holds was published without them, so stripping keeps the output matching
+// idaria Hub holds was published without them, so stripping keeps the output matching
 // what has always been published.
 const stagedPkg = { ...pkg };
 delete stagedPkg.devDependencies;

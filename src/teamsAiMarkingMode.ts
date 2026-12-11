@@ -11,7 +11,7 @@
 //
 // WHAT WENT WRONG (D24). From 0.36.6 on, this plugin told the kernel that it
 // labels natively (`supports.aiLabel`) and stripped the sentence everywhere.
-// In the client, the facilitator's proactive posts then showed no marking at
+// In the client, the moderator's proactive posts then showed no marking at
 // all. The "label" that had been seen on turn answers was the card's own
 // chip; the platform label was never observed on any message of this plugin.
 // So plain-text messages (engine posts, reminders, long answers, routine
@@ -38,7 +38,7 @@ export const NATIVE_AI_LABEL_CONFIG_KEY = 'teams_native_ai_label';
 /** Environment flag that logs every outgoing activity as JSON. */
 export const LOG_OUTGOING_ENV = 'TEAMS_LOG_OUTGOING_ACTIVITIES';
 
-/** `true` only when the operator confirmed the platform label. */
+/** `true` only when the administrator confirmed the platform label. */
 export function resolveNativeAiLabel(get: (key: string) => unknown): boolean {
   return parseBooleanSetting(get(NATIVE_AI_LABEL_CONFIG_KEY), false);
 }

@@ -138,7 +138,7 @@ describe('AI disclosure frequency at the card renderer (#2087): all four modes',
     assert.equal(chipOf(disclosure('per_conversation', decide('per_conversation', 'c-3', 'a-jonas', false, 200 * minute))), true);
   });
 
-  it('off: the operator turned the disclosure off, the kernel supplies none, no chip', () => {
+  it('off: the administrator turned the disclosure off, the kernel supplies none, no chip', () => {
     assert.equal(chipOf(undefined), false);
   });
 
@@ -345,7 +345,7 @@ describe('stripFoldedAiDisclosure', () => {
     assert.equal(stripFoldedAiDisclosure(`pong 🏓\n\n${LINE}`, LINE), 'pong 🏓');
   });
 
-  it('keeps an operator note that follows the marking line', () => {
+  it('keeps an administrator note that follows the marking line', () => {
     assert.equal(
       stripFoldedAiDisclosure(`Antwort.\n\n${LINE}\n\nOperator-Hinweis.`, LINE),
       'Antwort.\n\nOperator-Hinweis.',

@@ -1,14 +1,14 @@
-# Teams APIs for native facilitators: chat, direct messages and meetings
+# Teams APIs for native moderators: chat, direct messages and meetings
 
 Evaluation for byte5ai/idaria-channel-teams#43 and #44 (epic byte5ai/idaria#2043,
 kernel spec §6.1 to §6.3): which Teams API delivers which input or output to a
-facilitator, and what this plugin implements in 0.36.x.
+moderator, and what this plugin implements in 0.36.x.
 
 ## How far to trust this document
 
 There is no Teams test tenant. The findings come from an evaluation on 2026-11-18
 that read Microsoft Learn and collected **read-only** evidence from the production
-instance in the byte5 tenant (middleware log, read-only SQL, Graph GET with the
+instance in the byte5 tenant (kernel log, read-only SQL, Graph GET with the
 instance's own app, directory reads). Nothing was sent into Teams for it. Every
 statement carries one label:
 
@@ -32,7 +32,7 @@ statement carries one label:
 | Consent is per install and all-or-nothing. An install made from a package without the permission does not gain it by itself. | Docs [D1][D2]; Live (installs at versions 1.0.1 to 1.3.0 keep the set they were installed with) |
 | Tenant switch for RSC: the authorization policy's `permissionGrantPoliciesAssigned` contains `ManagePermissionGrantsForOwnedResource.microsoft-dynamically-managed-permissions-for-chat` and `…-for-team` (the Microsoft-managed default); there is no legacy group-settings override. With that, a normal user-side install grants the RSC permissions. **Prerequisite for customer tenants:** both entries (or the "all application permissions" variant) must be present. | Docs [D2]; **Live** (M6 read) |
 
-**Implemented.** (For `addressed` delivery, a facilitation in follow-up, see §5d.) The mention gate is lifted only for a bot that holds a message
+**Implemented.** (For `addressed` delivery, a moderation in follow-up, see §5d.) The mention gate is lifted only for a bot that holds a message
 subscription for that conversation; it then emits every human message as a message
 event and starts **no chat turn** there, not for an @mention either: the engine holding
 the subscription drives every turn. An empty answer is never posted. Nothing concludes the size of a chat from
@@ -79,7 +79,7 @@ transient statuses are retried at most three times (0.5 s, 1 s, 2 s) and never i
 that could post twice. Anything else ends as `channel_error`. Never another bot.
 *Simulated with the live response bodies; the product path itself was not run live.*
 
-**Precondition, not solved here:** the person must have the facilitator's app. Install
+**Precondition, not solved here:** the person must have the moderator's app. Install
 on demand would need `TeamsAppInstallation.ReadWriteForUser.All` on the instance's
 app; that is an owner decision.
 
@@ -97,7 +97,7 @@ than once only once. *Simulated.*
 
 ### The roster is one bot's view
 
-*Live* for the cause (first facilitation, 2026-11-18); *Simulated* for the fix.
+*Live* for the cause (first moderation, 2026-11-18); *Simulated* for the fix.
 
 The member list of a conversation is read through the Bot Connector as ONE bot, and a
 bot that is not in the conversation gets none. `getRoster(conversationId, { asChannelKey })`
@@ -180,7 +180,7 @@ real tenant fills was **not** captured.
 | `POST /chats/{id}/installedApps/{id}/upgrade` with `consentedPermissionSet` exists; the set must match the app definition exactly, else `400 ResourceSpecificPermissionsMismatch`. Consent semantics of the upgrade are not spelled out. | Docs [D9]; **Open → M5** |
 
 **Implemented.** The check runs with the **instance's** Graph client (the registration
-of the Microsoft 365 integration, `microsoft_app_id`), not the facilitator bot's.
+of the Microsoft 365 integration, `microsoft_app_id`), not the moderator bot's.
 Ready = an installation row whose app definition carries the bot **and** a grant with
 `clientAppId` = bot app id and `ChatMessage.Read.Chat` (team channel:
 `ChannelMessage.Read.Group` on the team, known once the bot received an activity from
@@ -215,9 +215,9 @@ upgrade call itself is Open → M5.*
   **not** that id: for a bot with its own identity it is `teams-<botKey>-<id>`, a storage
   key. An id that starts with `28:<appId>-` is refused by name
   (`unsupported_conversation`).
-- **A facilitation in a channel belongs to one thread.** Every root post of a channel is
-  its own conversation id. A facilitation started by a mention in a root post covers that
-  thread: replies arrive under the same id, the facilitator's posts go into the thread. A
+- **A moderation in a channel belongs to one thread.** Every root post of a channel is
+  its own conversation id. A moderation started by a mention in a root post covers that
+  thread: replies arrive under the same id, the moderator's posts go into the thread. A
   new root post in the same channel is another conversation and is not covered.
 - **Graph gets the team, never the thread.** Installation and grants of a channel live on
   the team. The team comes from `channelData.team.aadGroupId` (present on real channel
@@ -241,9 +241,9 @@ Three things mark a message, and they were confused:
 |---|---|---|
 | Platform label | the `AIGeneratedContent` entity on the message activity | Teams: "AI Generated" next to the agent's name in the message header, tooltip "AI-generated content may be incorrect." |
 | Disclosure sentence | the instance's line, folded into the text by the kernel | plain text, always visible |
-| Card chip | "✨ AI-generated" inside this plugin's **answer card** (every answer of an ordinary turn: model answer, fixed refusal, private status). It stands in for the disclosure sentence, which is stripped from a card | the card itself, whenever the kernel's frequency setting asks for a visible marker on that answer (`aiDisclosure.markers.chip`, absent = `channel_default` = every card); no chip where the operator turned the disclosure off (0.40.1) or where `per_conversation` says it is not due (0.41.0) |
+| Card chip | "✨ AI-generated" inside this plugin's **answer card** (every answer of an ordinary turn: model answer, fixed refusal, private status). It stands in for the disclosure sentence, which is stripped from a card | the card itself, whenever the kernel's frequency setting asks for a visible marker on that answer (`aiDisclosure.markers.chip`, absent = `channel_default` = every card); no chip where the administrator turned the disclosure off (0.40.1) or where `per_conversation` says it is not due (0.41.0) |
 
-**What was observed.** With 0.37.0 the facilitator's proactive posts (handshake, reminder,
+**What was observed.** With 0.37.0 the moderator's proactive posts (handshake, reminder,
 notice) showed no marking in the Teams web client. "✨ AI-generated" was seen on turn
 answers; that text is the answer card's own chip, not Teams' label (which reads "AI
 Generated" and sits in the header). So the platform label has **not been seen on any
@@ -273,7 +273,7 @@ shape. It counts as a marking only once somebody has **seen** it: the setup swit
 
 | Send path | Switch off (default) | Switch on |
 |---|---|---|
-| Turn answer on a card (also a facilitator's fixed refusal) | card chip and label entity when a marker is due; sentence stripped | the same |
+| Turn answer on a card (also a moderator's fixed refusal) | card chip and label entity when a marker is due; sentence stripped | the same |
 | Long turn answer (several plain messages) | sentence at the end of the last part | sentence stripped |
 | Blocking choice card | entity when a marker is due (no chip on that card) | the same |
 | Proactive text, poll card, question card, private reminder | `supports.aiLabel` **not** declared, so the kernel adds the sentence to an agent's own posts; the adapter posts the text as handed over | `supports.aiLabel` declared; no sentence |
@@ -358,7 +358,7 @@ values kept and the reason shown, to that person only.
 | card clicked in another conversation than it was posted into | refused, nothing emitted |
 | click on an earlier version of the proposal | the current card with a notice, nothing emitted |
 | click after the close update, or after `closesAt` | the closed card / "nicht mehr aktiv", nothing emitted |
-| click when no facilitation holds the conversation, or sent to another bot | "nicht mehr aktiv" |
+| click when no moderation holds the conversation, or sent to another bot | "nicht mehr aktiv" |
 | an author named in the click's data | ignored; the author is `activity.from` |
 | a click Teams does not attribute to a person | emitted with `answererVerified: false`, and the person is told |
 
@@ -395,8 +395,8 @@ kernel without it knows `all` (where `isAllMessagesSubscribed` says yes) and `no
 | Mode | Handed to the kernel as events | Turn |
 |---|---|---|
 | `all` | every human message, edit, deletion, reaction, card answer; a mention carries `addressedToBot: true` | none: the engine drives the conversation |
-| `addressed` | a mention of the bot (`addressedToBot: true`); a reply (below); a card answer; a reaction; an edit of a message that addresses the bot; in the bot's own 1:1 chat every message (`addressedToBot: true`) | as without a facilitation: a mention or a private message is an ordinary turn, a reply without a mention is none |
-| `none` | nothing | as without a facilitation |
+| `addressed` | a mention of the bot (`addressedToBot: true`); a reply (below); a card answer; a reaction; an edit of a message that addresses the bot; in the bot's own 1:1 chat every message (`addressedToBot: true`) | as without a moderation: a mention or a private message is an ordinary turn, a reply without a mention is none |
+| `none` | nothing | as without a moderation |
 
 Not handed over in `addressed` mode: a deletion (it names nobody), and an edit that no
 longer addresses the bot. *Simulated.*
@@ -416,7 +416,7 @@ in two ways:
 In a channel thread the root alone is therefore not treated as a reply (every message of
 the thread carries it); a quote inside the thread is.
 
-**A private reply to a reminder.** So in a 1:1 chat with a facilitator bot:
+**A private reply to a reminder.** So in a 1:1 chat with a moderator bot:
 
 - A person who just writes "erledigt" sends a message with **no reference** to the
   reminder. Which reminder is meant cannot come from Teams; the engine has to decide it
@@ -488,7 +488,7 @@ therefore gives chat and cards and an on-demand roster, and **no lifecycle event
 **Implemented in 0.36.x.**
 
 1. The meeting chat is the group chat path: same subscription rule, same readiness
-   check, posts as the facilitator's own bot.
+   check, posts as the moderator's own bot.
 2. A poll is an Adaptive Card with one `Action.Execute` per option. The click is
    emitted as `card_answer`: `cardAnswer.cardId` = poll id, `cardAnswer.value` =
    `{ optionId }`, `cardAnswer.answererVerified`, `messageId` = the card message,
@@ -573,20 +573,20 @@ team consent check refuses and nothing used; the package now requests ten RSC pe
 `facilitator-live-verification.md`.
 
 - **Who has to agree with the template.** Nobody keeps a second list. The M365
-  connector's provisioner reads the consented set at install from the **published**
+  integration's provisioner reads the consented set at install from the **published**
   catalog definition
   (`GET /appCatalogs/teamsApps?$filter=id eq '…'&$expand=appDefinitions($select=id,authorization)`)
   and sends it verbatim; `repairConsent` here uses the same query (plus the definition's
   `version`). A set that differs
   from the definition is answered with `400 ResourceSpecificPermissionsMismatch`, so
-  neither side derives it from the template text. The connector needed no change.
+  neither side derives it from the template text. The integration needed no change.
 - **The package version.** Teams replaces a published package only by a higher version.
   The kernel builds an agent app's version as
   `1.<TEMPLATE_REVISION>.<identity revision>`, reading `appPackage/TEMPLATE_REVISION.txt` of
   the installed plugin; content that is not a non-negative integer fails the package
   build. Raise the file with every change of the template that changes the published
   definition.
-- **Existing installs.** Facilitators are new agents; their apps are provisioned from
+- **Existing installs.** Moderators are new agents; their apps are provisioned from
   the new template, nothing has to be mass-upgraded. An agent app that was installed
   from the earlier package keeps the consent set it was installed with (live: installs
   at versions 1.0.1 to 1.3.0 show exactly the permissions they were installed with).
@@ -622,7 +622,7 @@ requests): its only content type is a dialog that renders a **web page** of the 
 provided, nothing is rendered"), and recipients must be `29:` ids, Entra object ids are
 not accepted. Docs [D20]. This plugin has no meeting web surface, so nothing is sent.
 The same holds for the non-targeted in-meeting alert (`externalResourceUrl`). The
-facilitator uses chat posts and private messages instead.
+moderator uses chat posts and private messages instead.
 
 ### Still not possible
 

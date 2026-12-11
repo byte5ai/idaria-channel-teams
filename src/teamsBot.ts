@@ -251,12 +251,12 @@ export function teamsSessionScope(
    * ## Why only when a provisioned identity resolved
    *
    * Re-spelling a scope moves every live partition behind it (history AND the
-   * knowledge-graph tree), so it is not something to do to deployments that do
-   * not need it. `undefined` covers exactly those: a single-bot deployment, a
+   * knowledge-graph tree), so it is not something to do to instances that do
+   * not need it. `undefined` covers exactly those: a single-bot instance, a
    * binding-routed turn, an unattributable one. All three keep
    * `teams-<conversationId>` byte-identical and lose nothing.
    *
-   * A deployment that DOES run several bots per chat pays a one-off: each bot
+   * An instance that DOES run several bots per chat pays a one-off: each bot
    * starts fresh in chats it has already been in. That is the intended
    * outcome — the histories it would otherwise inherit are the contaminated
    * ones this fixes.
@@ -372,7 +372,7 @@ export function teamsTurnOrigin(
 ): TeamsTurnOrigin {
   // #2043 — group or direct, as Teams states it. The kernel reads this and
   // nothing else to tell a group turn from a private request when the scope
-  // is a `conversation` (a facilitator refuses everything that is not
+  // is a `conversation` (a moderator refuses everything that is not
   // positively a group). `channel` and `groupChat` (a meeting chat is a
   // `groupChat`) are groups, `personal` is direct. Without a type,
   // `conversation.isGroup === true` is the same statement by the platform;
@@ -388,7 +388,7 @@ export function teamsTurnOrigin(
       ? { kind: 'personal', userId }
       : parseSessionScope(sessionScope);
   const teamId = teamsContainerTeamId(activity.channelData);
-  // The Entra object id as a typed principal: what the facilitation engine
+  // The Entra object id as a typed principal: what the moderation engine
   // matches participants by (message events carry the same id). NOT the
   // routing principal of `/agent` and availability, which is
   // `channelUserPrincipal` (`user:<email>` once verified): see `senderPrincipal`.
@@ -467,8 +467,8 @@ function approvalAckText(
 }
 
 /**
- * Teams bot that delegates every turn to the orchestrator. No session stickiness —
- * each incoming message becomes a fresh orchestrator chat. Conversation continuity
+ * Teams bot that delegates every turn to the agent runtime. No session stickiness —
+ * each incoming message becomes a fresh agent turn. Conversation continuity
  * comes from the persistent memory store, not from a stored session.
  */
 export class TeamsBot extends TeamsActivityHandler {
@@ -504,9 +504,9 @@ export class TeamsBot extends TeamsActivityHandler {
     private readonly topicDetector: TopicDetector | undefined,
     /**
      * Kernel-owned `turnContext` AsyncLocalStorage module. Injected by the
-     * plugin's `activate()` so the Teams adapter and the orchestrator share
+     * plugin's `activate()` so the Teams adapter and the agent runtime share
      * the same storage instance — critical for `runWithChatParticipants`
-     * handing the roster provider down into the orchestrator's own `run()`.
+     * handing the roster provider down into the agent runtime's own `run()`.
      */
     private readonly turnContext: TurnContextModule,
     private readonly attachmentStore?: TeamsAttachmentStore,
@@ -521,7 +521,7 @@ export class TeamsBot extends TeamsActivityHandler {
     private readonly ssoConnectionName?: string,
     /**
      * Tenant id passed into the routines per-turn context. Comes from the
-     * kernel's `GRAPH_TENANT_ID` (same key the verifier-store + graph use)
+     * kernel's `GRAPH_TENANT_ID` (same key the fact-check store + graph use)
      * so routines stay aligned with the rest of the user-scoped data.
      */
     private readonly tenantId?: string,
@@ -535,7 +535,7 @@ export class TeamsBot extends TeamsActivityHandler {
     private readonly captureRoutineTurn?: (info: {
       tenant: string;
       userId: string;
-      /** Operator-addressable id (the user's email) for the Conductor channel-binding key (P2). */
+      /** Administrator-addressable id (the user's email) for the Conductor channel-binding key (P2). */
       principalRef?: string;
       conversationRef: unknown;
     }) => void,
@@ -561,7 +561,7 @@ export class TeamsBot extends TeamsActivityHandler {
        * any row, and `trigger_now` delivers into the routine's own
        * `conversationRef` (a message pushed into someone else's conversation).
        *
-       * Same id space as `captureRoutineTurn` on the orchestrator path: the
+       * Same id space as `captureRoutineTurn` on the agent-turn path: the
        * tenant from the kernel's `GRAPH_TENANT_ID`, the user from the shared
        * `userId` derivation in `handleMessage` (`from.aadObjectId`, falling
        * back to `from.id`). Omitted entirely when either half is missing —
@@ -590,7 +590,7 @@ export class TeamsBot extends TeamsActivityHandler {
     }) => { contentType: string; content: unknown },
     /**
      * Phase A+B follow-up — per-turn ChatAgent resolver from the
-     * multi-orchestrator runtime. Given the activity's recipient
+     * multi-agent runtime. Given the activity's recipient
      * identity (`28:<bot-app-id>` in Teams), the kernel's
      * `channelResolver@1` is asked which Agent owns this channel. When
      * unset (no DATABASE_URL / pre-Phase-A boot / no binding configured)
@@ -658,7 +658,7 @@ export class TeamsBot extends TeamsActivityHandler {
      * the group primitives (feature-detected in plugin.ts). `capture` feeds the
      * per-conversation reference cache the roster provider resolves through;
      * `emitMembershipEvent` forwards bot-invited / members-changed events
-     * (`bot_added` is the Facilitator's explicit, announced entry).
+     * (`bot_added` is the Moderator's explicit, announced entry).
      */
     private readonly groupPrimitives?: {
       captureConversationReference: (context: TurnContext) => void;
@@ -767,7 +767,7 @@ export class TeamsBot extends TeamsActivityHandler {
     await super.dispatchEventActivity(context);
   }
 
-  /** D24 — the platform AI label was confirmed in a Teams client (operator
+  /** D24 — the platform AI label was confirmed in a Teams client (administrator
    *  switch `teams_native_ai_label`). Off by default. */
   private nativeAiLabel = false;
 
@@ -875,7 +875,7 @@ export class TeamsBot extends TeamsActivityHandler {
 
   /**
    * userId (AAD object id, or the 29:-channel id) → { resolved SMTP email or null, when fetched }.
-   * The Conductor channel-binding key must be the operator-addressable id — the user's real email,
+   * The Conductor channel-binding key must be the administrator-addressable id — the user's real email,
    * NOT the UPN (which can differ from the primary SMTP, so binding by it would silently miss). Email
    * isn't on the inbound activity, so we resolve it (Graph first, roster fallback) and cache BOTH hits
    * AND misses (a `null` value) with a TTL, so an unresolvable user doesn't re-hit Graph every turn.
@@ -1057,7 +1057,7 @@ export class TeamsBot extends TeamsActivityHandler {
    * roster as fallback: {@link resolveBindingEmail}), else
    * `user:teams-aad:<id>`. Selections, default-agent entries and availability
    * are keyed by it. Deliberately NOT `TurnOrigin.principal`: that one is the
-   * Entra object id the facilitation engine matches participants by, and
+   * Entra object id the moderation engine matches participants by, and
    * `turnPrincipal` would prefer it over the address.
    */
   private async senderPrincipal(context: TurnContext): Promise<string | undefined> {
@@ -1082,7 +1082,7 @@ export class TeamsBot extends TeamsActivityHandler {
    *
    * Both keys are matched by exact string equality, so they are normalized
    * through `teamsBotKey()` — the same helper the `ChannelKeyDirectory`
-   * contribution publishes with, so what the operator picked in
+   * contribution publishes with, so what the administrator picked in
    * `/operator/channels` IS what the resolver matches at runtime.
    */
   private async resolveChatAgentForTurn(context: TurnContext): Promise<TurnAgentResolution> {
@@ -1125,10 +1125,10 @@ export class TeamsBot extends TeamsActivityHandler {
             ...(locale ? { locale } : {}),
           });
           // `exclusive` means the key IS this agent's own provisioned bot —
-          // the platform's own word for "this deployment runs per-bot
+          // the platform's own word for "this instance runs per-bot
           // agents". That is exactly the condition under which the shared
           // conversation history has to be split, and the only one: a legacy
-          // single-bot deployment never sees it and keeps its scopes byte-
+          // single-bot instance never sees it and keeps its scopes byte-
           // identical. Recorded here rather than derived later because this
           // is the one place the platform's verdict is visible.
           if (decision.exclusive === true && channelKey === recipientId) {
@@ -1180,7 +1180,7 @@ export class TeamsBot extends TeamsActivityHandler {
   private async handleMessage(context: TurnContext): Promise<void> {
     // Record this conversation so /operator/channels can list it as a
     // bindable target — idempotent + cheap. Done BEFORE the mention
-    // filter so operators can pre-bind a chat even if nobody has
+    // filter so administrators can pre-bind a chat even if nobody has
     // @-mentioned the bot yet (a "Mention me later" pre-config flow).
     this.conversationObserver?.observe(context);
     // Mention-only policy: in any non-personal context (group chat,
@@ -1217,8 +1217,8 @@ export class TeamsBot extends TeamsActivityHandler {
       );
       return;
     }
-    // #2089 — `addressed` (a facilitation in follow-up): the mention gate
-    // stays and the ordinary turn runs as without a facilitation. What
+    // #2089 — `addressed` (a moderation in follow-up): the mention gate
+    // stays and the ordinary turn runs as without a moderation. What
     // addresses the bot is ALSO handed to the kernel as an event: a mention,
     // a reply (also without a mention: it then is an event and no turn), a
     // card click, and every message of the bot's own 1:1 chat. The adapter
@@ -1301,7 +1301,7 @@ export class TeamsBot extends TeamsActivityHandler {
     // read by the attachment store (`conversationId !== 'unknown'`) and a dozen
     // log lines. Only the SCOPE changes; the reasoning is on `teamsSessionScope`.
     const conversationId = context.activity.conversation?.id ?? 'unknown';
-    // Bot-qualified in a multi-bot deployment — see `teamsSessionScope`. The
+    // Bot-qualified in a multi-bot instance — see `teamsSessionScope`. The
     // agent was resolved a few lines up, so the key is already known here.
     const sessionScope = teamsSessionScope(
       context.activity,
@@ -1320,8 +1320,8 @@ export class TeamsBot extends TeamsActivityHandler {
     // Phase-B+ diagnostic — print the full Teams routing context once per
     // inbound so we can tell genuine "same conversation" from look-alike
     // contexts (group-chat vs. channel-thread vs. meeting-chat, same vs.
-    // different recipient bot id). Helps debug the operator-channels
-    // dashboard when a conv-id appears stable across what the operator
+    // different recipient bot id). Helps debug the administrator-channels
+    // dashboard when a conv-id appears stable across what the administrator
     // believes are different chats.
     {
       const conv = context.activity.conversation;
@@ -1345,7 +1345,7 @@ export class TeamsBot extends TeamsActivityHandler {
     }
 
     // Persist any file / image attachments BEFORE delegating to the
-    // orchestrator — we want to thread the stored metadata (storage key +
+    // agent runtime — we want to thread the stored metadata (storage key +
     // signed URL + filename) into the user message so Claude can decide
     // whether to treat it as a brand asset (Logo → /memories/_brand/logo.md)
     // or reference it in a later diagram. Failures are swallowed by the
@@ -1366,7 +1366,7 @@ export class TeamsBot extends TeamsActivityHandler {
     }
 
     // `ask_user_choice` option click — blocking clarification resolved.
-    // The chosen `value` is injected as the next user turn so the LLM can
+    // The chosen `value` is injected as the next user turn so the model can
     // re-run with the disambiguated input.
     const choiceAsk = parseChoiceAskValue(context.activity.value);
     if (choiceAsk) {
@@ -1376,7 +1376,7 @@ export class TeamsBot extends TeamsActivityHandler {
 
     // `suggest_follow_ups` refinement click — non-blocking. The full
     // `prompt` (not just the label) is sent as the next user turn; the
-    // LLM treats it as a fresh self-contained question.
+    // model treats it as a fresh self-contained question.
     const followUp = parseFollowUpValue(context.activity.value);
     if (followUp) {
       await this.handleFollowUp(context, sessionScope, userId, followUp);
@@ -1384,7 +1384,7 @@ export class TeamsBot extends TeamsActivityHandler {
     }
 
     // Slot-picker click from `find_free_slots` sidecar card. The synthetic
-    // user message carries the opaque slotId so the LLM can call
+    // user message carries the opaque slotId so the model can call
     // `book_meeting({slotId, subject})` on the next turn with the subject
     // inferred from prior conversation context.
     const bookSlot = parseBookSlotValue(context.activity.value);
@@ -1395,14 +1395,14 @@ export class TeamsBot extends TeamsActivityHandler {
 
     // Routine smart-card click (Pausieren / Aktivieren / Löschen — either
     // on a cron-triggered delivery or on a routine row inside the list
-    // smart-card). Dispatched out-of-band — never reaches the orchestrator
+    // smart-card). Dispatched out-of-band — never reaches the agent runtime
     // because the action is purely lifecycle, not a conversation turn.
     const routineAction = parseRoutineCardActionValue(context.activity.value);
     if (routineAction && this.handleRoutineAction) {
       try {
         // #1029 — hand the principal along. `userId` is the value this same
         // function already computed for every other branch, and the one the
-        // orchestrator path passes to `captureRoutineTurn`, so both doors onto
+        // agent-turn path passes to `captureRoutineTurn`, so both doors onto
         // `manage_routine`'s mutations agree on who the caller is. Both halves
         // or neither: an `actor` missing its tenant would scope to a partial
         // principal, which is worse than the documented unscoped fallback.
@@ -1432,7 +1432,7 @@ export class TeamsBot extends TeamsActivityHandler {
 
     // Conductor approve/reject button click (from a proactive human-await reminder
     // card). Out-of-band like the routine action — resolves the await in-process via
-    // the kernel callback; never reaches the orchestrator (it's a decision, not a turn).
+    // the kernel callback; never reaches the agent runtime (it's a decision, not a turn).
     const approval = parseApprovalValue(context.activity.value);
     if (approval) {
       await this.handleApprovalDecision(context, approval);
@@ -1499,7 +1499,7 @@ export class TeamsBot extends TeamsActivityHandler {
     }
     // Empty text + no attachment → ask for a real question. Empty text
     // WITH attachments is treated as "hier ein File, merk dir das" — we
-    // let the orchestrator see the attachment-hint and decide how to
+    // let the agent runtime see the attachment-hint and decide how to
     // react (usually: store as brand asset + short acknowledgement).
     if (rawUserMessage.length === 0 && persistedAttachments.length === 0) {
       // A click on a button of a card posted by an earlier version (answer-size
@@ -1524,7 +1524,7 @@ export class TeamsBot extends TeamsActivityHandler {
     // on. We clear the pending flag so the bot doesn't keep asking.
     this.history.clearPending(sessionScope);
 
-    // Topic detection runs before the orchestrator so we don't pay a full
+    // Topic detection runs before the agent runtime so we don't pay a full
     // agent turn just to hand the user a clarification card. The detector
     // is optional — if unavailable (sidecar down, config off), we fall
     // through to the previous behaviour.
@@ -1587,8 +1587,8 @@ export class TeamsBot extends TeamsActivityHandler {
 
     // #330 field report round 3 — a bot that is ALREADY a group member never
     // gets another conversationUpdate, so the kernel's invite index (the
-    // facilitation auto-bind scope guard) stayed closed for exactly the chats
-    // people talk to the bot in; two live facilitation attempts died on this.
+    // moderation auto-bind scope guard) stayed closed for exactly the chats
+    // people talk to the bot in; two live moderation attempts died on this.
     // An inbound GROUP message is transport-verified proof of membership, so
     // emit ONE synthetic `bot_present` per conversation per interval —
     // ELIGIBILITY only, consumers must not eagerly bind on it. The verified
@@ -1653,7 +1653,7 @@ export class TeamsBot extends TeamsActivityHandler {
    * Teams reply continues in every case.
    *
    * We await this (rather than fire-and-forget) so the caller can thread
-   * the metadata into the orchestrator's user message. Typical logo upload
+   * the metadata into the agent runtime's user message. Typical logo upload
    * is sub-second; 25 MB cap + 30 s download timeout bounds the worst case.
    */
   private async persistAttachmentsIfAny(
@@ -1807,7 +1807,7 @@ export class TeamsBot extends TeamsActivityHandler {
   }
 
   /**
-   * Produce a short system-style block that the orchestrator gets appended
+   * Produce a short system-style block that the agent runtime gets appended
    * to the user's message. Tells Claude exactly which files arrived in
    * this turn, their signed URLs (if any), and the memory convention for
    * promoting them to persistent brand assets. Returns '' when nothing to
@@ -1830,7 +1830,7 @@ export class TeamsBot extends TeamsActivityHandler {
     }
     lines.push(
       '',
-      'Wenn der User diese Datei als **Brand-Asset** markiert ("das ist unser Logo", "unser Firmenlogo", "das Team-Banner"), schreibe/aktualisiere die Memory-Datei `/memories/_brand/<asset-name>.md` (z.B. `/memories/_brand/logo.md`) mit folgenden Feldern:',
+      'Wenn der Nutzer diese Datei als **Brand-Asset** markiert ("das ist unser Logo", "unser Firmenlogo", "das Team-Banner"), schreibe/aktualisiere die Memory-Datei `/memories/_brand/<asset-name>.md` (z.B. `/memories/_brand/logo.md`) mit folgenden Feldern:',
       '```yaml',
       'storage_key: <storage_key von oben>',
       'signed_url: <signed_url von oben>',
@@ -1839,14 +1839,14 @@ export class TeamsBot extends TeamsActivityHandler {
       'uploaded_at: <heutiges Datum>',
       'asset_role: logo | banner | favicon | …',
       '```',
-      'Die signed_url ist 7 Tage gültig — wenn du sie später in einem Diagramm brauchst und sie abgelaufen ist, frag nach oder lass sie vom Middleware via storage_key neu signieren.',
-      'Wenn der User die Datei NICHT als Asset markiert (nur "hier ein Screenshot", "schau mal drauf"), NICHT ins Brand-Memory schreiben — nur inhaltlich antworten.',
+      'Die signed_url ist 7 Tage gültig — wenn du sie später in einem Diagramm brauchst und sie abgelaufen ist, frag nach oder lass sie vom Kernel via storage_key neu signieren.',
+      'Wenn der Nutzer die Datei NICHT als Asset markiert (nur "hier ein Screenshot", "schau mal drauf"), NICHT ins Brand-Memory schreiben — nur inhaltlich antworten.',
     );
     return lines.join('\n');
   }
 
   /**
-   * Resolve a Conductor human-await from an approve/reject card click. Out-of-band (no orchestrator
+   * Resolve a Conductor human-await from an approve/reject card click. Out-of-band (no agent
    * turn). idaria ADR 0446: the channel names who clicked as the Teams user (`from.aadObjectId`; a
    * click without one is answered as `not_a_holder`); the kernel resolves the person through its directory or an account link and
    * decides whether they hold the await — the channel no longer looks up an address for it. Errors
@@ -1949,7 +1949,7 @@ export class TeamsBot extends TeamsActivityHandler {
   /**
    * User clicked one of the option buttons on an `ask_user_choice` card.
    * The chosen `value` is sent as the next user turn with the full chat
-   * history preserved — the LLM then has the disambiguated input and can
+   * history preserved — the model then has the disambiguated input and can
    * answer normally.
    */
   private async handleChoiceAsk(
@@ -1976,7 +1976,7 @@ export class TeamsBot extends TeamsActivityHandler {
   /**
    * User clicked a follow-up refinement button on a previous answer. The
    * option's full `prompt` becomes the next user turn — no free-text
-   * extraction from the label needed because the LLM pre-composed the
+   * extraction from the label needed because the model pre-composed the
    * self-contained question when invoking `suggest_follow_ups`.
    */
   private async handleFollowUp(
@@ -2094,7 +2094,7 @@ export class TeamsBot extends TeamsActivityHandler {
   /**
    * User clicked a slot button on a `find_free_slots` sidecar card. We
    * synthesize a user message that carries the opaque `slotId` so the
-   * LLM recognises the booking intent and invokes `book_meeting(slotId, …)`.
+   * model recognises the booking intent and invokes `book_meeting(slotId, …)`.
    * The synthetic message also surfaces the human-readable label so the
    * transcript stays meaningful.
    */
@@ -2134,7 +2134,7 @@ export class TeamsBot extends TeamsActivityHandler {
    * Card Action.Submit clicks (choice / follow-up / topic decision / routine
    * filter): the Teams client renders "Something went wrong. Please try
    * again." whenever the submit's HTTP turn stays open past its ~15s budget —
-   * which EVERY orchestrator turn does — even though the bot keeps processing
+   * which EVERY agent turn does — even though the bot keeps processing
    * and answers fine. So: capture what only the live inbound activity can
    * give us (SSO assertion, verified sender name), end the inbound turn
    * immediately, and run the heavy work on a proactive continuation of the
@@ -2219,7 +2219,7 @@ export class TeamsBot extends TeamsActivityHandler {
   ): Promise<void> {
     // byte5ai/idaria#1598 — card clicks and detached turns resolve here, not
     // in handleMessage, so the refusal has to hold here too: a wired resolver
-    // that serves nothing is never answered by the default orchestrator.
+    // that serves nothing is never answered by the default `ChatAgent` (`defaultOrchestrator`).
     const resolved = input.resolution ?? (await this.resolveChatAgentForTurn(context));
     if (resolved.refused) {
       console.error(
@@ -2239,7 +2239,7 @@ export class TeamsBot extends TeamsActivityHandler {
     }
 
     // Scope-local binding so the ALS wrapper can forward the roster accessor
-    // to the orchestrator (which surfaces `get_chat_participants` to Claude)
+    // to the agent runtime (which surfaces `get_chat_participants` to Claude)
     // and sendAnswer (which resolves `<at>…</at>` tokens back into Mention
     // entities). 1:1 conversations skip ALS entirely — no roster, no mentions.
     const isGroupConversation =
@@ -2267,12 +2267,12 @@ export class TeamsBot extends TeamsActivityHandler {
             const conversationRef =
               TurnContext.getConversationReference(context.activity);
             // P2 identity-bridge: key the Conductor channel binding by the user's email (the id an
-            // operator addresses in a human step / role holder) when we've resolved it. The roster
+            // administrator addresses in a human step / as a group member) when we've resolved it. The roster
             // lookup is async but this path must stay sync, so we read a cache and populate it in the
             // background — the binding becomes email-keyed from the first resolved turn onward,
             // falling back to the AAD object id until then.
             // Resolve the email BEFORE capture so the very first turn binds by it (await is fine — we
-            // are in the async run loop; the roster is cached and the orchestrator turn dwarfs this).
+            // are in the async run loop; the roster is cached and the agent turn dwarfs this).
             const principalRef = await this.resolveBindingEmail(context, input.userId);
             this.captureRoutineTurn({
               tenant: this.tenantId,
@@ -2353,7 +2353,7 @@ export class TeamsBot extends TeamsActivityHandler {
         );
         // The speaker is stamped by the routing decision, never by the model:
         // the answer's own wins, the one announced before the answer fills a
-        // kernel that left it out. Neither (a deployment without the resolver
+        // kernel that left it out. Neither (an instance without the resolver
         // service) leaves the answer as it is: the bot is then the one agent.
         const speaker = paced.result.speaker ?? resolved.speaker;
         const result: SemanticAnswer = speaker ? { ...paced.result, speaker } : paced.result;
@@ -2385,7 +2385,7 @@ export class TeamsBot extends TeamsActivityHandler {
         }
         // #2043 — an empty answer is never posted, and it is not answered
         // with the "no answer came back" text either. The kernel empties the
-        // answer of the mention that opens a facilitation (the engine posts
+        // answer of the mention that opens a moderation (the engine posts
         // the handshake itself) and of every channel-started turn in a
         // conversation an engine drives. Whatever else rides on that answer
         // (follow-up buttons, recalled context, the AI disclosure) is chrome
@@ -2409,7 +2409,7 @@ export class TeamsBot extends TeamsActivityHandler {
         // itself (✨ AI-generated card chip + activity-level AI label entity)
         // whenever the kernel's frequency setting asks for a visible marker on
         // this answer, so the folded sentence would double-mark: strip it,
-        // keeping any operator-authored addendum. A `system` notice is a
+        // keeping any administrator-authored addendum. A `system` notice is a
         // template of the management layer, not AI output: no marker.
         const isSystemNotice = result.speaker?.kind === 'system';
         const chipDue = !isSystemNotice && aiChipDue(result.aiDisclosure);
@@ -2710,7 +2710,7 @@ async function sendAnswer(
   const contributions = answer.contributions;
   const isSystemNotice = answer.speaker?.kind === 'system';
   // Blocking clarification: a standalone choice card instead of an answer.
-  // Attachments are ignored: the orchestrator dropped them in this branch.
+  // Attachments are ignored: the agent runtime dropped them in this branch.
   if (pendingChoice) {
     const card = buildChoiceAskCard({
       question: pendingChoice.question,

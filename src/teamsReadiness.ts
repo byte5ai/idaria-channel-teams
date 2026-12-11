@@ -1,4 +1,4 @@
-// Readiness check for native facilitators (byte5ai/idaria#2043 §6.2, issue
+// Readiness check for native moderators (byte5ai/idaria#2043 §6.2, issue
 // #43): can THIS bot moderate THIS conversation?
 //
 //   installed           an installation row for the bot's Teams app exists in
@@ -78,8 +78,8 @@ export interface TeamsReadinessDeps {
   graph: TeamsReadinessGraph | undefined;
   refs: Pick<TeamsConversationReferenceCache, 'getOrLoad' | 'resolveTeamId' | 'lastPostResult'>;
   /** Why `graph` is absent, naming the exact setting or secret. The kernel
-   *  refuses a facilitation that is not ready, so this message is what an
-   *  operator has to act on. */
+   *  refuses a moderation that is not ready, so this message is what an
+   *  administrator has to act on. */
   graphUnavailableReason?: string;
   /** The shipped app package template; absent when it could not be read, in
    *  which case no install is ever called outdated. */
@@ -190,7 +190,7 @@ async function findInstallation(
  * The version and the RSC set of the PUBLISHED definition of a catalog app:
  * `GET /appCatalogs/teamsApps?$filter=id eq '…'&$expand=appDefinitions($select=id,version,authorization)`.
  * This is the query Graph's install reference names for the set an install
- * or upgrade must consent to, and the one the M365 connector's provisioner
+ * or upgrade must consent to, and the one the M365 integration's provisioner
  * uses at install; an upgrade moves the install to that definition, so its
  * set is the one that has to match.
  */
@@ -412,8 +412,8 @@ export function createTeamsReadinessProvider(deps: TeamsReadinessDeps): TeamsRea
         : {
             code: 'cannot_post',
             message: reference
-              ? `the last post of '${label}' into this conversation failed ${platformErrorReference('send_failed', lastPost?.httpStatus)}. It was probably removed, or its app registration credentials are no longer valid.`
-              : `'${label}' has no conversation reference here: no activity from this conversation has reached the bot yet. Mention the bot once, or remove and add its app again.`,
+              ? `the last post of '${label}' into this chat failed ${platformErrorReference('send_failed', lastPost?.httpStatus)}. It was probably removed, or its app registration credentials are no longer valid.`
+              : `'${label}' has no conversation reference here: no activity from this chat has reached the bot yet. Mention the bot once, or remove and add its app again.`,
           };
 
       // The bot's own 1:1 with a person: every message reaches the bot and
@@ -529,7 +529,7 @@ export function createTeamsReadinessProvider(deps: TeamsReadinessDeps): TeamsRea
         };
       }
       // Each Graph step names the permission it needs: "forbidden" alone
-      // would not tell an operator what to grant.
+      // would not tell an administrator what to grant.
       const step = async <T>(read: () => Promise<T>, what: string, permission: string): Promise<{ value: T } | ConsentRepairOutcome> => {
         try {
           return { value: await read() };

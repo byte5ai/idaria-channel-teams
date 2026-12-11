@@ -17,7 +17,7 @@ import { logPlatformError, platformErrorStatus, platformErrorText } from './team
  * application permission** with admin consent — one more than the
  * channels-directory enrichment asks for. Without it Graph answers 403 and
  * this provider reports `unavailable/not_configured`, which the kernel
- * surfaces as a `partial` result: the operator keeps the free-text address
+ * surfaces as a `partial` result: the administrator keeps the free-text address
  * field, nothing breaks.
  *
  * `principalRef` is the user's mail (falling back to the UPN), lowercased —

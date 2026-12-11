@@ -92,7 +92,7 @@ describe('pickTurnDecision', () => {
   });
 
   it('keeps legacy precedence: a conversation binding still beats a bot catch-all', () => {
-    // One legacy bot, many channels: the operator binds each channel to a
+    // One legacy bot, many channels: the administrator binds each channel to a
     // different agent and the bot key is only the catch-all. No provisioned
     // identity is involved, so nothing here may change.
     const { resolve } = resolverOver({

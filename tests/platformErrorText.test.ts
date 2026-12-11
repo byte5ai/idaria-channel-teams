@@ -253,7 +253,7 @@ describe('#104 place 4 — the roster', () => {
     const roster = await adapter.getRoster(GROUP_CHAT_ID, { asChannelKey: MIRA.key });
 
     assert.equal(roster?.status, 'unknown');
-    assert.equal(roster?.statusDetail, 'HTTP 403: Teams did not return the member list of this conversation. (code roster_read_failed)');
+    assert.equal(roster?.statusDetail, 'HTTP 403: Teams did not return the member list of this chat. (code roster_read_failed)');
     assert.ok(logged.some((line) => line.includes('roster_read_failed') && line.includes(LEAK_URL)), 'the original is logged');
   });
 
@@ -270,7 +270,7 @@ describe('#104 place 4 — the roster', () => {
 
     const roster = await adapter.getRoster(GROUP_CHAT_ID, { asChannelKey: MIRA.key });
 
-    assert.equal(roster?.statusDetail, 'No turn could be opened in this conversation as this bot, so the member list was not read. (HTTP 401, code roster_turn_failed)');
+    assert.equal(roster?.statusDetail, 'No turn could be opened in this chat as this bot, so the member list was not read. (HTTP 401, code roster_turn_failed)');
     assertNoLeak(roster, 'roster');
   });
 

@@ -5,7 +5,7 @@ import type { RecalledContext } from '@idaria/plugin-api';
 /**
  * Cross-session KG-recall — Teams Adaptive-Card builder.
  *
- * The orchestrator's per-turn probe surfaces relevant Plans / Processes /
+ * The agent runtime's per-turn probe surfaces relevant Plans / Processes /
  * curated Insights from PRIOR sessions on `SemanticAnswer.recalled`. The
  * web-ui renders this as the "Aus früheren Sessions" card; Teams gets the
  * same content as a read-only Adaptive Card the bot sends just before the

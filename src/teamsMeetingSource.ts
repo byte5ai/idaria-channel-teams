@@ -1,5 +1,5 @@
-// Meeting source for native facilitators (byte5ai/idaria#2043 §6.1 / §6.3,
-// issue #44): what a Teams session offers the facilitator as inputs and
+// Meeting source for native moderators (byte5ai/idaria#2043 §6.1 / §6.3,
+// issue #44): what a Teams session offers the moderator as inputs and
 // outputs. The baseline is the chat of the meeting and cards; see
 // docs/teams-meeting-apis.md for what each entry rests on and for everything
 // that is deliberately absent (presence, hand raise, audio, surfaces).

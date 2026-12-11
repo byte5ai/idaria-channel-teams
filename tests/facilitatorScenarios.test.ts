@@ -119,7 +119,7 @@ class MeetingStateTable implements TeamsMeetingStatePersistence {
   }
 }
 
-/** One running middleware. Pass the previous instance's `kernel`, `graph`,
+/** One running kernel. Pass the previous instance's `kernel`, `graph`,
  *  `connector` and `table` to model a restart: Teams and the database stay,
  *  every in-process cache is new. */
 function startInstance(
@@ -173,7 +173,7 @@ function startInstance(
   });
   const readiness = createTeamsReadinessProvider({
     botLabel: (botAppId) => BOTS.find((candidate) => candidate.appId === botAppId)?.name,
-    // The instance's registration, not a facilitator's.
+    // The instance's registration, not a moderator's.
     graph: new TeamsGraphResolver({ tenantId: TENANT_ID, clientId: 'instance-app', clientSecret: 'simulated', log: () => {}, fetchImpl: graph.fetch }),
     refs,
   });
@@ -206,9 +206,9 @@ async function settle(): Promise<void> {
   await new Promise((resolve) => setImmediate(resolve));
 }
 
-describe('scenario 0 — the mention that opens a facilitation', () => {
+describe('scenario 0 — the mention that opens a moderation', () => {
   // Nobody is subscribed yet: the mention is an ordinary turn, and the kernel
-  // decides from its origin whether a facilitator may act (group) or has to
+  // decides from its origin whether a moderator may act (group) or has to
   // refuse (private request). 0.36.0 to 0.36.2 sent no `conversationType`,
   // so the kernel refused every such mention.
   const isGroupForKernel = (origin: unknown): boolean => {
@@ -240,7 +240,7 @@ describe('scenario 0 — the mention that opens a facilitation', () => {
 
   it('the turn names its sender with Entra object id and display name', async () => {
     // The kernel builds `callerUserRef` of the tool call context from this, so
-    // the facilitator can name who started a facilitation. A card click that
+    // the moderator can name who started a moderation. A card click that
     // continues detached builds its origin from the original activity with
     // the same function (`teamsTurnOrigin`); that path needs the proactive
     // adapter and is not run here.
@@ -281,9 +281,9 @@ describe('scenario 0 — the mention that opens a facilitation', () => {
   });
 });
 
-describe('scenario 10 — a facilitation in a channel thread, facilitator with its own bot', () => {
+describe('scenario 10 — a moderation in a channel thread, moderator with its own bot', () => {
   // Ids as captured live on 2026-11-18. A root post in a channel is its own
-  // conversation (`<channel>;messageid=<root>`); the facilitation belongs to
+  // conversation (`<channel>;messageid=<root>`); the moderation belongs to
   // the thread it was started in. The kernel and the engine get that id from
   // the turn origin and hand it back unchanged.
   const ROOT = '1795023950656';
@@ -356,7 +356,7 @@ describe('scenario 10 — a facilitation in a channel thread, facilitator with i
     assert.equal(i.bot.turns.length, 1, 'only the opening mention was a turn');
   });
 
-  it('the facilitator posts INTO the thread, also into one it holds no reference of its own for', async () => {
+  it('the moderator posts INTO the thread, also into one it holds no reference of its own for', async () => {
     const i = startInstance({ ownIdentity: true });
     await i.bot.deliver(threadMessage(ANNA, 'starte eine Abstimmung', { mention: true, id: ROOT }));
     await settle();
@@ -421,7 +421,7 @@ describe('scenario 10 — a facilitation in a channel thread, facilitator with i
   });
 });
 
-describe('scenario 11 — a facilitation in a meeting chat, facilitator with its own bot', () => {
+describe('scenario 11 — a moderation in a meeting chat, moderator with its own bot', () => {
   it('the opening mention states the chat id, and readiness asks Graph for exactly that chat', async () => {
     const i = startInstance({ ownIdentity: true });
     i.graph.install(MEETING_CHAT_ID, MIRA);
@@ -440,7 +440,7 @@ describe('scenario 11 — a facilitation in a meeting chat, facilitator with its
     assert.ok(graphCalls.every((call) => call.includes(`/chats/${chat}/`)), graphCalls.join('\n'));
   });
 
-  it('records every message under the chat id and posts as the facilitator', async () => {
+  it('records every message under the chat id and posts as the moderator', async () => {
     const i = startInstance({ ownIdentity: true });
     await i.bot.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'starte eine Abstimmung', mention: true, conversationId: MEETING_CHAT_ID }));
     i.kernel.subscribe(MEETING_CHAT_ID, MIRA);
@@ -488,7 +488,7 @@ describe('scenario 1 — message without mention', () => {
     assert.deepEqual(i.bot.sent, []);
   });
 
-  it('in a chat without facilitation the mention gate still applies', async () => {
+  it('in a chat without moderation the mention gate still applies', async () => {
     const i = startInstance();
     i.kernel.subscribe(GROUP_CHAT_ID, MIRA);
 
@@ -500,7 +500,7 @@ describe('scenario 1 — message without mention', () => {
 });
 
 describe('scenario 2 — missing consent', () => {
-  it('the readiness check says exactly what is missing and the facilitation must not start', async () => {
+  it('the readiness check says exactly what is missing and the moderation must not start', async () => {
     const i = startInstance();
     // The app was installed from a package without the RSC permission:
     // Teams then delivers mentioned messages only.
@@ -531,7 +531,7 @@ describe('scenario 2 — missing consent', () => {
 });
 
 describe('scenario 3 — first-contact DM', () => {
-  it('a private reminder reaches a person who never wrote to the bot, from the facilitator\'s own bot', async () => {
+  it('a private reminder reaches a person who never wrote to the bot, from the moderator\'s own bot', async () => {
     const i = startInstance();
 
     const outcome = await i.dm(dmTarget(CARLA), { text: 'Deine Stimme fehlt noch.' }, { asChannelKey: MIRA.key });
@@ -649,7 +649,7 @@ describe('scenario 5 — restart', () => {
   });
 });
 
-describe('scenario 6 — two facilitator bots in one chat', () => {
+describe('scenario 6 — two moderator bots in one chat', () => {
   it('each bot records the message for itself and posts under its own identity', async () => {
     const i = startInstance();
     i.kernel.subscribe(GROUP_CHAT_ID, MIRA);
@@ -671,7 +671,7 @@ describe('scenario 6 — two facilitator bots in one chat', () => {
     assert.deepEqual(i.bot.turns, []);
   });
 
-  it('a facilitator and an ordinary agent bot in one chat: only the facilitator hears everything', async () => {
+  it('a moderator and an ordinary agent bot in one chat: only the moderator hears everything', async () => {
     const i = startInstance();
     i.kernel.subscribe(GROUP_CHAT_ID, MIRA);
     const id = '1731930009002';
@@ -682,7 +682,7 @@ describe('scenario 6 — two facilitator bots in one chat', () => {
     assert.deepEqual(i.kernel.events.map((e) => e.receivedByChannelKey), [MIRA.key]);
   });
 
-  it('one facilitator in two chats keeps them apart', async () => {
+  it('one moderator in two chats keeps them apart', async () => {
     const i = startInstance();
     i.kernel.subscribe(GROUP_CHAT_ID, MIRA);
     i.kernel.subscribe(OTHER_GROUP_CHAT_ID, MIRA);
@@ -833,7 +833,7 @@ describe('scenario 7a — the snapshot says `online` only while a meeting is kno
 });
 
 describe('scenario 7 — scheduled meeting chat', () => {
-  it('the facilitator reads the meeting chat without mentions and declares what it perceives', async () => {
+  it('the moderator reads the meeting chat without mentions and declares what it perceives', async () => {
     const i = startInstance();
     i.kernel.subscribe(MEETING_CHAT_ID, MIRA);
 

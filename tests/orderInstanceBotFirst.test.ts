@@ -43,7 +43,7 @@ describe('orderInstanceBotFirst: the instance bot is the default bot', () => {
     }
   });
 
-  it('finds the instance bot when the operator listed it under another slug and position', () => {
+  it('finds the instance bot when the administrator listed it under another slug and position', () => {
     const operatorListed = bot('instance', INSTANCE.appId);
     const served = [BELEGBERT, operatorListed, CEO].map(creds);
     assert.deepEqual(slugs(orderInstanceBotFirst(served, INSTANCE_APP_ID)), ['instance', 'belegbert', 'ceo']);

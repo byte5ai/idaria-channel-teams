@@ -285,8 +285,8 @@ describe('W5 teamsTurnOrigin — fail-closed inputs', () => {
  * byte5ai/idaria#2043 — GROUP OR DIRECT, STATED ON THE ORIGIN.
  *
  * 0.36.0 to 0.36.2 built the origin without `conversationType`. The kernel's
- * facilitator wrapper tells a group turn from a private request by exactly
- * that field, so every mention of a facilitator in a channel or a group chat
+ * moderator wrapper tells a group turn from a private request by exactly
+ * that field, so every mention of a moderator in a channel or a group chat
  * was refused before the model ran ("I am a moderator, not an assistant").
  * The simulated channel of the integration runs set the field; this adapter
  * did not.

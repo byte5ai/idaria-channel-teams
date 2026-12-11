@@ -17,13 +17,13 @@ export interface TeamsConversation {
   /** Teams-side conversation type if Bot Framework reported one: usually
    *  `'channel'` (Teams channel), `'personal'` (1:1), `'groupChat'`. */
   readonly conversationType?: string;
-  /** Display name for the operator dashboard. Built from `channelData`
+  /** Display name for the administrator dashboard. Built from `channelData`
    *  when the bot is in a Teams channel:
    *    "#<channelName> in <teamName>"
    *  Falls back to the conversation type + first-12 chars of the id. */
   readonly label: string;
   /** Bot-Framework tenant id when present — same value the kernel uses
-   *  for graph-tenant-id (multi-tenant deployments). */
+   *  for graph-tenant-id (multi-tenant instances). */
   readonly tenantId?: string;
   /** AAD group id of the owning team (`channelData.team.aadGroupId`) —
    *  Teams-channel conversations only. Lets the Graph resolver fetch the

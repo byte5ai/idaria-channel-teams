@@ -11,7 +11,7 @@ import {
 } from '@idaria/channel-teams';
 
 // idaria#2312 (ADR-0301): a Connect card opens the connect dialog via task/fetch; no
-// link is posted, the dialog URL is built from the deployment's own https origin.
+// link is posted, the dialog URL is built from the instance's own https origin.
 
 describe('teams MCP connect (idaria#2312)', () => {
   it('the card opens a task/fetch dialog and carries no URL', () => {

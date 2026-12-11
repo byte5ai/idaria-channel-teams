@@ -1,4 +1,4 @@
-// Inbound message events for native facilitators (byte5ai/idaria#2043 §5.3,
+// Inbound message events for native moderators (byte5ai/idaria#2043 §5.3,
 // §6.2; issue #43).
 //
 // In a conversation an agent moderates, the kernel needs EVERY human message
@@ -9,11 +9,11 @@
 // HOW MUCH the kernel is handed is the kernel's answer per bot and
 // conversation (`conversationDelivery`, #2089, channel-sdk 0.3.5):
 //   all        every human message; the mention gate is lifted and the engine
-//              drives every turn (a facilitation in `configuring` / `active`)
+//              drives every turn (a moderation in `configuring` / `active`)
 //   addressed  only what addresses the bot: a mention of it, a reply to a
 //              message, an answer to a card, a reaction; and every message of
 //              the bot's own 1:1 chat. The mention gate stays, the ordinary
-//              turn still runs (a facilitation in `following_up`)
+//              turn still runs (a moderation in `following_up`)
 //   none       nothing
 // A kernel without `conversationDelivery` knows `all` and `none` only.
 //

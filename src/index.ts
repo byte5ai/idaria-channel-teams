@@ -38,7 +38,7 @@ export {
   toSdkConversationType,
   type ConversationPostOutcome,
 } from './teamsGroupPrimitives.js';
-// #2043 — native facilitators: authenticated inbound message events and the
+// #2043 — native moderators: authenticated inbound message events and the
 // live poll card. Re-exported for the tests under tests/.
 export {
   plainMessageText,

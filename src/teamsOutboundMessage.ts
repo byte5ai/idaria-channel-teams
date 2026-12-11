@@ -161,7 +161,7 @@ export function readPollRequest(
  *
  * Attaching the entity is not the same as Teams SHOWING a label. Whether a
  * provider DECLARES `supports.aiLabel` (and the kernel then leaves the
- * disclosure sentence out) is decided by the operator switch
+ * disclosure sentence out) is decided by the administrator switch
  * `teams_native_ai_label`, off until the label was seen in a Teams client;
  * see `teamsAiMarkingMode.ts`.
  */

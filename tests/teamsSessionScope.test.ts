@@ -116,7 +116,7 @@ describe('per-bot conversation scope', () => {
 
   it('NOTHING moves when no provisioned identity resolved', () => {
     // The load-bearing half. Re-spelling a scope moves every partition behind
-    // it, so a single-bot deployment — and any turn the platform could not
+    // it, so a single-bot instance — and any turn the platform could not
     // attribute to a provisioned bot — has to keep the byte-identical string
     // it had before this existed.
     assert.equal(

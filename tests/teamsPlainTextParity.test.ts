@@ -28,7 +28,7 @@ import {
 
 /**
  * Spec 2042 §5.3 / §5.14, criterion 30 (channel parity), for Teams: giving a
- * contribution in a facilitation and answering a poll also work through plain
+ * contribution in a moderation and answering a poll also work through plain
  * text, next to the Adaptive Card Teams renders where it can. Choosing an agent
  * in plain text is driven in `teamsManagementLayer.test.ts`.
  *
@@ -182,7 +182,7 @@ describe('criterion 30: a poll is answered through plain text in Teams', () => {
   });
 });
 
-describe('criterion 30: a contribution to a facilitation is plain text in Teams', () => {
+describe('criterion 30: a contribution to a moderation is plain text in Teams', () => {
   it('a typed contribution is an event with the author Teams names and the text as typed, never a turn', async () => {
     const h = harness();
 

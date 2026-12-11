@@ -109,7 +109,7 @@ describe('#43 mention gate under a message subscription', () => {
     );
   });
 
-  it('posts nothing for the emptied answer of the mention that opens a facilitation', async () => {
+  it('posts nothing for the emptied answer of the mention that opens a moderation', async () => {
     // The kernel keeps the rest of the answer object and empties `text`
     // (`{ ...answer, text: '' }`); a streamed text is retracted before
     // `done.answer === ''`. Teams does not stream: it sees the final answer

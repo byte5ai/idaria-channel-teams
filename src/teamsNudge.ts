@@ -16,7 +16,7 @@ import type { ParsedNudge } from '@idaria/plugin-api';
  *  - The card stays minimal: a TextBlock with the hint, an optional
  *    CTA-button, and a suppress-link. No accent-bar / no avatar / no
  *    nested containers — the nudge is a coaching surface, not a
- *    primary answer-card. Operators can grow it later via this same
+ *    primary answer-card. Administrators can grow it later via this same
  *    builder once the pattern proves out.
  *  - `version: '1.5'` mirrors the buildTopicAskCard / buildChoiceAskCard
  *    conventions in this package — Teams desktop + mobile both render
@@ -38,7 +38,7 @@ export interface NudgeCtaValue {
   /** Tool name the CTA invokes (e.g. `write_process`). */
   toolName: string;
   /** Pre-filled tool arguments. The bot forwards these to the
-   *  orchestrator's next-turn dispatch. */
+   *  agent runtime's next-turn dispatch. */
   toolArgs: Record<string, unknown>;
 }
 

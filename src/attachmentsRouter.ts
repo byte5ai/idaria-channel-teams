@@ -27,7 +27,7 @@ interface AttachmentsRouterDeps {
  *   - 200 streams the raw bytes with the stored content-type.
  *
  * Like the diagrams proxy, we stream ourselves rather than redirecting to a
- * presigned S3 URL — keeps the tenant audit trail inside the middleware and
+ * presigned S3 URL — keeps the tenant audit trail inside the kernel and
  * avoids surprises with Teams / Kroki not following redirects.
  */
 export function createAttachmentsRouter(deps: AttachmentsRouterDeps): Router {

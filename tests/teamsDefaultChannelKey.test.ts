@@ -40,7 +40,7 @@ describe('Teams default bot key (kernel Conductor routing)', () => {
     );
   });
 
-  it('never names an operator-listed agent bot as the default', () => {
+  it('never names an administrator-listed agent bot as the default', () => {
     assert.equal(resolveTeamsDefaultChannelKey([undefined, '  '], [AGENT_BOT, DEPLOYMENT_BOT]), undefined);
     assert.equal(resolveTeamsDefaultChannelKey(['cccc-unserved'], [AGENT_BOT]), undefined);
     assert.equal(resolveTeamsDefaultChannelKey(['cccc-unserved', 'aaaa-agent'], [AGENT_BOT]), undefined);

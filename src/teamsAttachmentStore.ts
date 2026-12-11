@@ -189,7 +189,7 @@ export class TeamsAttachmentStore {
     } catch (err) {
       if (lookup.teamId !== undefined && isGraphNotPermitted(err)) {
         // The app token lacks ChannelMessage.Read.Group in this team (e.g. a
-        // facilitator with its own bot app). Not a failure to retry: log once
+        // moderator with its own bot app). Not a failure to retry: log once
         // and skip this team's channel lookups for a while.
         this.channelDenials.set(lookup.teamId, this.now() + CHANNEL_LOOKUP_DENIAL_TTL_MS);
         this.log(
@@ -593,8 +593,8 @@ function contentPreview(content: unknown): string {
   return '-';
 }
 
-/** The Microsoft 365 connector's channel route (since its `fetchChannelMessage`);
- *  structural, so this plugin runs against older connector versions too. */
+/** The Microsoft 365 integration's channel route (since its `fetchChannelMessage`);
+ *  structural, so this plugin runs against older integration versions too. */
 interface ChannelMessageReader {
   fetchChannelMessage?: (input: {
     teamId: string;
@@ -604,7 +604,7 @@ interface ChannelMessageReader {
   }) => Promise<{ attachments: Array<{ contentType: string; contentUrl?: string; name: string }> }>;
 }
 
-/** The connector's `GraphRequestError` for a 403 (`status: 403`, `code:
+/** The integration's `GraphRequestError` for a 403 (`status: 403`, `code:
  *  'not_permitted'`), read structurally. */
 function isGraphNotPermitted(err: unknown): boolean {
   if (!err || typeof err !== 'object') return false;
@@ -627,7 +627,7 @@ type GraphMessageLookup =
  * a team channel thread (`19:…@thread.tacv2;messageid=<root>`) is not a chat
  * — that route answers 404 "Invalid ThreadId" (live 2026-11-21) — and is read
  * under its team: `/teams/{aadGroupId}/channels/{channel}/messages/{root}`
- * (replies below it). A channel message without a team id, or a connector
+ * (replies below it). A channel message without a team id, or an integration
  * without the channel route, is skipped instead of asking Graph a wrong path.
  */
 export function graphMessageLookup(
@@ -645,7 +645,7 @@ export function graphMessageLookup(
   if (!team) return { kind: 'skip', reason: 'channel message without team id' };
   const channelLookup = (client as ChannelMessageReader).fetchChannelMessage;
   if (typeof channelLookup !== 'function') {
-    return { kind: 'skip', reason: 'connector has no channel message lookup (update the Microsoft 365 connector)' };
+    return { kind: 'skip', reason: 'integration has no channel message lookup (update the Microsoft 365 integration)' };
   }
   return {
     kind: 'fetch',

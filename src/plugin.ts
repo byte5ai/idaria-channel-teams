@@ -126,20 +126,20 @@ export async function activate(
   core: CoreApi,
 ): Promise<ChannelHandle> {
   // --- Bot identities: teams_bots[] with legacy scalar shim (#860 W0a) --
-  // Multi-bot deployments configure a `teams_bots` list (see manifest.yaml
+  // Multi-bot instances configure a `teams_bots` list (see manifest.yaml
   // and teamsBotsConfig.ts). Without one, the legacy scalar credentials
   // from the MS365 integration chain (`microsoft_app_id` /
   // `microsoft_tenant_id` / vault `microsoft_app_password`, app type from
   // the process-global MICROSOFT_APP_TYPE env knob) map onto teams_bots[0]
-  // — existing single-bot deployments keep working with zero changes.
+  // — existing single-bot instances keep working with zero changes.
   // `ctx.config.require` keeps the historical MissingConfigError when
   // neither surface is configured.
   const channelDirectoryDisplayLabel = ctx.config.get<string>(
     'teams_directory_label',
   );
   const configuredBots = parseTeamsBotsConfig(ctx.config.get('teams_bots'));
-  // The deployment's ORIGINAL bot, from the microsoft365 integration chain.
-  // With no `teams_bots[]` it IS the deployment, so the scalars are REQUIRED
+  // The instance's ORIGINAL bot, from the microsoft365 integration chain.
+  // With no `teams_bots[]` it IS the instance, so the scalars are REQUIRED
   // (unchanged MissingConfigError). Alongside `teams_bots[]` it is optional
   // and MERGED IN rather than discarded: dropping it is what orphaned the
   // bot already serving `/api/messages` the moment the first agent was
@@ -159,9 +159,9 @@ export async function activate(
   // carries the secret NAME (`appPasswordSecretRef`), never the value.
   //
   // The MERGED legacy bot is best-effort: it is inferred from integration
-  // config rather than named by the operator, so a deployment that has no
+  // config rather than named by the administrator, so an instance that has no
   // Teams bot password under that name must keep activating (it simply has
-  // no legacy bot). Every operator-listed bot stays strict — a missing
+  // no legacy bot). Every administrator-listed bot stays strict — a missing
   // secret there is a real misconfiguration and must still fail loudly.
   const resolvedBotCredentials: TeamsRouterBotCredentials[] = [];
   for (const identity of candidateBots) {
@@ -220,14 +220,14 @@ export async function activate(
 
   // --- Channels-directory contribution (A+B) ---------------------------
   // Register this Teams bot with the kernel's channel-directory registry
-  // so the operator dashboard at /operator/channels can show it as a
-  // pickable target instead of asking the operator to memorise the
+  // so the administrator dashboard at /operator/channels can show it as a
+  // pickable target instead of asking the administrator to memorise the
   // 28:<app-id> key. The registry is optional: a host that has not
   // landed the A+B platform change degrades to "no entry" gracefully.
   //
   // The observer is the SAME instance handed to TeamsBot below — the
   // bot records every inbound conversation into it, and the directory's
-  // `listKeys()` reads them at render time. That way the operator sees
+  // `listKeys()` reads them at render time. That way the administrator sees
   // every Teams channel the bot has been messaged in as a bindable
   // target, alongside the bot-level catch-all.
   // Graph resolver for human-readable directory rows: group-chat topics,
@@ -285,7 +285,7 @@ export async function activate(
     },
   );
   // Default bot's directory: catch-all row + observed conversations.
-  // Label precedence for its catch-all row: operator override, else (for
+  // Label precedence for its catch-all row: administrator override, else (for
   // list-configured bots) the bot's displayName, else the generated /
   // Graph-org label (legacy behaviour for the shimmed bot).
   const defaultBotDisplayLabel =
@@ -377,7 +377,7 @@ export async function activate(
   // The key space the kernel states for this plugin (ADR 0446), without its
   // trailing `/`; an older kernel states none and the configured prefix holds.
   const attachmentKeyPrefix = attachmentKeyPrefixOf(diagramStore?.keyPrefix, configuredKeyPrefix);
-  // idaria#838 — the pool needs the operator's `permissions.sql` grant (C7,
+  // idaria#838 — the pool needs the administrator's `permissions.sql` grant (C7,
   // ADR-0050). Without it the kernel refuses the pool with a
   // SqlPermissionError; the channel then runs without a database (cards,
   // meeting state and conversation references in memory) instead of failing
@@ -460,7 +460,7 @@ export async function activate(
   // kernel seams are feature-detected: on a pre-#330 kernel every optional
   // CoreApi method below is undefined and this plugin behaves exactly as
   // before.
-  // Observed conversations survive a restart: the operator's channel list
+  // Observed conversations survive a restart: the administrator's channel list
   // would otherwise be empty but for the catch-all rows after every deploy.
   if (graphPool) {
     conversationObserver.attachPersistence(
@@ -490,7 +490,7 @@ export async function activate(
     // belong to the bot that ACTUALLY captured them — that is the legacy
     // scalar `microsoft_app_id` identity when one is configured (it was the
     // only bot that could have written pre-multi-bot rows), NOT whatever
-    // the operator happened to list first in teams_bots[]. Falls back to
+    // the administrator happened to list first in teams_bots[]. Falls back to
     // the default bot when no scalar identity exists. Best-effort by
     // contract (the store logs + swallows every failure mode); awaited so
     // the keying is settled before the first proactive read.
@@ -590,9 +590,9 @@ export async function activate(
     : undefined;
 
   // --- Per-turn Agent resolution (Phase A) -----------------------------
-  // Late-resolved channelResolver@1: when the multi-orchestrator registry
+  // Late-resolved channelResolver@1: when the multi-agent registry
   // is active, each inbound turn is routed to the Agent that owns the key —
-  // either because the operator bound it in /operator/channels, or because
+  // either because the administrator bound it in /operator/channels, or because
   // the bot IS that Agent (provisioned identity, reported as `exclusive`).
   // Without the resolver service the bot falls back to the legacy
   // chatAgent@1 (the `chatAgent` constant captured above).
@@ -711,10 +711,10 @@ export async function activate(
   });
 
   // Card-click early-ack (#330 field report): the bot needs the proactive
-  // sender to detach long orchestrator turns from Action.Submit HTTP turns.
+  // sender to detach long agent turns from Action.Submit HTTP turns.
   bot.attachProactiveSend(sendProactive);
 
-  // #2043 — authenticated inbound messages for native facilitators. Both
+  // #2043 — authenticated inbound messages for native moderators. Both
   // kernel members are needed: without the subscription lookup the adapter
   // cannot tell which bot moderates which conversation, and it then keeps the
   // mention gate for everybody.
@@ -834,10 +834,10 @@ export async function activate(
   // asked with the INSTANCE's registration (the Microsoft 365 integration's
   // app, `microsoft_app_id`): the per-agent bot registrations hold no Graph
   // application permissions. That is the pre-provisioning bot's credential
-  // set when it is served here; a deployment without it reports
+  // set when it is served here; an instance without it reports
   // `graph_unavailable` instead of asking under some agent's identity, with
-  // `graphUnavailableReason` (above) as the text an operator acts on: the
-  // kernel refuses a facilitation whose readiness check does not pass.
+  // `graphUnavailableReason` (above) as the text an administrator acts on: the
+  // kernel refuses a moderation whose readiness check does not pass.
   const appTemplate = readTeamsAppTemplateInfo();
   if (!appTemplate) {
     core.log('warn', 'teams: appPackage/TEMPLATE_REVISION.txt or manifest.json.template could not be read — installs from an earlier app package will not be reported as outdated');
@@ -851,8 +851,8 @@ export async function activate(
     ...(appTemplate ? { template: appTemplate } : {}),
   });
   facilitatorCore.registerReadinessProvider?.(ctx.agentId, readinessProvider);
-  // The deployment's default Teams bot, for the kernel's Conductor (the only
-  // unknown bot key it routes to a binding or the fallback agent). A kernel
+  // The instance's default Teams bot, for the kernel's Conductor (the only
+  // unknown bot key it routes to a binding or the default agent). A kernel
   // without the seam still derives it from the Microsoft 365 config itself.
   const defaultKeyCore: typeof core & DefaultChannelKeyCoreApi = core;
   defaultKeyCore.registerDefaultChannelKeyProvider?.(
@@ -992,7 +992,7 @@ export async function activate(
       uiRouteCatalog
         .list()
         // Don't list channel-teams' OWN surfaces in the Hub/Tab-Config —
-        // the operator pins those via the App-Manifest's staticTabs[]
+        // the administrator pins those via the App-Manifest's staticTabs[]
         // entry, not as targets-of-itself.
         .filter((r) => r.pluginId !== '@idaria/channel-teams')
         .map((r) => ({
@@ -1143,7 +1143,7 @@ export async function activate(
  * pair cannot describe a bot.
  *
  * `mergeLegacyTeamsBot` decides whether the result is actually adopted (it is
- * skipped when the operator already lists that appId or took the slug).
+ * skipped when the administrator already lists that appId or took the slug).
  */
 function optionalLegacyTeamsBot(
   ctx: PluginContext,

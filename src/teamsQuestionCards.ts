@@ -271,7 +271,7 @@ export class TeamsQuestionCards {
 
   /**
    * Answer one click. `emit` hands an accepted submission to the kernel and
-   * says whether anybody is listening (a facilitation holds the
+   * says whether anybody is listening (a moderation holds the
    * conversation); it is called at most once.
    */
   async handleInvoke(

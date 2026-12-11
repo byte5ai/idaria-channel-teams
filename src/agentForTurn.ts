@@ -8,8 +8,8 @@ import type { AgentSpeaker, ChatAgent, SystemNotice } from './kernel-types.js';
  *   - `activity.recipient.id` (`28:<appId>`) — WHICH BOT was addressed.
  *   - `activity.conversation.id` — WHERE it was said.
  *
- * For a deployment with one bot the conversation is the interesting key: the
- * operator binds each channel to a different agent and the bot key is a
+ * For an instance with one bot the conversation is the interesting key: the
+ * administrator binds each channel to a different agent and the bot key is a
  * catch-all. Provisioning inverts that. Once several agents each have their
  * OWN Entra app, Azure bot and app package, they all sit in the same group
  * chat — so the conversation identifies a room full of bots and cannot say
