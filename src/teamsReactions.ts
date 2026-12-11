@@ -35,7 +35,7 @@ export type TeamsReactionFetch = (
 ) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>;
 
 /** One reaction request waits at most this long: a stalled Bot Connector
- *  must not hold the proactive turn (and the facilitator) for minutes. */
+ *  must not hold the proactive turn (and the moderator) for minutes. */
 export const TEAMS_REACTION_TIMEOUT_MS = 10_000;
 
 /**

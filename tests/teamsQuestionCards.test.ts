@@ -585,7 +585,7 @@ describe('#2089 question cards: clicks a client could forge', () => {
 
     const body = await h.click(ANNA, messageId, { ...h.actionData(content), q0: 'a' }, { conversationId: OTHER_GROUP_CHAT_ID });
 
-    assert.match(String(body.value), /gehört nicht in diese Unterhaltung/);
+    assert.match(String(body.value), /gehört nicht in diesen Chat/);
     assert.deepEqual(h.kernel.events, []);
   });
 
@@ -600,7 +600,7 @@ describe('#2089 question cards: clicks a client could forge', () => {
     assert.deepEqual(h.kernel.events, []);
   });
 
-  it('a click when no facilitation holds the conversation', async () => {
+  it('a click when no moderation holds the conversation', async () => {
     const h = harness({ subscribed: false });
     const { content, messageId } = await h.post(SINGLE);
     const body = await h.click(ANNA, messageId, { ...h.actionData(content), q0: 'a' });
@@ -666,7 +666,7 @@ describe('#2089 question cards: a restart of the Teams channel', () => {
     const ok = await h.click(ANNA, messageId, { ...h.actionData(content), q0: 'b' });
 
     assert.ok(textOf(unknown).includes('Diese Option gibt es auf dieser Karte nicht.'), 'checked against the stored options');
-    assert.match(String(elsewhere.value), /gehört nicht in diese Unterhaltung/, 'the stored conversation');
+    assert.match(String(elsewhere.value), /gehört nicht in diesen Chat/, 'the stored conversation');
     assert.ok(textOf(stale).includes('Der Vorschlag wurde inzwischen geändert'), 'the stored proposal version');
     assert.ok(isCard(ok) && textOf(ok).includes('Mittwoch'));
     assert.deepEqual(
@@ -1114,7 +1114,7 @@ describe('#2089 question cards: findings of the first live clicks (0.38.4)', () 
   });
 });
 
-describe('#2089 question cards under addressed delivery (a facilitation in follow-up)', () => {
+describe('#2089 question cards under addressed delivery (a moderation in follow-up)', () => {
   it('a click is handed to the kernel in addressed mode, and gets "nicht mehr aktiv" once the kernel asks for nothing', async () => {
     const h = harness({ subscribed: false });
     h.kernel.subscribe(GROUP_CHAT_ID, MIRA, 'addressed');

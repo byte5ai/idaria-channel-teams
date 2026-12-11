@@ -91,7 +91,7 @@ describe('#43 readiness provider', () => {
     assert.deepEqual(report, { installed: true, canReadAllMessages: true, canPost: true, ready: true, missing: [] });
   });
 
-  it('asks Graph as the instance, never as the facilitator bot', async () => {
+  it('asks Graph as the instance, never as the moderator bot', async () => {
     const h = harness();
     seen(h, MIRA);
     h.graph.install(GROUP_CHAT_ID, MIRA);

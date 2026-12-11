@@ -25,12 +25,12 @@ compat:
   # (Before 0.58.0: 1.137.0, the first plugin-api that reads `permissions.sql.tables`
   # (idaria ADR 0426, the person data declaration below); the contract test
   # validates it with that version's `parseSqlTablesDeclaration`. The first
-  # idaria core with it is v0.305.0; an older host ignores the key.
+  # idaria kernel with it is v0.305.0; an older host ignores the key.
   # `npm run package` refuses to build when this bound and the devDependency
   # differ.
   # (History of the earlier bounds. Up to 0.56.x: 1.121.0, the first
   # plugin-api with `TigrisStore` and `isNotFound`, which this plugin imports
-  # from there instead of `@idaria/diagrams` (idaria core v0.276.0).
+  # from there instead of `@idaria/diagrams` (idaria kernel v0.276.0).
   # Placeholder floor: the plugin-api of the
   # S6 kernel (1.75.0 on landing, the parent session confirms the number
   # before publishing). It carries the
@@ -53,7 +53,7 @@ lifecycle:
 # US4 (Conductor Surface) — let real Teams activity trigger Conductor workflows.
 # Each `event_emit` capability is registered into the deny-by-default event catalog
 # (a plugin may only emit an id it declared); `ctx.events` itself is provisioned by
-# `events.emit: true` under the `permissions:` block further below. Operators subscribe
+# `events.emit: true` under the `permissions:` block further below. Administrators subscribe
 # a workflow's event-trigger to these ids.
 capabilities:
   - id: "teams.message.posted"
@@ -86,11 +86,11 @@ setup:
          `<your-public-base-url>/api/teams/messages`.
       4. **Channels** → enable **Microsoft Teams**.
 
-      ### Several channel identities (optional)
-      One plugin install can run **several Teams bots**. Each bot is the
-      **channel identity** of one idaria agent (one Entra app registration /
+      ### Several bots (optional)
+      One plugin install can run **several Teams bots**. Each bot is how
+      one idaria agent appears in Teams (one Entra app registration /
       Azure bot per agent). Configure them as a JSON array in
-      **Teams channel identities (bots, JSON)**:
+      **Teams bots (JSON)**:
 
       ```json
       [{"botSlug": "default", "appId": "<entra-app-id>",
@@ -120,7 +120,7 @@ setup:
       - **OAuth Connection Name**: if you add a v4 OAuth connection in the Azure
         Bot Service, put its name here to enable calendar SSO (OBO flow). Empty →
         calendar tools report `sso_unavailable`.
-      - **Notify Team ID**: the AAD groupId of the team where bell notifications
+      - **Notify Team ID**: the AAD groupId of the Teams team where bell notifications
         appear — get it via Teams → Team settings → **Get link to team** (groupId
         query param) or Graph Explorer (`/teams`). Empty → log-only.
       - Attachment prefix, topic URL and directory label have safe defaults.
@@ -133,15 +133,15 @@ setup:
       Verification, data provenance, privacy counters and memory use sit in
       ONE collapsed "Details" element. Buttons appear only for next steps the
       agent itself proposed, for decisions it asks for, and for sign-in or
-      poll cards. What an operator used to switch with the `teams_card_*`
+      poll cards. What an administrator used to switch with the `teams_card_*`
       fields is no longer a switch: those buttons do not exist any more. Old
       `teams_card_*` values in a saved configuration are ignored.
 
       ### 5. An agent's team comes along
-      When one of the bots is added to a team or a chat, the channel tells
-      the kernel which bot it was and, in a team, which team. A kernel with
+      When one of the bots is added to a Teams team or a chat, the channel tells
+      the kernel which bot it was and, in a Teams team, which one. A kernel with
       agent teams then installs the Teams apps of that agent's team members
-      into the same team or chat, for members available to the person who
+      into the same Teams team or chat, for members available to the person who
       added the bot. The kernel does this with its own Teams provisioning;
       this channel installs nothing and needs no permission of its own for
       it. The kernel's provisioning needs
@@ -152,10 +152,10 @@ setup:
       Teams loads `/p/channel-teams/hub` and `/tab-config` without an idaria
       session. Two things make them work:
       1. **Grant the public path** `/p/channel-teams` for this plugin in the
-         operator UI (Plugins → Microsoft Teams Channel → Grants). The
+         admin UI (Plugins → Microsoft Teams Channel → Grants). The
          pages are data-free; the plugin catalogue (`/p/channel-teams/catalog`)
          is only served to a Teams SSO token the idaria kernel verified
-         (requires idaria core with plugin-api >= 1.51.0).
+         (requires idaria kernel with plugin-api >= 1.51.0).
       2. **Teams SSO on the app registration** (once): **Expose an API** →
          Application ID URI `api://<middleware-host>/<app-id>`, scope
          `access_as_user` (admins and users), and authorise the Teams clients
@@ -179,11 +179,11 @@ setup:
          `<deine-public-base-url>/api/teams/messages`.
       4. **Channels** → **Microsoft Teams** aktivieren.
 
-      ### Mehrere Kanalidentitäten (optional)
+      ### Mehrere Bots (optional)
       Eine Plugin-Installation kann **mehrere Teams-Bots** betreiben. Jeder
-      Bot ist die **Kanalidentität** eines idaria-Agenten (eine
+      Bot steht für einen idaria-Agenten in Teams (eine
       Entra-App-Registration / ein Azure-Bot pro Agent). Konfiguration als
-      JSON-Array im Feld **Teams-Kanalidentitäten (Bots, JSON)**:
+      JSON-Array im Feld **Teams-Bots (JSON)**:
 
       ```json
       [{"botSlug": "default", "appId": "<entra-app-id>",
@@ -214,7 +214,7 @@ setup:
       - **OAuth Connection Name**: wenn du im Azure Bot Service eine v4-OAuth-
         Connection einrichtest, ihren Namen hier eintragen → Kalender-SSO (OBO).
         Leer → Kalender-Tools melden `sso_unavailable`.
-      - **Notify Team ID**: AAD-groupId des Teams, in dem Bell-Notifications
+      - **Notify Team ID**: AAD-groupId des Teams-Teams, in dem Bell-Notifications
         erscheinen — via Teams → Team-Einstellungen → **Link zum Team abrufen**
         (groupId-Parameter) oder Graph Explorer (`/teams`). Leer → nur Log.
       - Attachment-Präfix, Topic-URL und Directory-Label haben sichere Defaults.
@@ -222,7 +222,7 @@ setup:
       ### 4. Antwort-Cards (nichts einzustellen)
       Eine Antwort-Card ist der Antworttext plus, wenn die KI-Kennzeichnung
       des Kernels es verlangt, ein dezenter Chip „✨ AI-generated“. Der Beitrag
-      eines Kollegen (Rückfrage) erscheint ihm zugeordnet; ein Hinweis der
+      eines Kollegen (Konsultation) erscheint ihm zugeordnet; ein Hinweis der
       Verwaltungsebene erscheint unter der Überschrift „System“. Prüfung,
       Datenherkunft, Privacy-Zähler und Speichernutzung stehen in EINEM
       eingeklappten „Details“-Element. Buttons gibt es nur für Schritte, die
@@ -233,10 +233,10 @@ setup:
       gespeicherten Konfiguration werden ignoriert.
 
       ### 5. Das Team eines Agenten kommt mit
-      Wird einer der Bots in ein Team oder einen Chat geholt, meldet der
-      Kanal dem Kernel, welcher Bot es war und, in einem Team, welches Team.
+      Wird einer der Bots in ein Teams-Team oder einen Chat geholt, meldet der
+      Kanal dem Kernel, welcher Bot es war und, in einem Teams-Team, welches.
       Ein Kernel mit Agenten-Teams installiert dann die Teams-Apps der
-      Teammitglieder dieses Agenten in dasselbe Team bzw. denselben Chat,
+      Teammitglieder dieses Agenten in dasselbe Teams-Team bzw. denselben Chat,
       für Mitglieder, die der einladenden Person zur Verfügung stehen. Das
       erledigt der Kernel über seine eigene Teams-Provisionierung; dieser
       Kanal installiert nichts und braucht dafür keine eigene Berechtigung.
@@ -252,7 +252,7 @@ setup:
          der Administrationsoberfläche (Plugins → Microsoft Teams Channel → Freigaben).
          Die Seiten selbst enthalten keine Daten; den Plugin-Katalog
          (`/p/channel-teams/catalog`) gibt es nur gegen ein Teams-SSO-Token,
-         das der idaria-Kernel geprüft hat (idaria-Core mit plugin-api
+         das der idaria-Kernel geprüft hat (idaria-Kernel mit plugin-api
          >= 1.51.0).
       2. **Teams-SSO an der App-Registrierung** (einmalig): **Expose an API**
          → Application ID URI `api://<middleware-host>/<app-id>`, Scope
@@ -264,8 +264,8 @@ setup:
   fields:
     - key: "teams_bots"
       type: "string"
-      label: "Teams-Kanalidentitäten (Bots, JSON)"
-      help: "Optionale Multi-Bot-Konfiguration (#860): JSON-Array von Kanalidentitäten (ein Bot je Agent) [{botSlug, appId, tenantId, appPasswordSecretRef, appType?, displayName?}]. appPasswordSecretRef referenziert das Vault-Secret mit dem App-Passwort des Bots (niemals das Passwort inline). appType: MultiTenant | SingleTenant | UserAssignedMSI, Default SingleTenant. Eintrag 0 ist der Default-Bot (bedient auch /api/messages + /api/teams/messages); jeder Bot empfängt unter /api/teams/<botSlug>/messages. Leer lassen → Single-Bot-Betrieb über die Credentials der Microsoft-365-Integration (microsoft_app_id / microsoft_tenant_id / microsoft_app_password, App-Typ aus MICROSOFT_APP_TYPE, Default MultiTenant)."
+      label: "Teams-Bots (JSON)"
+      help: "Optionale Multi-Bot-Konfiguration (#860): JSON-Array von Bots (einer je Agent) [{botSlug, appId, tenantId, appPasswordSecretRef, appType?, displayName?}]. appPasswordSecretRef referenziert das Vault-Secret mit dem App-Passwort des Bots (niemals das Passwort inline). appType: MultiTenant | SingleTenant | UserAssignedMSI, Default SingleTenant. Eintrag 0 ist der Default-Bot (bedient auch /api/messages + /api/teams/messages); jeder Bot empfängt unter /api/teams/<botSlug>/messages. Leer lassen → Single-Bot-Betrieb über die Credentials der Microsoft-365-Integration (microsoft_app_id / microsoft_tenant_id / microsoft_app_password, App-Typ aus MICROSOFT_APP_TYPE, Default MultiTenant)."
       required: false
     - key: "teams_sso_connection_name"
       type: "string"
@@ -281,7 +281,7 @@ setup:
     - key: "teams_notify_team_id"
       type: "string"
       label: "Teams-Team-ID für Bell-Notifications"
-      help: "Group-ID des Microsoft Teams Teams (AAD groupId), in dem plugin-emittierte Notifications als Activity-Feed-Bell erscheinen sollen. Holst du via Teams → Team-Settings → Get link to team → groupId-Query-Param ODER via Graph Explorer (/teams). Leer lassen → Fallback auf log-only."
+      help: "Group-ID des Teams-Teams (AAD groupId), in dem plugin-emittierte Notifications als Activity-Feed-Bell erscheinen sollen. Holst du via Teams → Team-Settings → Get link to team → groupId-Query-Param ODER via Graph Explorer (/teams). Leer lassen → Fallback auf log-only."
       required: false
     - key: "teams_notify_topic_url"
       type: "string"
@@ -309,18 +309,18 @@ playbook:
   when_to_use: |
     Der Teams-Kanal wird aktiviert, sobald die Microsoft-365-Integration
     (app_id + tenant_id + app_password) konfiguriert ist — oder eine
-    explizite Liste von Kanalidentitäten in `teams_bots` steht. Nutzer
+    explizite Liste von Bots in `teams_bots` steht. Nutzer
     erreichen Agenten über Microsoft Teams; der Kanal betreibt die
     Bot-Framework-Runtime unter /api/teams/<botSlug>/messages (plus die
     Default-Bot-Aliasse /api/messages und /api/teams/messages) sowie den
-    signierten Attachment-Proxy unter /attachments/<key>. Der Bot delegiert
-    jeden Nutzer-Turn an die Agentenlaufzeit des Kerns; Adaptive-Card-Rendering +
+    signierten Attachment-Proxy unter /attachments/<key>. Der Bot übergibt
+    jeden Nutzer-Turn an die Agentenlaufzeit des Kernels; Adaptive-Card-Rendering +
     Roster-Resolution bleiben im Kanal.
 
 permissions:
   # idaria#838 / ADR-0050 (C7) — the channel's own tables (question cards,
   # meeting state) come from `migrations/`, applied by the kernel before
-  # activate(), and `graphPool` needs the operator's grant of this block.
+  # activate(), and `graphPool` needs the administrator's grant of this block.
   # Without the grant the channel runs without a database (see plugin.ts).
   sql:
     migrations: "migrations"
@@ -341,7 +341,7 @@ permissions:
     #    allows one; a 1:1 conversation row holds the person's display name
     #    (`peerName`, label) and a group row the members' display names, with
     #    no id at all. `person: none` would claim there is nothing to erase.
-    #    Undeclared, the purge names both to the operator as data it cannot
+    #    Undeclared, the purge names both to the administrator as data it cannot
     #    reach (`plugin_data_undeclared`). Cards go 14 days after their close
     #    (60 days without one), conversations 180 days after the last message.
     tables:
@@ -385,7 +385,7 @@ permissions:
     scratch: false
   # byte5ai/idaria#1596 / #1620 — Teams loads the Hub (`/hub`) and Tab-Config
   # (`/tab-config`) pages inside the Teams client, without the idaria session
-  # cookie. Both routers are only served once the operator grants this path:
+  # cookie. Both routers are only served once the administrator grants this path:
   #  - `/p/channel-teams` (`auth: 'public'`): the two pages, data-free shells;
   #  - `/p/channel-teams/catalog` (`auth: 'teams-sso'`, beneath this entry):
   #    the plugin catalogue the pages show. The KERNEL verifies the Teams SSO
@@ -410,7 +410,7 @@ integrations:
 # registration separately via `DefaultChannelRegistry`).
 #
 # Hard-required (capability-resolver enforces these before activate()):
-#   - `chatAgent@^1` — the orchestrator-published ChatAgentBundle. Channel
+#   - `chatAgent@^1` — the ChatAgentBundle published by the agent runtime. Channel
 #     late-resolves it via `ctx.services.get<ChatAgentBundle>('chatAgent')`
 #     and feeds `bundle.agent` into the TeamsBot. Without it the channel
 #     has nothing to delegate user turns to, so we hard-block (S+10-4b).
@@ -455,7 +455,7 @@ requires:
 # `uiRouteCatalog@1` each make activate() throw when missing, so on the
 # face of it they belong under `requires:`. They must not go there.
 # `resolveCapabilities` builds its provider index exclusively from other
-# plugins' `provides:` lists, and these three are published by the middleware
+# plugins' `provides:` lists, and these three are published by the
 # kernel itself (`middleware/src/index.ts`), not by any plugin manifest. A
 # `requires:` entry naming one of them is therefore permanently unresolved,
 # and an unresolved `requires:` DROPS the consumer from the eligible set — the

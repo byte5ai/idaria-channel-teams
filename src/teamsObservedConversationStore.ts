@@ -1,6 +1,6 @@
 // The conversations the bot has been messaged in, kept across restarts.
 //
-// WHY. The operator's channel list is built from what the observer has seen,
+// WHY. The administrator's channel list is built from what the observer has seen,
 // and that lived in memory. The instance restarts on every deploy; after one,
 // every conversation but the catch-all was gone from the list until somebody
 // wrote in it again, and a binding on such a conversation was shown as stale

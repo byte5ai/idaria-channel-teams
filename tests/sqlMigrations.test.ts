@@ -41,7 +41,7 @@ describe('idaria#838 — plugin migrations', () => {
 
 import { resolveGraphPool } from '../src/graphPoolAccess.js';
 
-describe('idaria#838 — graphPool without the operator grant', () => {
+describe('idaria#838 — graphPool without the administrator grant', () => {
   it('a refused pool is logged with the remedy and the channel runs without a database', () => {
     const warnings: string[] = [];
     const pool = resolveGraphPool(

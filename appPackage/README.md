@@ -2,15 +2,15 @@
 
 Versioned template for the Microsoft Teams **app package** (`manifest.json` +
 icons) that used to live as an unversioned, hand-maintained artifact in the
-middleware deployment. It is the basis for the provisioner's manifest
-generator: the middleware's app-package ZIP generator (byte5ai/idaria#865)
+idaria instance. It is the basis for the provisioner's manifest
+generator: the kernel's app-package ZIP generator (byte5ai/idaria#865)
 renders one package per agent identity by substituting the placeholders below
 and zipping the result together with a per-agent `color.png` / `outline.png`.
 
 Rendered with the legacy single-bot values (kept in
 `tests/appPackageTemplate.test.ts`, never in this README), the template
 reproduces the previously shipped manifest exactly — no breaking change for
-existing single-bot deployments. The test suite proves that.
+existing single-bot instances. The test suite proves that.
 
 ## Placeholders
 
@@ -47,9 +47,9 @@ user-supplied text.
 | `{{DEVELOPER_PRIVACY_URL}}` | `developer.privacyUrl` | default `https://idaria.ai/privacy` |
 | `{{DEVELOPER_TERMS_URL}}` | `developer.termsOfUseUrl` | default `https://idaria.ai/terms` |
 | `{{COMMAND_LISTS}}` | `bots[0].commandLists` — **raw JSON array** | optional; default `[]` (agent-specific command lists are generator input) |
-| `{{TAB_BASE_URL}}` | `staticTabs[0].contentUrl` / `.websiteUrl` (`…/hub`), `configurableTabs[0].configurationUrl` (`…/tab-config`) — the plugin's web-ui surfaces from `src/uiRouter.ts` | deployment-specific, e.g. `https://middleware.example.com/p/channel-teams` |
-| `{{VALID_DOMAINS}}` | `validDomains` — **raw JSON array** | deployment-specific, e.g. `["middleware.example.com"]` — every host Teams may iframe |
-| `{{MIDDLEWARE_HOST}}` | host part of `webApplicationInfo.resource` (`api://<host>/<botId>`) | deployment-specific, e.g. `middleware.example.com` |
+| `{{TAB_BASE_URL}}` | `staticTabs[0].contentUrl` / `.websiteUrl` (`…/hub`), `configurableTabs[0].configurationUrl` (`…/tab-config`) — the plugin's web-ui surfaces from `src/uiRouter.ts` | instance-specific, e.g. `https://middleware.example.com/p/channel-teams` |
+| `{{VALID_DOMAINS}}` | `validDomains` — **raw JSON array** | instance-specific, e.g. `["middleware.example.com"]` — every host Teams may iframe |
+| `{{MIDDLEWARE_HOST}}` | host part of `webApplicationInfo.resource` (`api://<host>/<botId>`) | instance-specific, e.g. `middleware.example.com` |
 
 ### ⚠️ `{{APP_ID}}` is NOT `{{BOT_ID}}`
 
@@ -83,7 +83,7 @@ The template requests ten RSC permissions (Teams allows sixteen per app):
 
 | Permission | For |
 |---|---|
-| `ChatMessage.Read.Chat`, `ChannelMessage.Read.Group` | every message of a chat / a team's channels without @mention |
+| `ChatMessage.Read.Chat`, `ChannelMessage.Read.Group` | every message of a chat / a Teams team's channels without @mention |
 | `ChatMember.Read.Chat`, `ChannelMember.Read.Group` | the roster |
 | `TeamsActivity.Send.Chat`, `TeamsActivity.Send.Group` | activity feed notifications |
 | `OnlineMeeting.ReadBasic.Chat`, `ChannelMeeting.ReadBasic.Group` | meeting start and end events, meeting details |
@@ -141,5 +141,5 @@ outline.png
 ```
 
 This directory ships inside the published plugin ZIP (`scripts/build-zip.mjs`
-stages `appPackage/` at the archive root), so the middleware-side provisioner
+stages `appPackage/` at the archive root), so the kernel-side provisioner
 can consume the template from the installed plugin — no repo checkout needed.

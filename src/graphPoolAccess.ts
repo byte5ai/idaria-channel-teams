@@ -2,7 +2,7 @@ import type { Pool } from 'pg';
 
 /**
  * `graphPool`, or undefined when the kernel has none or refuses it because
- * the operator has not granted `permissions.sql` (idaria#838, ADR-0050 C7:
+ * the administrator has not granted `permissions.sql` (idaria#838, ADR-0050 C7:
  * the kernel throws `SqlPermissionError`). A refusal is logged with the
  * remedy and never thrown, so the channel activates without a database
  * instead of not at all.

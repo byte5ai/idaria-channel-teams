@@ -1,10 +1,10 @@
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 
-// Regression: a multi-bot deployment 401s every bot that is not `teams_bots[0]`
+// Regression: a multi-bot instance 401s every bot that is not `teams_bots[0]`
 // on the no-slug aliases.
 //
-// Field incident (byte5 tenant, 2026-08-31): the deployment's ORIGINAL Azure
+// Field incident (byte5 tenant, 2026-08-31): the instance's ORIGINAL Azure
 // bot — registered on the microsoft365 integration's app registration and
 // still installed in a group chat — kept POSTing to `/api/messages`, the
 // endpoint it was registered with. The moment the first agent was provisioned
@@ -20,7 +20,7 @@ import { strict as assert } from 'node:assert';
 //   1. messagesRouter's route comment — "no messaging endpoint registered on
 //      an existing Azure bot breaks" — the alias serves ONE bot, so it breaks
 //      every other bot pointed at it.
-//   2. plugin.ts's shim comment — "existing single-bot deployments keep
+//   2. plugin.ts's shim comment — "existing single-bot instances keep
 //      working with zero changes" — the legacy scalar identity is DISCARDED
 //      as soon as `teams_bots[]` is set, so its credentials are gone.
 //
@@ -43,7 +43,7 @@ const fakeBot = { run: async () => {} } as unknown as TeamsBot;
 const APP_ID_DEFAULT = 'aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa';
 /** A second provisioned agent. */
 const APP_ID_SECOND = 'bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb';
-/** The deployment's ORIGINAL bot — the one that owns `/api/messages`. */
+/** The instance's ORIGINAL bot — the one that owns `/api/messages`. */
 const APP_ID_LEGACY = 'cccccccc-3333-4333-8333-cccccccccccc';
 
 function identity(botSlug: string, appId: string): TeamsBotIdentity {
@@ -184,7 +184,7 @@ describe('no-slug aliases dispatch per bot, not to a global default', () => {
     assert.equal(turnsLegacy.length, 0);
   });
 
-  it('matches the recipient app id case-insensitively (Azure vs operator casing)', async () => {
+  it('matches the recipient app id case-insensitively (Azure vs administrator casing)', async () => {
     const { artifacts, turnsDefault, turnsLegacy } = makeFixture();
 
     await dispatch(
@@ -266,7 +266,7 @@ describe('legacy scalar identity is merged into teams_bots[], not discarded', ()
     tenantId: 'tenant-legacy',
   });
 
-  it('appends the legacy bot so a provisioned deployment keeps serving it', () => {
+  it('appends the legacy bot so a provisioned instance keeps serving it', () => {
     const configured = [identity('hr', APP_ID_DEFAULT), identity('accounting', APP_ID_SECOND)];
 
     const merged = mergeLegacyTeamsBot(configured, legacy);
@@ -292,9 +292,9 @@ describe('legacy scalar identity is merged into teams_bots[], not discarded', ()
     assert.deepEqual(mergeLegacyTeamsBot(configured, legacy), configured);
   });
 
-  it('does not append when the operator already took the legacy slug', () => {
+  it('does not append when the administrator already took the legacy slug', () => {
     // Appending would throw `duplicate botSlug` at router construction and
-    // take the whole channel down — the operator's explicit config wins.
+    // take the whole channel down — the administrator's explicit config wins.
     const configured = [identity(LEGACY_TEAMS_BOT_SLUG, APP_ID_DEFAULT)];
 
     assert.deepEqual(mergeLegacyTeamsBot(configured, legacy), configured);
@@ -306,7 +306,7 @@ describe('legacy scalar identity is merged into teams_bots[], not discarded', ()
     assert.deepEqual(mergeLegacyTeamsBot(configured, undefined), configured);
   });
 
-  it('yields the legacy bot alone when nothing is configured (single-bot deployment)', () => {
+  it('yields the legacy bot alone when nothing is configured (single-bot instance)', () => {
     assert.deepEqual(mergeLegacyTeamsBot([], legacy), [legacy]);
   });
 });

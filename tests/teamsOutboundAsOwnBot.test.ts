@@ -33,7 +33,7 @@ import {
 } from './support/teamsSimulation.js';
 
 // byte5ai/idaria#2043 §6.2, issue #43 — proactive posts and DMs as the
-// facilitator's own bot. The Bot Connector is simulated.
+// moderator's own bot. The Bot Connector is simulated.
 
 const ROSTER: ChatParticipant[] = [ANNA, BERT].map((user) => ({
   channelUserId: user.id,

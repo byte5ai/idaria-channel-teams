@@ -51,7 +51,7 @@ interface RecordedAction {
  * A `TeamsBot` wired with nothing but the two things this path touches: the
  * tenant id and the routine-action callback. Every other constructor slot is
  * an optional the card branch never reaches, so it stays undefined — which is
- * also the honest shape of a routines-only deployment.
+ * also the honest shape of a routines-only instance.
  */
 function makeBot(opts: { tenantId?: string }): {
   bot: TeamsBot;
@@ -112,7 +112,7 @@ function cardClickContext(from: Record<string, unknown> | undefined): {
 }
 
 describe('#1029 routine card click carries its actor', () => {
-  it('passes tenant + the aad object id the orchestrator path also uses', async () => {
+  it('passes tenant + the aad object id the agent-turn path also uses', async () => {
     const { bot, recorded } = makeBot({ tenantId: TENANT });
     const { context, sent } = cardClickContext({
       id: CHANNEL_USER_ID,
@@ -136,7 +136,7 @@ describe('#1029 routine card click carries its actor', () => {
     assert.deepEqual(sent, ['ok']);
   });
 
-  it('falls back to `from.id` exactly as the orchestrator path does', async () => {
+  it('falls back to `from.id` exactly as the agent-turn path does', async () => {
     // `handleMessage` computes `from.aadObjectId ?? from.id` once and every
     // branch uses it, including `captureRoutineTurn`. Deriving only from
     // `aadObjectId` here would mean the two doors disagree for a user Teams

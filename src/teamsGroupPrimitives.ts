@@ -428,7 +428,7 @@ function conversationForLog(conversationId: string): string {
  * `opts.asChannelKey` the reference of exactly that bot is used and the
  * members are read with that bot's credentials; a bot without a reference in
  * the conversation gets `undefined`, never another bot's view. Without it the
- * lookup is the one of #330: the default bot's reference. A facilitator's
+ * lookup is the one of #330: the default bot's reference. A moderator's
  * chat usually does not contain the default bot, which is why its handshake
  * listed nobody before this option existed.
  *
@@ -577,7 +577,7 @@ function conversationCapabilities(hasRoster: boolean, hasCards: boolean, declare
     mentions: hasRoster,
     poll: true,
     // Declared only once the platform label was SEEN in a Teams client (the
-    // operator switch `teams_native_ai_label`). Undeclared, the kernel adds
+    // administrator switch `teams_native_ai_label`). Undeclared, the kernel adds
     // the instance's disclosure sentence to an agent's own posts: a post is
     // never left without a visible marking (rollout defect D24).
     aiLabel: declaresAiLabel && PROACTIVE_POSTS_CARRY_AI_LABEL,
@@ -604,7 +604,7 @@ export interface TeamsDirectSendDeps {
  * over the cached per-user conversation reference, and no reference means
  * `no_binding`.
  *
- * With `asChannelKey` (a facilitator's private reminder) the DM comes from
+ * With `asChannelKey` (a moderator's private reminder) the DM comes from
  * exactly that bot or not at all:
  *   1. the kernel's reference, if it belongs to that bot;
  *   2. the 1:1 this bot already has with the user (captured on the user's
@@ -775,7 +775,7 @@ export type ConversationPostOutcome =
   | (Extract<FacilitatorDeliveryOutcome, { outcome: 'unreachable' }> & { messageId?: string });
 
 /**
- * SDK conversation-send provider (#330 C3b - the Facilitator's group nudges).
+ * SDK conversation-send provider (#330 C3b - the Moderator's group nudges).
  * Delivers INTO a conversation via the proactive path on the cached
  * per-conversation reference. The kernel has already scope-checked the caller
  * (own ephemeral attachment only); this adapter only knows how to deliver.
@@ -1065,7 +1065,7 @@ export function createTeamsConversationSendAdapter(deps: {
         return {
           outcome: 'unreachable',
           code: 'not_permitted',
-          message: `the question card '${posted.card.cardId}' was posted into another conversation than '${conversationId}'`,
+          message: `the question card '${posted.card.cardId}' was posted into another chat than '${conversationId}'`,
         };
       }
       let activity: Partial<Activity>;
@@ -1124,7 +1124,7 @@ export function createTeamsConversationSendAdapter(deps: {
 
     /**
      * spec 2043 §5.14 — the bot's own reaction on a message of the
-     * conversation: the facilitator acknowledges a contribution without an
+     * conversation: the moderator acknowledges a contribution without an
      * echo. `messageId` is the activity id this plugin reported in the
      * message event (`inboundMessageId`), `conversationId` the conversation
      * id of that event. Sent as exactly the bot `opts.asChannelKey` names,

@@ -27,9 +27,9 @@ import {
 /**
  * byte5ai/idaria#2043 — THE ROSTER IS ONE BOT'S VIEW.
  *
- * First live facilitation (2026-11-18): the handshake listed no participants.
+ * First live moderation (2026-11-18): the handshake listed no participants.
  * The roster adapter looked the conversation up without a bot, i.e. as the
- * instance's DEFAULT bot, and that bot is not in the facilitator's chat. With
+ * instance's DEFAULT bot, and that bot is not in the moderator's chat. With
  * `asChannelKey` (channel-sdk 0.3.2) the roster is read as the asking agent's
  * own bot, or not at all.
  *
@@ -86,7 +86,7 @@ function harness(defaultBot: SimBot = JONAS): {
 const names = (roster: { participants: readonly { userRef: { displayName?: string } }[] } | undefined): (string | undefined)[] =>
   (roster?.participants ?? []).map((participant) => participant.userRef.displayName);
 
-describe('#2043 roster asked as the facilitator\'s own bot', () => {
+describe('#2043 roster asked as the moderator\'s own bot', () => {
   const lines: string[] = [];
   const originalError = console.error;
 
@@ -103,7 +103,7 @@ describe('#2043 roster asked as the facilitator\'s own bot', () => {
   });
 
   it('reads the members as that bot in a chat the default bot is not in', async () => {
-    // Mira is the facilitator's bot; Jonas is the instance's default bot and
+    // Mira is the moderator's bot; Jonas is the instance's default bot and
     // is not in this chat.
     const net = teams({ [GROUP_CHAT_ID]: { bots: [MIRA], people: [ANNA, BERT] } });
     const h = harness();
@@ -155,7 +155,7 @@ describe('#2043 roster asked as the facilitator\'s own bot', () => {
     assert.deepEqual(names(asDefault), [], 'the default bot sees nobody');
     assert.equal(asDefault?.status, 'unknown', 'and says that this is not an answer');
     assert.equal(asDefault?.partial, true);
-    assert.match(asDefault?.statusDetail ?? '', /^HTTP 403: Teams did not return the member list of this conversation\. \(code roster_read_failed\)$/);
+    assert.match(asDefault?.statusDetail ?? '', /^HTTP 403: Teams did not return the member list of this chat\. \(code roster_read_failed\)$/);
     assert.deepEqual(names(asMira), [ANNA.name, BERT.name, MIRA.name], 'the cached empty read of the other bot is not reused');
     assert.deepEqual(net.asked.map((call) => call.as), [JONAS.key, MIRA.key]);
     assert.ok(lines.some((line) => /as=default-bot status=unknown count=0 http=403 detail=.*\(code roster_read_failed\)/.test(line)), lines.join('\n'));

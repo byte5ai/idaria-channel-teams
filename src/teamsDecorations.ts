@@ -30,7 +30,7 @@ export const TEAMS_DECORATION_IDS = Object.freeze({
 
 export type TeamsDecorationId = (typeof TEAMS_DECORATION_IDS)[keyof typeof TEAMS_DECORATION_IDS];
 
-/** Where refusals go: the operator log, once per refused decoration. */
+/** Where refusals go: the administrator log, once per refused decoration. */
 function reportRefusal(refusal: DecorationRefusal): void {
   console.warn(
     `[teams] decoration '${refusal.id}' refused by the channel SDK (${refusal.reason}); not rendered`,

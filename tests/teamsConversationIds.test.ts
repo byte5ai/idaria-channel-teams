@@ -56,7 +56,7 @@ describe('#2043 teamsTurnOrigin — the channel-native conversation id', () => {
     for (const [name, id, conversationType] of cases) {
       const origin = teamsTurnOrigin(
         { conversation: { id, conversationType } },
-        // Bot-qualified, as for every facilitator.
+        // Bot-qualified, as for every moderator.
         `teams-${BOT_KEY}-${id}`,
         'aad-oid-1',
       );

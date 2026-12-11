@@ -90,7 +90,7 @@ export interface TurnContextValue {
 /**
  * The turn-context namespace object the kernel exposes. Injected into the
  * Teams plugin via `deps.turnContext` so the package and the kernel share
- * the same AsyncLocalStorage instance — critical for the orchestrator to
+ * the same AsyncLocalStorage instance — critical for the agent runtime to
  * observe the `chatParticipants` provider the Teams adapter installed.
  */
 export interface TurnContextModule {
@@ -234,7 +234,7 @@ export type RosterStatus = 'complete' | 'partial' | 'unknown';
  *   status        how complete `participants` is
  *   readAt        ISO 8601 UTC, when the platform answered this list; a
  *                 cached answer keeps the time of its read
- *   statusDetail  operator-readable reason when the status is not `complete`
+ *   statusDetail  administrator-readable reason when the status is not `complete`
  * `partial` stays and is true unless the status is `complete`, so a kernel
  * that does not know `status` keeps working.
  */
@@ -259,8 +259,8 @@ export type TeamsTurnOrigin = TurnOrigin & {
   /**
    * channel-sdk 0.3.2 — who spoke, as the platform stated it: the Entra
    * object id and display name of `activity.from`. The kernel builds the
-   * tool call context's `callerUserRef` from it, so a facilitator can name
-   * the person who started a facilitation. (`ChatTurnInput.channelIdentity`
+   * tool call context's `callerUserRef` from it, so a moderator can name
+   * the person who started a moderation. (`ChatTurnInput.channelIdentity`
    * is NOT set by this channel: it has knowledge-graph meaning.)
    */
   readonly speaker?: { readonly kind: string; readonly id: string; readonly displayName?: string };
@@ -316,7 +316,7 @@ export interface TeamsConfigShim {
 }
 
 // ---------------------------------------------------------------------------
-// Native facilitators (byte5ai/idaria#2043) — mirror of the channel-sdk 0.3.0
+// Native moderators (byte5ai/idaria#2043) — mirror of the channel-sdk 0.3.0
 // / plugin-api 1.55.0 additions
 // ---------------------------------------------------------------------------
 //
@@ -410,7 +410,7 @@ export type ChannelReadinessCode =
 export interface ChannelReadinessIssue {
   /** One of {@link ChannelReadinessCode}, or a code a newer channel added. */
   code: ChannelReadinessCode | (string & {});
-  /** Precise, operator-readable reason. */
+  /** Precise, administrator-readable reason. */
   message: string;
 }
 

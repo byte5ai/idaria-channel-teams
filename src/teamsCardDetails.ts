@@ -5,7 +5,7 @@ import { answerDetailsText, type AnswerDetails } from '@idaria/channel-sdk';
  * decoration `answer_details`).
  *
  * Everything that used to sit on the card as its own chip, footer or button
- * (verifier badge, system-data chip, "Konsultiert" footer, privacy and memory
+ * (fact-check badge, system-data chip, "Konsultiert" footer, privacy and memory
  * sections) is part of the channel SDK's single projection of the answer's
  * details, `buildAnswerDetails(answer)`. This module only draws that
  * projection: the card carries one "Details" button and a container that stays

@@ -1,6 +1,6 @@
 // #330 field report — the per-conversation ConversationReference cache is the
 // ONLY way to open a proactive turn (roster reads, group nudges via
-// conversationSend), and it was in-memory: every middleware restart made
+// conversationSend), and it was in-memory: every kernel restart made
 // proactive delivery answer `no_binding` until the conversation happened to
 // produce a new inbound activity. This store write-throughs the cache into
 // `teams_conversation_refs` (kernel graph migration 0009) so references
@@ -52,7 +52,7 @@ export const LEGACY_BOT_APP_ID = '';
 /**
  * Canonical form of a bot app id for keying (DB rows AND in-memory cache
  * keys): trimmed + lower-cased. Azure serialises app ids lowercase but
- * operator-pasted config may differ in casing — a casing drift must never
+ * administrator-pasted config may differ in casing — a casing drift must never
  * split one bot's references into two key spaces. Returns `undefined` for
  * missing/blank input ("the default bot").
  */
@@ -96,7 +96,7 @@ interface PersistedRefRow {
 
 export class PgTeamsConversationRefStore implements TeamsConversationRefPersistence {
   /** Determined lazily from the first schema error; a restart re-probes, so a
-   *  kernel upgrade (which restarts the middleware anyway) is picked up. */
+   *  kernel upgrade (which restarts the kernel anyway) is picked up. */
   private schemaMode: SchemaMode = 'unknown';
   private readonly defaultBotAppId: string | undefined;
 
@@ -190,7 +190,7 @@ export class PgTeamsConversationRefStore implements TeamsConversationRefPersiste
     if (!isDefaultBot) return undefined;
     const legacyRow = rows.find((row) => (row.bot_app_id ?? LEGACY_BOT_APP_ID) === LEGACY_BOT_APP_ID);
     if (legacyRow) return legacyRow;
-    // Single-bot deployment without a configured default (pre-wiring plugin):
+    // Single-bot instance without a configured default (pre-wiring plugin):
     // capture() keys writes on the REAL app id derived from the activity, so a
     // default-bot read may only fall through to it when it is UNAMBIGUOUS —
     // exactly one bot holds a row for this conversation.

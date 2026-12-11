@@ -1,6 +1,6 @@
 // idaria ADR 0426 — the person data declaration in `permissions.sql.tables`.
 // The kernel refuses to activate a plugin whose declaration has a problem, so
-// a typo has to fail here and not in an operator's purge. The parsers are the
+// a typo has to fail here and not in an administrator's purge. The parsers are the
 // ones the kernel runs (`@idaria/plugin-api` >= 1.137.0).
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
@@ -36,7 +36,7 @@ function migrationTables(): string[] {
 }
 
 /** Tables the plugin owns but does not declare, and why (reported to the
- *  operator as `plugin_data_undeclared`, which is the truth for them). */
+ *  administrator as `plugin_data_undeclared`, which is the truth for them). */
 const UNDECLARED_ON_PURPOSE: Readonly<Record<string, string>> = {
   [QUESTION_CARDS_TABLE]: 'candidate AAD ids at card.questions[].candidates[]: two array levels, json_path allows one',
   [OBSERVED_CONVERSATIONS_TABLE]: 'display names without any identity key ADR 0426 can match',

@@ -38,7 +38,7 @@ export type TeamsBotAppType = 'MultiTenant' | 'SingleTenant' | 'UserAssignedMSI'
  *
  * SingleTenant — Azure deprecated creating new MultiTenant app
  * registrations in 07/2025. Only the legacy env shim may still map an
- * existing deployment's `MICROSOFT_APP_TYPE` (historically defaulted to
+ * existing instance's `MICROSOFT_APP_TYPE` (historically defaulted to
  * MultiTenant) onto `teams_bots[0]`; every other bot defaults to this.
  */
 export const DEFAULT_TEAMS_BOT_APP_TYPE: TeamsBotAppType = 'SingleTenant';
@@ -66,7 +66,7 @@ export interface TeamsBotIdentity {
   /** Per-bot app registration type — see {@link TeamsBotAppType}. */
   readonly appType: TeamsBotAppType;
   /** Human-readable name — the channel-directory catch-all row label and
-   *  the name operators see in `/operator/channels`. */
+   *  the name administrators see in `/operator/channels`. */
   readonly displayName: string;
 }
 
@@ -82,7 +82,7 @@ export const TEAMS_BOT_KEY_PREFIX = '28:';
  * rebuild this inline.
  *
  * The app id is normalized to lowercase: Azure serialises app ids
- * lowercase on the wire, but operator-pasted config values may differ in
+ * lowercase on the wire, but administrator-pasted config values may differ in
  * casing. Normalizing HERE (the single key builder) guarantees the key
  * published to the directory and the key parsed from
  * `activity.recipient.id` are the same string regardless of config casing.
@@ -108,7 +108,7 @@ export function parseTeamsBotKey(key: string): string | undefined {
 
 /**
  * Look up a bot by its route slug (`/api/teams/:botSlug/messages`).
- * Exact match — slugs are operator-chosen identifiers, not GUIDs.
+ * Exact match — slugs are administrator-chosen identifiers, not GUIDs.
  */
 export function findTeamsBotBySlug(
   bots: readonly TeamsBotIdentity[],
@@ -122,7 +122,7 @@ export function findTeamsBotBySlug(
  * stripping the `28:` prefix off `activity.recipient.id`.
  *
  * GUID comparison is case-insensitive: Azure serialises app ids
- * lowercase, but operator-pasted config values may differ in casing.
+ * lowercase, but administrator-pasted config values may differ in casing.
  */
 export function findTeamsBotByAppId(
   bots: readonly TeamsBotIdentity[],

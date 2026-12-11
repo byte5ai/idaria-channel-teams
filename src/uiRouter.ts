@@ -282,12 +282,12 @@ export function createTeamsUiShellRouter(
           var T = de ? {
             working: 'Verbindung wird vorbereitet…', popup: 'Melde dich im geöffneten Fenster beim Anbieter an.',
             done: 'Verbunden. Du kannst dieses Fenster schließen und deine Frage wiederholen.',
-            notPerson: 'Dein Konto ist nicht im Verzeichnis dieser Instanz. Bitte wende dich an den Betrieb.',
+            notPerson: 'Dein Konto ist nicht im Verzeichnis dieser Instanz. Bitte wende dich an deinen Administrator.',
             failed: 'Die Verbindung ist fehlgeschlagen.', outside: 'Öffne diese Seite in Microsoft Teams.'
           } : {
             working: 'Preparing the connection…', popup: 'Sign in to the provider in the window that opened.',
             done: 'Connected. You can close this window and ask again.',
-            notPerson: 'Your account is not in this instance\\'s directory. Please contact your operator.',
+            notPerson: 'Your account is not in this instance\\'s directory. Please contact your administrator.',
             failed: 'The connection failed.', outside: 'Open this page inside Microsoft Teams.'
           };
           var status = function (m) { document.getElementById('idaria-status').textContent = m; };
@@ -468,7 +468,7 @@ export function createTeamsUiShellRouter(
  * before this router runs.
  *
  * The first middleware is a fail-closed guard: without `req.teamsSsoUser`
- * (an older core that does not know `'teams-sso'`, or any mis-mount) it
+ * (an older kernel that does not know `'teams-sso'`, or any mis-mount) it
  * answers the kernel's own 401 and never reaches the catalogue.
  */
 export function createTeamsCatalogRouter(opts: TeamsCatalogRouterOptions): Router {

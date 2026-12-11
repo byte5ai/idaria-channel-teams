@@ -37,7 +37,7 @@ import {
  * "✨ AI-generated" chip the answer card draws itself.
  *
  * D24: with the label declared and the sentence stripped everywhere, the
- * facilitator's proactive posts showed no marking in the client. The label
+ * moderator's proactive posts showed no marking in the client. The label
  * that had been seen on turn answers was the card's own chip. So the label
  * counts only once it was SEEN in a client (`teams_native_ai_label`, default
  * off). Off: the sentence stays wherever no card chip is shown. On: label
@@ -98,7 +98,7 @@ describe('#2043 AI marking: turn answers', () => {
     }
   });
 
-  it('a fixed refusal of the facilitator, which now carries aiDisclosure too: label, sentence stripped', async () => {
+  it('a fixed refusal of the moderator, which now carries aiDisclosure too: label, sentence stripped', async () => {
     const refusal = 'Ich bin Mira, Moderator und kein Assistent: Fragen beantworten kann ich nicht.';
     const posted = await turnAnswer({ text: folded(refusal), aiDisclosure: { text: DISCLOSURE } });
 
@@ -107,7 +107,7 @@ describe('#2043 AI marking: turn answers', () => {
     assert.ok(JSON.stringify(posted[0]).includes('Moderator und kein Assistent'));
   });
 
-  it('an answer without a disclosure (the operator turned it off): no chip, no label entity (0.41.0)', async () => {
+  it('an answer without a disclosure (the administrator turned it off): no chip, no label entity (0.41.0)', async () => {
     const posted = await turnAnswer({ text: 'Die Antwort ist 42.' });
 
     assert.equal(posted.length, 1);

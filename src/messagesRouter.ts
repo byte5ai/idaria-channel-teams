@@ -42,7 +42,7 @@ export interface TeamsRouterBotCredentials {
 
 /**
  * Legacy single-bot dependency shape (pre-#860 plugin wiring): one scalar
- * credential set for the whole channel. Kept so single-bot deployments and
+ * credential set for the whole channel. Kept so single-bot instances and
  * the config-wiring shim keep working unchanged; it behaves exactly like a
  * `bots` list with one (identity-less) entry.
  */
@@ -330,7 +330,7 @@ export function createTeamsRouter(deps: TeamsRouterDeps): TeamsRouterArtifacts {
     }
     // Slug integrity gates the per-bot route: an empty slug would make a bot
     // unreachable, a duplicate would silently shadow the later entry (exact
-    // first-match semantics in `findTeamsBotBySlug`). Slugs are operator-chosen
+    // first-match semantics in `findTeamsBotBySlug`). Slugs are administrator-chosen
     // identifiers, so they are log-safe to include in the error.
     if (config.identity !== undefined) {
       const slug = config.identity.botSlug;
@@ -364,7 +364,7 @@ export function createTeamsRouter(deps: TeamsRouterDeps): TeamsRouterArtifacts {
    *  Fallback policy (review #860 W0a, cross-bot isolation): the default
    *  bot serves ONLY (a) references without any bot attribution (legacy
    *  rows, matching the ref store's legacy-row contract) and (b) unknown
-   *  attributions in SINGLE-bot deployments (app-registration rotation:
+   *  attributions in SINGLE-bot instances (app-registration rotation:
    *  the one configured identity is the only sane candidate). With more
    *  than one bot configured, an attributed-but-unknown reference throws a
    *  log-safe error instead — silently continuing another bot's
@@ -417,7 +417,7 @@ export function createTeamsRouter(deps: TeamsRouterDeps): TeamsRouterArtifacts {
    *
    * The alias carries no slug, so the only attribution available is the
    * activity's `recipient.id` (`28:<appId>`) — the bot Teams addressed. In a
-   * multi-bot deployment every Azure registration still pointed at the legacy
+   * multi-bot instance every Azure registration still pointed at the legacy
    * URL would otherwise be authenticated with the default bot's credential
    * set and fail with `Invalid AppId passed on token` on every single turn.
    *
@@ -459,7 +459,7 @@ export function createTeamsRouter(deps: TeamsRouterDeps): TeamsRouterArtifacts {
   //
   // Both no-slug paths exist so no messaging endpoint registered on an
   // existing Azure bot breaks, whichever of the two documented spellings its
-  // operator followed. Several Azure bot registrations may legitimately point
+  // administrator followed. Several Azure bot registrations may legitimately point
   // at the SAME no-slug URL (that is what "the endpoint existing bots point
   // at today" means), so these two cannot serve one fixed bot: they dispatch
   // on the activity's own bot attribution — see `runtimeForAliasRequest`.

@@ -10,7 +10,7 @@
 //
 // A channel message carries the THREAD in its id: every root post is its own
 // conversation, and a reply in that thread arrives under the same id. A
-// facilitation in a channel is therefore scoped to the thread it was started
+// moderation in a channel is therefore scoped to the thread it was started
 // in; a post for that conversation goes into the thread.
 //
 // GRAPH knows neither threads nor this plugin's session scopes. It is asked
@@ -53,9 +53,9 @@ export function isBotKeyPrefixedConversationId(conversationId: string): boolean 
   return BOT_KEY_PREFIXED.test(conversationId);
 }
 
-/** The operator-readable refusal for such an id. */
+/** The administrator-readable refusal for such an id. */
 export function botKeyPrefixedConversationMessage(conversationId: string): string {
-  return `'${conversationId}' is not a Teams conversation id: it starts with a bot key ('${TEAMS_BOT_KEY_PREFIX}<appId>-'), which is how the Teams channel's session scope names a conversation for one bot. The caller has to pass the channel-native conversation id (the part after the bot key, as stated in the turn origin).`;
+  return `'${conversationId}' is not a Teams conversation id: it starts with a bot key ('${TEAMS_BOT_KEY_PREFIX}<appId>-'), which is how the Teams channel's session scope names a chat for one bot. The caller has to pass the channel-native conversation id (the part after the bot key, as stated in the turn origin).`;
 }
 
 const MAX_REPORTED_IDS = 200;

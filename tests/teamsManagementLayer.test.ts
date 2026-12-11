@@ -311,7 +311,7 @@ describe('the sender principal is the one form of every channel', () => {
     assert.deepEqual(sim.resolveCalls, []);
   });
 
-  it('leaves TurnOrigin.principal as the Entra object id the facilitation engine matches participants by', async () => {
+  it('leaves TurnOrigin.principal as the Entra object id the moderation engine matches participants by', async () => {
     const sim = simulatedBot(new SimulatedKernel(), {
       captureConversationReference: () => {},
       emitMembershipEvent: () => {},

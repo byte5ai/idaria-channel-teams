@@ -5,7 +5,7 @@
 // AI MARKING (#643, #2043, D24). Every delivery carries the AI label entity.
 // Whether Teams SHOWS a label for it was never observed, so by default the
 // disclosure sentence the kernel folded into a routine delivery STAYS in the
-// text. Only with the operator switch `teams_native_ai_label` on (the label
+// text. Only with the administrator switch `teams_native_ai_label` on (the label
 // was seen in a client) is the sentence removed, as for a turn answer's
 // card. See `teamsAiMarkingMode.ts`.
 //   - A routine delivery is an answer of the agent: `text` with the folded

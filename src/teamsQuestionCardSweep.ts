@@ -2,7 +2,7 @@
 //
 // WHY. A posted card is closed by the engine's `updateCard`. That call can
 // fail to arrive for reasons this channel never sees: the kernel refuses the
-// action before it reaches the channel (an operator's kill switch, a spent
+// action before it reaches the channel (an administrator's kill switch, a spent
 // budget), or the engine is gone. The engine does not retry a card update.
 // The card then stays in the chat with live inputs and its row stays `open`
 // (rollout pass 6, observation O2).

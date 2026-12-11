@@ -55,7 +55,7 @@ export function readMcpConnectValue(data: unknown): McpConnectValue | undefined 
 }
 
 /**
- * The deployment's public origin, where the connect page lives
+ * The instance's public origin, where the connect page lives
  * (`/p/channel-teams/connect`) — the same host the Teams app package lists as
  * valid domain. `undefined` when none is configured: no Connect card then.
  */

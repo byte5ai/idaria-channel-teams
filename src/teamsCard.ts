@@ -72,9 +72,9 @@ export function aiLabelEntity(): Readonly<typeof AI_LABEL_ENTITY> {
  * into `SemanticAnswer.text` for wire-only channels. Teams has its own
  * provenance surface (the "✨ AI-generated" card chip + the activity-level
  * {@link aiLabelEntity}), so the folded sentence would mark the answer twice.
- * Only the marking line is removed; an operator-authored addendum
+ * Only the marking line is removed; an administrator-authored addendum
  * (`aiDisclosure.operatorNote`, folded as its own paragraph after the line)
- * stays — the operator asked for it explicitly. When the answer consists of
+ * stays — the administrator asked for it explicitly. When the answer consists of
  * nothing but the marking line, it is kept: an empty card body would
  * otherwise degrade to the "keine Antwort" error path.
  */
@@ -86,7 +86,7 @@ export function stripFoldedAiDisclosure(
   if (text === disclosureLine) return text;
   const folded = `\n\n${disclosureLine}`;
   if (text.endsWith(folded)) return text.slice(0, -folded.length);
-  // Line folded mid-text (operator note follows as its own paragraph).
+  // Line folded mid-text (administrator note follows as its own paragraph).
   const withNote = `${folded}\n\n`;
   const idx = text.lastIndexOf(withNote);
   if (idx !== -1) return text.slice(0, idx) + text.slice(idx + folded.length);
@@ -113,7 +113,7 @@ export interface BuildAnswerCardInput {
   /**
    * Draw the card's discreet "✨ AI-generated" chip (decoration
    * `ai_disclosure_chip`). `false` means the kernel did not ask for a visible
-   * marker on this answer: the operator turned the disclosure off, or the
+   * marker on this answer: the administrator turned the disclosure off, or the
    * frequency setting says it is not due (byte5ai/idaria#2087). Absent or
    * `true`: the chip is drawn (a caller without kernel disclosure data keeps
    * the card of old). {@link aiChipDue} derives the value from a kernel
@@ -138,7 +138,7 @@ export interface BuildAnswerCardInput {
    */
   followUpOptions?: ReadonlyArray<{ label: string; prompt: string }>;
   /**
-   * Privacy Shield v4 — real values rendered into `answer` that the LLM
+   * Privacy Shield v4 — real values rendered into `answer` that the model
    * never saw (resolved server-side behind the data-plane boundary). Their
    * occurrences in the answer are highlighted in the card's accent colour
    * (Teams renders accent as its brand violet) so the asker sees at a
@@ -182,7 +182,7 @@ export interface BuildAnswerCardInput {
  * `ai_disclosure_chip`, byte5ai/idaria#2087). Fail-safe in the direction of
  * marking:
  *
- *  - no `aiDisclosure` at all: the operator turned the disclosure `off`, no
+ *  - no `aiDisclosure` at all: the administrator turned the disclosure `off`, no
  *    chip;
  *  - `aiDisclosure` without `markers` (a kernel that predates the frequency
  *    setting): the default `channel_default`, i.e. a chip on every card;
@@ -262,7 +262,7 @@ export function parseBookSlotValue(value: unknown): BookSlotValue | undefined {
   return { type: BOOK_SLOT_VALUE_TYPE, slotId, label };
 }
 
-/** Cap round-tripped option values so an abnormally long LLM response
+/** Cap round-tripped option values so an abnormally long model response
  *  can't bloat the card payload. */
 const CHOICE_VALUE_MAX = 500;
 const FOLLOW_UP_PROMPT_MAX = 500;
@@ -278,7 +278,7 @@ export interface BuildChoiceAskCardInput {
 /**
  * Standalone Adaptive Card for `ask_user_choice` — blocking clarification
  * question with 2–4 option buttons. The turn has already ended by the time
- * this card is rendered; the orchestrator's `pendingUserChoice` field on
+ * this card is rendered; the agent runtime's `pendingUserChoice` field on
  * the `ChatTurnResult` drives the call site.
  *
  * Design mirrors `buildTopicAskCard` (also a button-choice card). The
@@ -824,7 +824,7 @@ function tableCell(
     block['weight'] = 'Bolder';
     block['isSubtle'] = true;
   } else if (kind === 'masked') {
-    // Server-resolved value the LLM never saw — Teams renders Accent violet.
+    // Server-resolved value the model never saw — Teams renders Accent violet.
     block['weight'] = 'Bolder';
     block['color'] = 'Accent';
   }
