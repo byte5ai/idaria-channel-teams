@@ -4,10 +4,10 @@
 // In a conversation an agent moderates, the kernel needs EVERY human message
 // with its platform-stated author: also the ones that do not mention the bot,
 // and edits, deletions, reactions and card answers. This module turns Bot
-// Framework activities into `ConversationMessageEvent`s.
+// Framework activities into `ChatMessageEvent`s.
 //
 // HOW MUCH the kernel is handed is the kernel's answer per bot and
-// conversation (`conversationDelivery`, #2089, channel-sdk 0.3.5):
+// conversation (`chatDelivery`, #2089, channel-sdk 0.3.5):
 //   all        every human message; the mention gate is lifted and the engine
 //              drives every turn (a moderation in `configuring` / `active`)
 //   addressed  only what addresses the bot: a mention of it, a reply to a
@@ -15,7 +15,7 @@
 //              the bot's own 1:1 chat. The mention gate stays, the ordinary
 //              turn still runs (a moderation in `following_up`)
 //   none       nothing
-// A kernel without `conversationDelivery` knows `all` and `none` only.
+// A kernel without `chatDelivery` knows `all` and `none` only.
 //
 // WHAT "A REPLY" IS HERE. The adapter does not keep a list of the bot's own
 // messages that survives a restart, so it does not decide whose message a
@@ -36,10 +36,10 @@
 
 import type { Activity } from 'botbuilder';
 
-import type { CardAnswerValue, ConversationMessageEvent, TeamsUserRef } from './kernel-types.js';
+import type { CardAnswerValue, ChatMessageEvent, TeamsUserRef } from './kernel-types.js';
 import { parseTeamsBotKey, teamsBotKey, TEAMS_BOT_KEY_PREFIX } from './teamsBotIdentity.js';
-import { threadRootMessageId } from './teamsConversationIds.js';
-import { toSdkConversationType } from './teamsGroupPrimitives.js';
+import { threadRootMessageId } from './teamsChatIds.js';
+import { toSdkChatType } from './teamsGroupPrimitives.js';
 import { stripMentionTokens } from './teamsMentions.js';
 import { cardActionData, parsePollAnswerValue } from './teamsPollCard.js';
 
@@ -55,19 +55,19 @@ const FORWARDED_ATTACHMENT_TYPE = 'forwardedMessageReference';
 export type TeamsDeliveryMode = 'all' | 'addressed' | 'none';
 
 /** The kernel calls this module needs, already feature-detected. */
-export interface TeamsConversationMessageSink {
-  isAllMessagesSubscribed(conversationId: string, channelKey: string): boolean;
+export interface TeamsChatMessageSink {
+  isAllMessagesSubscribed(chatId: string, channelKey: string): boolean;
   /** #2089 — absent on a kernel before channel-sdk 0.3.5: then the mode is
    *  `all` where `isAllMessagesSubscribed` says yes, and `none` otherwise. */
-  conversationDelivery?(conversationId: string, channelKey: string): TeamsDeliveryMode;
-  emit(event: ConversationMessageEvent): void;
+  chatDelivery?(chatId: string, channelKey: string): TeamsDeliveryMode;
+  emit(event: ChatMessageEvent): void;
   /**
    * #2086 (kernel 28da9b54a) — `emit` for a message the adapter would answer
    * with a turn of its own: the kernel says whether it consumed the message as
    * the typed answer to an open question. Absent on an older kernel: the
    * message is emitted and the turn runs as before.
    */
-  report?(event: ConversationMessageEvent): Promise<{ answeredCard: boolean }>;
+  report?(event: ChatMessageEvent): Promise<{ answeredCard: boolean }>;
 }
 
 /** How long a turn waits for the kernel's verdict on a message. A slow kernel never delays an answer. */
@@ -87,8 +87,8 @@ export type TeamsAddressedReason = 'mention' | 'direct' | 'reply' | 'card' | 're
 type InboundActivity = Partial<Activity>;
 
 /** What one emitted event is made of beyond what every event carries. */
-type EventPart = Pick<ConversationMessageEvent, 'kind' | 'revision'> &
-  Partial<Pick<ConversationMessageEvent, 'text' | 'replyToMessageId' | 'quoted' | 'forwarded' | 'reaction' | 'cardAnswer'>> & {
+type EventPart = Pick<ChatMessageEvent, 'kind' | 'revision'> &
+  Partial<Pick<ChatMessageEvent, 'text' | 'replyToMessageId' | 'quoted' | 'forwarded' | 'reaction' | 'cardAnswer'>> & {
     messageId: string | undefined;
   };
 
@@ -238,30 +238,30 @@ function genericCardId(value: unknown): string {
  * Emits message events for activities a subscribed bot receives. One instance
  * serves every bot of the plugin; all state is keyed by the receiving bot.
  */
-export class TeamsConversationMessages {
-  /** `${botKey}|${conversationId}|${messageId}` → last revision emitted.
+export class TeamsChatMessages {
+  /** `${botKey}|${chatId}|${messageId}` → last revision emitted.
    *  A HINT only: the kernel assigns the stored revision itself (created = 0,
    *  each edit or deletion = highest stored + 1), so it does not matter that
    *  this in-memory count starts again after a restart. */
   private readonly revisions = new Map<string, number>();
 
   constructor(
-    private readonly sink: TeamsConversationMessageSink,
+    private readonly sink: TeamsChatMessageSink,
     private readonly reportTimeoutMs: number = REPORT_TIMEOUT_MS,
   ) {}
 
   /** What the kernel is handed of this conversation for the bot the
    *  activity was sent to. `none` for anything not positively stated. */
   delivery(activity: InboundActivity): TeamsDeliveryMode {
-    const conversationId = activity.conversation?.id;
+    const chatId = activity.conversation?.id;
     const botKey = receivingBotKey(activity);
-    if (!conversationId || !botKey) return 'none';
+    if (!chatId || !botKey) return 'none';
     try {
-      if (this.sink.conversationDelivery) {
-        const mode = this.sink.conversationDelivery(conversationId, botKey);
+      if (this.sink.chatDelivery) {
+        const mode = this.sink.chatDelivery(chatId, botKey);
         return mode === 'all' || mode === 'addressed' ? mode : 'none';
       }
-      return this.sink.isAllMessagesSubscribed(conversationId, botKey) === true ? 'all' : 'none';
+      return this.sink.isAllMessagesSubscribed(chatId, botKey) === true ? 'all' : 'none';
     } catch (err) {
       console.error('[teams] subscription lookup failed:', err instanceof Error ? err.message : err);
       return 'none';
@@ -475,7 +475,7 @@ export class TeamsConversationMessages {
   }
 
   /** The event for this activity, or `undefined` when nothing is handed over (no delivery, not addressed, no author). */
-  private buildEvent(activity: InboundActivity, part: EventPart): ConversationMessageEvent | undefined {
+  private buildEvent(activity: InboundActivity, part: EventPart): ChatMessageEvent | undefined {
     try {
       const mode = this.delivery(activity);
       if (mode === 'none') return undefined;
@@ -490,18 +490,18 @@ export class TeamsConversationMessages {
       // `addressed`: a deletion names no addressee and is not handed over.
       if (mode === 'addressed' && reason === undefined) return undefined;
       const addressedToBot = isMessage && (reason === 'mention' || reason === 'direct');
-      const conversationId = activity.conversation?.id;
+      const chatId = activity.conversation?.id;
       const botKey = receivingBotKey(activity);
       const author = platformAuthor(activity);
       const { messageId, ...rest } = part;
-      if (!conversationId || !botKey || !author || !messageId) return undefined;
-      const conversationType = toSdkConversationType(activity.conversation?.conversationType);
+      if (!chatId || !botKey || !author || !messageId) return undefined;
+      const chatType = toSdkChatType(activity.conversation?.conversationType);
       const tenantId = tenantOf(activity);
       return {
         channelId: CHANNEL_ID_PLACEHOLDER,
         channelType: CHANNEL_TYPE,
-        conversationId,
-        ...(conversationType ? { conversationType } : {}),
+        chatId,
+        ...(chatType ? { chatType } : {}),
         receivedByChannelKey: botKey,
         messageId,
         author,

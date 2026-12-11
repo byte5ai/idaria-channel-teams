@@ -4,7 +4,7 @@ import { strict as assert } from 'node:assert';
 import type { TurnContext } from 'botbuilder';
 
 import {
-  createTeamsConversationSendAdapter,
+  createTeamsChatSendAdapter,
   createTeamsTargetedSendAdapter,
   parsePollAnswerValue,
   TeamsConversationReferenceCache,
@@ -19,7 +19,7 @@ import {
   connectorError,
   conversationBlockedError,
   documentedNotInstalledError,
-  directConversationId,
+  directChatId,
   GROUP_CHAT_ID,
   JONAS,
   messageActivity,
@@ -43,23 +43,23 @@ const ROSTER: ChatParticipant[] = [ANNA, BERT].map((user) => ({
   userPrincipalName: null,
 }));
 
-function capture(cache: TeamsConversationReferenceCache, bot: SimBot, from: SimUser, conversationId: string, personal = false): void {
+function capture(cache: TeamsConversationReferenceCache, bot: SimBot, from: SimUser, chatId: string, personal = false): void {
   cache.capture({
-    activity: messageActivity({ bot, from, text: 'hi', conversationId, ...(personal ? { conversationType: 'personal' as const } : {}) }),
+    activity: messageActivity({ bot, from, text: 'hi', chatId, ...(personal ? { conversationType: 'personal' as const } : {}) }),
   } as unknown as TurnContext);
 }
 
 function groupHarness(): {
   connector: SimulatedConnector;
-  send: ReturnType<typeof createTeamsConversationSendAdapter>['sendToConversation'];
+  send: ReturnType<typeof createTeamsChatSendAdapter>['sendToChat'];
 } {
   const connector = new SimulatedConnector();
   const refs = new TeamsConversationReferenceCache();
   capture(refs, MIRA, ANNA, GROUP_CHAT_ID);
   capture(refs, JONAS, ANNA, GROUP_CHAT_ID);
   const roster = { list: async () => ROSTER } as unknown as TeamsRosterProvider;
-  const adapter = createTeamsConversationSendAdapter({ refs, sendProactive: connector.sendProactive, roster });
-  return { connector, send: adapter.sendToConversation.bind(adapter) };
+  const adapter = createTeamsChatSendAdapter({ refs, sendProactive: connector.sendProactive, roster });
+  return { connector, send: adapter.sendToChat.bind(adapter) };
 }
 
 function entitiesOf(activity: Record<string, unknown> | undefined): { type?: string; additionalType?: string[] }[] {
@@ -118,7 +118,7 @@ describe('#2043 every message posted as an agent identity carries the AI label, 
   });
 });
 
-describe('#43 sendToConversation as the own bot', () => {
+describe('#43 sendToChat as the own bot', () => {
   it('turns a mention into a real Teams mention and returns the activity id', async () => {
     const { connector, send } = groupHarness();
 
@@ -286,9 +286,9 @@ describe('#43 sendToConversation as the own bot', () => {
     const connector = new SimulatedConnector();
     const refs = new TeamsConversationReferenceCache();
     capture(refs, JONAS, ANNA, GROUP_CHAT_ID);
-    const adapter = createTeamsConversationSendAdapter({ refs, sendProactive: connector.sendProactive });
+    const adapter = createTeamsChatSendAdapter({ refs, sendProactive: connector.sendProactive });
 
-    const outcome = await adapter.sendToConversation(GROUP_CHAT_ID, { text: 'x' }, { asChannelKey: MIRA.key });
+    const outcome = await adapter.sendToChat(GROUP_CHAT_ID, { text: 'x' }, { asChannelKey: MIRA.key });
 
     assert.equal(outcome.outcome, 'unreachable');
     assert.equal(outcome.outcome === 'unreachable' ? outcome.code : '', 'no_binding');
@@ -321,11 +321,11 @@ function directHarness(configured: SimBot[] = [MIRA, JONAS]): {
   return { waits, connector, refs, sendToUser: adapter.sendToUser.bind(adapter) };
 }
 
-function target(user: SimUser, conversationRef?: unknown): Parameters<ReturnType<typeof createTeamsTargetedSendAdapter>['sendToUser']>[0] {
+function target(user: SimUser, chatRef?: unknown): Parameters<ReturnType<typeof createTeamsTargetedSendAdapter>['sendToUser']>[0] {
   return {
     principalId: `user:${user.aadObjectId}`,
     userRef: { kind: 'teams-aad', id: user.aadObjectId, displayName: user.name },
-    ...(conversationRef !== undefined ? { conversationRef } : {}),
+    ...(chatRef !== undefined ? { chatRef } : {}),
   };
 }
 
@@ -342,21 +342,21 @@ describe('#43 sendToUser as the own bot', () => {
     assert.deepEqual(outcome, {
       outcome: 'delivered',
       messageId: connector.sent[0]?.id,
-      conversationId: directConversationId(`${MIRA.appId}|${ANNA.aadObjectId}`),
+      chatId: directChatId(`${MIRA.appId}|${ANNA.aadObjectId}`),
     });
     assert.equal(connector.sent[0]?.asBot, MIRA.key);
   });
 
   it('reuses the 1:1 the bot already has with the user', async () => {
     const { connector, refs, sendToUser } = directHarness();
-    const dm = directConversationId(`${MIRA.appId}|${ANNA.aadObjectId}`);
+    const dm = directChatId(`${MIRA.appId}|${ANNA.aadObjectId}`);
     capture(refs, MIRA, ANNA, dm, true);
 
     const outcome = await sendToUser(target(ANNA), { text: 'x' }, { asChannelKey: MIRA.key });
 
     assert.equal(outcome.outcome, 'delivered');
     assert.deepEqual(connector.opened, [], 'no new conversation is opened');
-    assert.equal(connector.sent[0]?.conversationId, dm);
+    assert.equal(connector.sent[0]?.chatId, dm);
   });
 
   it('uses the regional endpoint the bot was last reached on for a first contact', async () => {
@@ -370,7 +370,7 @@ describe('#43 sendToUser as the own bot', () => {
 
   it('never uses another bot\'s conversation with the same user', async () => {
     const { connector, refs, sendToUser } = directHarness();
-    const jonasDm = directConversationId(`${JONAS.appId}|${ANNA.aadObjectId}`);
+    const jonasDm = directChatId(`${JONAS.appId}|${ANNA.aadObjectId}`);
     capture(refs, JONAS, ANNA, jonasDm, true);
     // The kernel's binding reference also belongs to Jonas.
     const kernelRef = { ...referenceFor(JONAS, jonasDm), conversation: { id: jonasDm, conversationType: 'personal' } };
@@ -379,7 +379,7 @@ describe('#43 sendToUser as the own bot', () => {
 
     assert.equal(outcome.outcome, 'delivered');
     assert.deepEqual(connector.sent.map((s) => s.asBot), [MIRA.key]);
-    assert.notEqual(connector.sent[0]?.conversationId, jonasDm);
+    assert.notEqual(connector.sent[0]?.chatId, jonasDm);
   });
 
   it('returns app_not_installed for the live answer (403 BadArgument) and for the documented one', async () => {
@@ -419,7 +419,7 @@ describe('#43 sendToUser as the own bot', () => {
 
   it('blocked on a known 1:1, and delivered again after the user unblocks', async () => {
     const { connector, refs, sendToUser } = directHarness();
-    capture(refs, MIRA, ANNA, directConversationId(`${MIRA.appId}|${ANNA.aadObjectId}`), true);
+    capture(refs, MIRA, ANNA, directChatId(`${MIRA.appId}|${ANNA.aadObjectId}`), true);
     connector.block(MIRA, ANNA);
 
     const blocked = await sendToUser(target(ANNA), { text: 'x' }, { asChannelKey: MIRA.key });
@@ -479,7 +479,7 @@ describe('#43 sendToUser as the own bot', () => {
 
   it('does not match error codes neither seen live nor documented', async () => {
     const h = directHarness();
-    h.connector.failDirect(MIRA, ANNA, connectorError(403, 'BotNotInConversationRoster', 'The bot is not part of the conversation roster.'));
+    h.connector.failDirect(MIRA, ANNA, connectorError(403, 'BotNotInChatRoster', 'The bot is not part of the conversation roster.'));
 
     const outcome = await h.sendToUser(target(ANNA), { text: 'x' }, { asChannelKey: MIRA.key });
 
@@ -526,21 +526,21 @@ describe('#43 sendToUser as the own bot', () => {
   it('finds the 1:1 again after a restart through a new first contact', async () => {
     const before = directHarness();
     await before.sendToUser(target(ANNA), { text: 'vor dem Neustart' }, { asChannelKey: MIRA.key });
-    const conversationBefore = before.connector.sent[0]?.conversationId;
+    const conversationBefore = before.connector.sent[0]?.chatId;
 
     // New process: empty caches, same Teams.
     const after = directHarness();
     const outcome = await after.sendToUser(target(ANNA), { text: 'nach dem Neustart' }, { asChannelKey: MIRA.key });
 
     assert.equal(outcome.outcome, 'delivered');
-    assert.equal(after.connector.sent[0]?.conversationId, conversationBefore, 'Teams returns the existing 1:1');
+    assert.equal(after.connector.sent[0]?.chatId, conversationBefore, 'Teams returns the existing 1:1');
   });
 
   it('without asChannelKey keeps the #330 behaviour', async () => {
     const { connector, sendToUser } = directHarness();
 
     const noRef = await sendToUser(target(ANNA), { text: 'x' });
-    const dm = directConversationId(`${JONAS.appId}|${ANNA.aadObjectId}`);
+    const dm = directChatId(`${JONAS.appId}|${ANNA.aadObjectId}`);
     const withRef = await sendToUser(target(ANNA, { ...referenceFor(JONAS, dm) }), { text: 'x' });
 
     assert.equal(noRef.outcome === 'unreachable' ? noRef.code : '', 'no_binding');

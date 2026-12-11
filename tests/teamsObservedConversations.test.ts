@@ -51,7 +51,7 @@ class FakeTable {
 const NOW = Date.parse('2026-12-03T08:00:00Z');
 
 const chat = (over: Partial<TeamsConversation> = {}): TeamsConversation => ({
-  conversationId: '19:abc@thread.v2',
+  chatId: '19:abc@thread.v2',
   conversationType: 'groupChat',
   label: 'Teams · Vertrieb',
   tenantId: 'tenant-1',
@@ -73,9 +73,9 @@ describe('PgTeamsObservedConversationStore', () => {
   it('drops conversations past the keep time', async () => {
     const table = new FakeTable();
     const store = new PgTeamsObservedConversationStore(table.pool, undefined, () => NOW);
-    await store.save(chat({ conversationId: 'old', lastSeenAt: NOW - OBSERVED_CONVERSATION_KEEP_MS - 1000 }));
-    await store.save(chat({ conversationId: 'recent', lastSeenAt: NOW - 1000 }));
-    assert.deepEqual((await store.loadAll()).map((c) => c.conversationId), ['recent']);
+    await store.save(chat({ chatId: 'old', lastSeenAt: NOW - OBSERVED_CONVERSATION_KEEP_MS - 1000 }));
+    await store.save(chat({ chatId: 'recent', lastSeenAt: NOW - 1000 }));
+    assert.deepEqual((await store.loadAll()).map((c) => c.chatId), ['recent']);
     assert.deepEqual([...table.rows.keys()], ['recent']);
   });
 
@@ -103,10 +103,10 @@ describe('parseObservedConversation', () => {
     assert.deepEqual(
       parseObservedConversation(
         'a:dm1',
-        { conversationId: 'other', label: 'Teams · DM · Alice', peerName: 'Alice', lastSeenAt: 1, extra: true, members: [] },
+        { chatId: 'other', label: 'Teams · DM · Alice', peerName: 'Alice', lastSeenAt: 1, extra: true, members: [] },
         NOW,
       ),
-      { conversationId: 'a:dm1', label: 'Teams · DM · Alice', peerName: 'Alice', lastSeenAt: NOW },
+      { chatId: 'a:dm1', label: 'Teams · DM · Alice', peerName: 'Alice', lastSeenAt: NOW },
     );
   });
 
@@ -141,7 +141,7 @@ const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolv
 describe('TeamsConversationObserver persistence', () => {
   it('lists restored conversations after a restart', async () => {
     const persistence = new RecordingPersistence();
-    persistence.stored = [chat(), chat({ conversationId: 'a:dm1', conversationType: 'personal', label: 'Teams · DM · Alice Adams' })];
+    persistence.stored = [chat(), chat({ chatId: 'a:dm1', conversationType: 'personal', label: 'Teams · DM · Alice Adams' })];
     const observer = new TeamsConversationObserver();
     observer.attachPersistence(persistence);
     assert.equal(await observer.restore(), 2);
@@ -150,7 +150,7 @@ describe('TeamsConversationObserver persistence', () => {
 
   it('a conversation seen before the restore finished stays as seen', async () => {
     const persistence = new RecordingPersistence();
-    persistence.stored = [chat({ conversationId: 'a:dm1', conversationType: 'personal', label: 'Teams · DM · Old Name' })];
+    persistence.stored = [chat({ chatId: 'a:dm1', conversationType: 'personal', label: 'Teams · DM · Old Name' })];
     const observer = new TeamsConversationObserver();
     observer.attachPersistence(persistence);
     observer.observe(dmTurn('Alice Adams'));
@@ -185,7 +185,7 @@ describe('TeamsConversationObserver persistence', () => {
     t.mock.timers.enable({ apis: ['Date'], now: NOW });
     const persistence = new RecordingPersistence();
     persistence.stored = [
-      { conversationId: 'a:dm1', conversationType: 'personal', label: 'Teams · DM · Alice Adams', peerName: 'Alice Adams', lastSeenAt: NOW - 1000 },
+      { chatId: 'a:dm1', conversationType: 'personal', label: 'Teams · DM · Alice Adams', peerName: 'Alice Adams', lastSeenAt: NOW - 1000 },
     ];
     const observer = new TeamsConversationObserver();
     observer.attachPersistence(persistence);

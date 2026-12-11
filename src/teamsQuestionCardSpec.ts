@@ -112,7 +112,7 @@ function questionProblem(question: CardQuestion, index: number, questionCount: n
       // The volunteer button is a choice of its own: one fixed candidate plus
       // "Ich übernehme das" is a real question. Without the button a fixed
       // list needs two candidates like every other choice.
-      return question.candidates === 'conversation_members'
+      return question.candidates === 'chat_members'
         ? undefined
         : optionsProblem(
             question.candidates,

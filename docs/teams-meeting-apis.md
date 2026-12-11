@@ -100,7 +100,7 @@ than once only once. *Simulated.*
 *Live* for the cause (first moderation, 2026-11-18); *Simulated* for the fix.
 
 The member list of a conversation is read through the Bot Connector as ONE bot, and a
-bot that is not in the conversation gets none. `getRoster(conversationId, { asChannelKey })`
+bot that is not in the conversation gets none. `getRoster(chatId, { asChannelKey })`
 reads it as the asking agent's own bot (its conversation reference, its credentials) or
 answers `undefined`; without `asChannelKey` it is the default bot's view, as before. The
 cache is keyed by bot and conversation. For a channel thread the members are asked for
@@ -111,7 +111,7 @@ the channel. Each read logs one `[teams-roster] roster …` line with the outcom
 *Simulated* for the status logic. *Docs* and *SDK type* for the fields; which of them a
 real tenant fills was **not** captured.
 
-**Status** (kernel spec B §5.5, byte5ai/idaria#2091). `getRoster(conversationId,
+**Status** (kernel spec B §5.5, byte5ai/idaria#2091). `getRoster(chatId,
 { asChannelKey, fresh })` answers with:
 
 | `status` | Meaning | `participants` | `partial` |
@@ -424,7 +424,7 @@ the thread carries it); a quote inside the thread is.
 - A person who uses "Reply" on the reminder sends a quote: `replyToMessageId` is the
   reminder's message id (assumed to be the id the Bot Connector returned for the send;
   to be checked live, P3).
-- `sendToUser` returns `conversationId` (the 1:1) and `messageId` for a delivered direct
+- `sendToUser` returns `chatId` (the 1:1) and `messageId` for a delivered direct
   message. The 1:1 id is per bot and person and is the id private message events carry.
 - The adapter emits a private message as an event only when the kernel asks for that
   1:1 (`addressed`). As of kernel #2118 nothing subscribes a 1:1, so today the private
@@ -432,7 +432,7 @@ the thread carries it); a quote inside the thread is.
 
 **The turn of a private message** states the author as Teams does: `principal`
 `user:<Entra object id>`, `speaker` `{ kind: 'teams-aad', id, displayName }`,
-`conversationType: 'direct'`, `channelConversationId` = the 1:1 id. That is what the
+`chatType: 'direct'`, `channelChatId` = the 1:1 id. That is what the
 kernel's private status path compares with the people a running process lists. A sender
 without an Entra object id (not seen in a 1:1) is stated with the per-bot Teams id and
 matches nobody.
@@ -506,7 +506,7 @@ therefore gives chat and cards and an on-demand roster, and **no lifecycle event
    | `application/vnd.microsoft.meetingParticipantJoin` | `participant_joined` | RSC `OnlineMeetingParticipant.Read.Chat` **and** the Developer Portal subscription |
    | `application/vnd.microsoft.meetingParticipantLeave` | `participant_left` | same |
 
-   Shape: `{ channelId, channelType, conversationId, sessionRef, kind, participants?,
+   Shape: `{ channelId, channelType, chatId, sessionRef, kind, participants?,
    occurredAt }`. `sessionRef` is `channelData.meeting.id` (Teams says not to use
    `value.Id` of the event; without a meeting id the meeting chat id is used).
    `participants` are `value.members[].user` with the Entra object id. `occurredAt` is

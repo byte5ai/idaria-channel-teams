@@ -58,7 +58,7 @@ export function createOverdueCardSweep(deps: OverdueCardSweepDeps): () => Promis
     try {
       return await deps.cards.closeOverdue(async (posted, closed) => {
         if (!posted.messageId) throw new Error('the id of the posted message is not known');
-        const cached = await deps.refs.getOrLoad(posted.conversationId, posted.botAppId);
+        const cached = await deps.refs.getOrLoad(posted.chatId, posted.botAppId);
         const ownerAppId = cached?.ref.bot?.id ? parseTeamsBotKey(cached.ref.bot.id) : undefined;
         if (!cached || (ownerAppId && ownerAppId !== posted.botAppId)) {
           throw new Error(`bot '${posted.botAppId}' has no Teams conversation reference for that conversation`);

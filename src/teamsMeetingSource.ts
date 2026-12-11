@@ -50,8 +50,8 @@ const CHAT_OUTPUTS: readonly SessionOutputCapability[] = ['text', 'mentions', 'c
 /** A 1:1 has nobody to mention and no group to poll. */
 const DIRECT_OUTPUTS: readonly SessionOutputCapability[] = ['text', 'cards'];
 
-export function isTeamsMeetingChat(conversationId: string): boolean {
-  return conversationId.startsWith(MEETING_CHAT_PREFIX);
+export function isTeamsMeetingChat(chatId: string): boolean {
+  return chatId.startsWith(MEETING_CHAT_PREFIX);
 }
 
 /** RSC a chat must have granted for meeting start/end and participant events. */
@@ -64,7 +64,7 @@ export interface TeamsMeetingSourceDeps {
   sessions?: Pick<TeamsMeetingSessions, 'stateFor'> & Partial<Pick<TeamsMeetingSessions, 'stateOrLoad'>>;
   /** The RSC permissions granted to the bot's app in the chat, read from
    *  Graph; `undefined` when they cannot be read. */
-  grantedPermissions?(conversationId: string, asChannelKey: string): Promise<readonly string[] | undefined>;
+  grantedPermissions?(chatId: string, asChannelKey: string): Promise<readonly string[] | undefined>;
   now?: () => Date;
 }
 
@@ -73,10 +73,10 @@ export function createTeamsMeetingSource(deps: TeamsMeetingSourceDeps): MeetingS
 
   /** What the bot saw of the meeting: from memory, else from the stored
    *  state (after a restart), where the sessions offer it. */
-  const meetingState = async (conversationId: string, botKey: string) =>
+  const meetingState = async (chatId: string, botKey: string) =>
     deps.sessions?.stateOrLoad
-      ? deps.sessions.stateOrLoad(conversationId, botKey)
-      : deps.sessions?.stateFor(conversationId, botKey);
+      ? deps.sessions.stateOrLoad(chatId, botKey)
+      : deps.sessions?.stateFor(chatId, botKey);
 
   /**
    * `presence` is declared only when ALL of this holds, none of it assumed:
@@ -91,11 +91,11 @@ export function createTeamsMeetingSource(deps: TeamsMeetingSourceDeps): MeetingS
    *     (the grant is read from Graph).
    * Meet-now and calls never qualify: Teams sends them no participant events.
    */
-  const hasPresence = async (conversationId: string, asChannelKey: string | undefined): Promise<boolean> => {
+  const hasPresence = async (chatId: string, asChannelKey: string | undefined): Promise<boolean> => {
     if (!asChannelKey || !deps.sessions || !deps.grantedPermissions) return false;
-    const state = await meetingState(conversationId, asChannelKey);
+    const state = await meetingState(chatId, asChannelKey);
     if (!state?.isLive || !state.isScheduled || !state.hasSeenParticipantEvent) return false;
-    const granted = await deps.grantedPermissions(conversationId, asChannelKey).catch(() => undefined);
+    const granted = await deps.grantedPermissions(chatId, asChannelKey).catch(() => undefined);
     return (
       granted !== undefined &&
       granted.includes(MEETING_LIFECYCLE_RSC_PERMISSION) &&
@@ -105,22 +105,22 @@ export function createTeamsMeetingSource(deps: TeamsMeetingSourceDeps): MeetingS
 
   return {
     channelType: 'teams',
-    async snapshot(conversationId, opts): Promise<SessionCapabilitySnapshot | undefined> {
+    async snapshot(chatId, opts): Promise<SessionCapabilitySnapshot | undefined> {
       const botAppId = opts.asChannelKey ? parseTeamsBotKey(opts.asChannelKey) : undefined;
       // A named identity that is not a bot key knows nothing about any chat.
       if (opts.asChannelKey !== undefined && !botAppId) return undefined;
-      const known = await deps.refs.getOrLoad(conversationId, botAppId).catch(() => undefined);
+      const known = await deps.refs.getOrLoad(chatId, botAppId).catch(() => undefined);
       if (!known) return undefined;
       const isDirect = known.teamsType === 'personal';
       const botKey = botAppId ? teamsBotKey(botAppId) : undefined;
-      const meeting = botKey ? await meetingState(conversationId, botKey) : undefined;
+      const meeting = botKey ? await meetingState(chatId, botKey) : undefined;
       const sessionRef = opts.sessionRef ?? (meeting?.isLive ? meeting.sessionRef : undefined);
-      const inputs = (await hasPresence(conversationId, botKey))
+      const inputs = (await hasPresence(chatId, botKey))
         ? [...CHAT_INPUTS, 'presence' as const]
         : CHAT_INPUTS;
       return {
         channelType: 'teams',
-        conversationId,
+        chatId,
         ...(sessionRef ? { sessionRef } : {}),
         // `online` is a statement that a meeting is RUNNING, and an engine
         // acts on it. It is made only on evidence: this bot saw the meeting

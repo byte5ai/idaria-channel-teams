@@ -41,7 +41,7 @@ interface Harness {
   graph: SimulatedGraph;
   refs: TeamsConversationReferenceCache;
   provider: ReturnType<typeof createTeamsReadinessProvider>;
-  check(bot: SimBot, conversationId?: string): ReturnType<ReturnType<typeof createTeamsReadinessProvider>['check']>;
+  check(bot: SimBot, chatId?: string): ReturnType<ReturnType<typeof createTeamsReadinessProvider>['check']>;
 }
 
 function harness(opts: { configured?: SimBot[]; withGraph?: boolean; reason?: string } = {}): Harness {
@@ -69,14 +69,14 @@ function harness(opts: { configured?: SimBot[]; withGraph?: boolean; reason?: st
     graph,
     refs,
     provider,
-    check: (bot, conversationId = GROUP_CHAT_ID) => provider.check(conversationId, { asChannelKey: bot.key }),
+    check: (bot, chatId = GROUP_CHAT_ID) => provider.check(chatId, { asChannelKey: bot.key }),
   };
 }
 
 /** The bot has seen an activity from the conversation, so it holds a reference. */
-function seen(h: Harness, bot: SimBot, conversationId = GROUP_CHAT_ID, extra: Record<string, unknown> = {}): void {
+function seen(h: Harness, bot: SimBot, chatId = GROUP_CHAT_ID, extra: Record<string, unknown> = {}): void {
   h.refs.capture({
-    activity: { ...messageActivity({ bot, from: ANNA, text: 'hi', conversationId }), ...extra },
+    activity: { ...messageActivity({ bot, from: ANNA, text: 'hi', chatId }), ...extra },
   } as unknown as TurnContext);
 }
 
@@ -209,7 +209,7 @@ describe('#43 readiness provider', () => {
   it('uses only readiness codes the kernel contract documents', async () => {
     const documented = [
       'no_identity', 'app_not_installed', 'consent_missing', 'cannot_post', 'graph_forbidden',
-      'graph_error', 'graph_unavailable', 'team_unknown', 'unsupported_conversation', 'package_outdated',
+      'graph_error', 'graph_unavailable', 'team_unknown', 'unsupported_chat', 'package_outdated',
     ];
     const seenCodes = new Set<string>();
     const collect = async (run: (h: Harness) => Promise<unknown>): Promise<void> => {
@@ -319,15 +319,15 @@ describe('#43 readiness provider', () => {
     // channel must stay ready from it alone: no new `bot_added`, no message.
     const rows = new Map<string, { ref: Record<string, unknown>; teamsType?: string; botAppId?: string }>();
     const table = {
-      save: async (conversationId: string, ref: unknown, teamsType?: string, botAppId?: string): Promise<void> => {
+      save: async (chatId: string, ref: unknown, teamsType?: string, botAppId?: string): Promise<void> => {
         // Through JSON, as the database column stores it.
-        rows.set(`${botAppId ?? ''}|${conversationId}`, {
+        rows.set(`${botAppId ?? ''}|${chatId}`, {
           ref: JSON.parse(JSON.stringify(ref)) as Record<string, unknown>,
           ...(teamsType ? { teamsType } : {}),
           ...(botAppId ? { botAppId } : {}),
         });
       },
-      load: async (conversationId: string, botAppId?: string) => rows.get(`${botAppId ?? ''}|${conversationId}`),
+      load: async (chatId: string, botAppId?: string) => rows.get(`${botAppId ?? ''}|${chatId}`),
     };
     const before = harness();
     before.refs.attachPersistence(table as never);
@@ -383,12 +383,12 @@ describe('#43 readiness provider', () => {
 
   it('treats the bot\'s own 1:1 as readable without a grant lookup', async () => {
     const h = harness();
-    const conversationId = 'a:1dRsHCobZ1AxURzY05Dc_personal';
+    const chatId = 'a:1dRsHCobZ1AxURzY05Dc_personal';
     h.refs.capture({
-      activity: messageActivity({ bot: MIRA, from: ANNA, text: 'hi', conversationId, conversationType: 'personal' }),
+      activity: messageActivity({ bot: MIRA, from: ANNA, text: 'hi', chatId, conversationType: 'personal' }),
     } as unknown as TurnContext);
 
-    assert.equal((await h.check(MIRA, conversationId)).ready, true);
+    assert.equal((await h.check(MIRA, chatId)).ready, true);
     assert.deepEqual(h.graph.requests, []);
   });
 

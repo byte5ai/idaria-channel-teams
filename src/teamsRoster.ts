@@ -215,8 +215,8 @@ export class TeamsRosterProvider {
     return { ...entry, fromCache: false };
   }
 
-  private static key(botId: string, conversationId: string): string {
-    return `${botId}|${conversationId}`;
+  private static key(botId: string, chatId: string): string {
+    return `${botId}|${chatId}`;
   }
 
   /**
@@ -224,9 +224,9 @@ export class TeamsRosterProvider {
    * `membersRemoved` events so a stale roster doesn't persist across changes.
    * Optional; TTL bounds staleness either way.
    */
-  invalidate(conversationId: string): void {
+  invalidate(chatId: string): void {
     // Every bot's view of the conversation: a membership change concerns all.
-    const suffix = `|${conversationId}`;
+    const suffix = `|${chatId}`;
     for (const key of [...this.cache.keys()]) {
       if (key.endsWith(suffix)) this.cache.delete(key);
     }

@@ -4,7 +4,7 @@ import { strict as assert } from 'node:assert';
 import { TeamsInfo, type TurnContext } from 'botbuilder';
 
 import {
-  createTeamsConversationSendAdapter,
+  createTeamsChatSendAdapter,
   createTeamsDirectorySource,
   createTeamsPeopleDirectoryProvider,
   createTeamsReadinessProvider,
@@ -64,7 +64,7 @@ afterEach(() => {
 });
 
 function capture(refs: TeamsConversationReferenceCache): void {
-  refs.capture({ activity: messageActivity({ bot: MIRA, from: ANNA, text: 'hi', conversationId: GROUP_CHAT_ID }) } as unknown as TurnContext);
+  refs.capture({ activity: messageActivity({ bot: MIRA, from: ANNA, text: 'hi', chatId: GROUP_CHAT_ID }) } as unknown as TurnContext);
 }
 
 describe('#104 place 2 — a refused reaction', () => {
@@ -74,7 +74,7 @@ describe('#104 place 2 — a refused reaction', () => {
     const connector = new SimulatedConnector();
     const body = JSON.stringify({ error: { code: 'Forbidden', message: LEAK_TEXT } });
     const fetchImpl: TeamsReactionFetch = async () => ({ ok: false, status: 403, text: async () => body });
-    const adapter = createTeamsConversationSendAdapter({ refs, sendProactive: connector.sendProactive, reactionFetch: fetchImpl });
+    const adapter = createTeamsChatSendAdapter({ refs, sendProactive: connector.sendProactive, reactionFetch: fetchImpl });
 
     const outcome = await adapter.react(GROUP_CHAT_ID, 'm-1', 'acknowledge', { asChannelKey: MIRA.key });
 
@@ -92,7 +92,7 @@ describe('#104 place 2 — a refused reaction', () => {
     capture(refs);
     const connector = new SimulatedConnector();
     const fetchImpl: TeamsReactionFetch = async () => ({ ok: false, status: 500, text: async () => LEAK_TEXT });
-    const adapter = createTeamsConversationSendAdapter({ refs, sendProactive: connector.sendProactive, reactionFetch: fetchImpl, retry: { sleep: async () => {} } });
+    const adapter = createTeamsChatSendAdapter({ refs, sendProactive: connector.sendProactive, reactionFetch: fetchImpl, retry: { sleep: async () => {} } });
 
     const outcome = await adapter.react(GROUP_CHAT_ID, 'm-1', 'acknowledge', { asChannelKey: MIRA.key });
 
@@ -166,14 +166,14 @@ describe('#104 place 1 — a failed post and send as the bot', () => {
   it('a group post that Teams refuses returns channel_error with a fixed sentence', async () => {
     const refs = new TeamsConversationReferenceCache();
     capture(refs);
-    const adapter = createTeamsConversationSendAdapter({
+    const adapter = createTeamsChatSendAdapter({
       refs,
       sendProactive: async () => {
         throw leakyConnectorError(403);
       },
     });
 
-    const outcome = await adapter.sendToConversation(GROUP_CHAT_ID, { text: 'Hallo' }, { asChannelKey: MIRA.key });
+    const outcome = await adapter.sendToChat(GROUP_CHAT_ID, { text: 'Hallo' }, { asChannelKey: MIRA.key });
 
     assert.deepEqual(outcome, {
       outcome: 'unreachable',
@@ -192,7 +192,7 @@ describe('#104 place 1 — a failed post and send as the bot', () => {
     const targeted = createTeamsTargetedSendAdapter({ sendProactive, retry: { sleep: async () => {} } });
 
     const direct = await targeted.sendToUser(
-      { principalId: 'user:anna', conversationRef: { conversation: { id: 'a:1' }, bot: { id: MIRA.key } } },
+      { principalId: 'user:anna', chatRef: { conversation: { id: 'a:1' }, bot: { id: MIRA.key } } },
       { text: 'x' },
     );
 
@@ -297,13 +297,13 @@ describe('#104 place 5 — readiness', () => {
   it('a failed post is reported later as cannot_post without its text', async () => {
     const refs = new TeamsConversationReferenceCache();
     capture(refs);
-    const send = createTeamsConversationSendAdapter({
+    const send = createTeamsChatSendAdapter({
       refs,
       sendProactive: async () => {
         throw leakyConnectorError(403);
       },
     });
-    await send.sendToConversation(GROUP_CHAT_ID, { text: 'Hallo' }, { asChannelKey: MIRA.key });
+    await send.sendToChat(GROUP_CHAT_ID, { text: 'Hallo' }, { asChannelKey: MIRA.key });
     const provider = createTeamsReadinessProvider({ botLabel: () => MIRA.name, refs });
 
     const report = await provider.check(GROUP_CHAT_ID, { asChannelKey: MIRA.key });

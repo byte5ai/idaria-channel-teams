@@ -73,7 +73,7 @@ export function aiLabelEntity(): Readonly<typeof AI_LABEL_ENTITY> {
  * provenance surface (the "✨ AI-generated" card chip + the activity-level
  * {@link aiLabelEntity}), so the folded sentence would mark the answer twice.
  * Only the marking line is removed; an administrator-authored addendum
- * (`aiDisclosure.operatorNote`, folded as its own paragraph after the line)
+ * (`aiDisclosure.adminNote`, folded as its own paragraph after the line)
  * stays — the administrator asked for it explicitly. When the answer consists of
  * nothing but the marking line, it is kept: an empty card body would
  * otherwise degrade to the "keine Antwort" error path.
@@ -278,7 +278,7 @@ export interface BuildChoiceAskCardInput {
 /**
  * Standalone Adaptive Card for `ask_user_choice` — blocking clarification
  * question with 2–4 option buttons. The turn has already ended by the time
- * this card is rendered; the agent runtime's `pendingUserChoice` field on
+ * this card is rendered; the agent runtime's `pendingClarifyingQuestion` field on
  * the `ChatTurnResult` drives the call site.
  *
  * Design mirrors `buildTopicAskCard` (also a button-choice card). The

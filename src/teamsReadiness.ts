@@ -33,12 +33,12 @@ import type {
 import { templateRevisionOfAppVersion, type TeamsAppTemplateInfo } from './teamsAppTemplate.js';
 import { parseTeamsBotKey, TEAMS_BOT_KEY_PREFIX } from './teamsBotIdentity.js';
 import {
-  bareConversationId,
-  botKeyPrefixedConversationMessage,
-  isBotKeyPrefixedConversationId,
-  isChannelConversationId,
-  reportBotKeyPrefixedConversationId,
-} from './teamsConversationIds.js';
+  bareChatId,
+  botKeyPrefixedChatMessage,
+  isBotKeyPrefixedChatId,
+  isChannelChatId,
+  reportBotKeyPrefixedChatId,
+} from './teamsChatIds.js';
 import type { TeamsConversationReferenceCache } from './teamsGroupPrimitives.js';
 import { logPlatformError, platformErrorReference, platformErrorStatus, platformErrorText } from './teamsPlatformErrorText.js';
 
@@ -309,14 +309,14 @@ export interface TeamsReadinessProvider extends ChannelReadinessProvider {
    * Graph answers 400 `ResourceSpecificPermissionsMismatch`; it is therefore
    * read from the catalog, never from this repo's template.
    */
-  repairConsent(conversationId: string, opts: { asChannelKey: string }): Promise<ConsentRepairOutcome>;
+  repairConsent(chatId: string, opts: { asChannelKey: string }): Promise<ConsentRepairOutcome>;
   /**
    * The RSC permissions granted to this bot's app in a chat right now, read
    * from Graph. `undefined` when that cannot be read (no Graph client, a
    * refusal, a channel, an unknown identity): the caller must then treat
    * every permission as not granted.
    */
-  grantedPermissions(conversationId: string, opts: { asChannelKey: string }): Promise<readonly string[] | undefined>;
+  grantedPermissions(chatId: string, opts: { asChannelKey: string }): Promise<readonly string[] | undefined>;
 }
 
 export function createTeamsReadinessProvider(deps: TeamsReadinessDeps): TeamsReadinessProvider {
@@ -327,17 +327,17 @@ export function createTeamsReadinessProvider(deps: TeamsReadinessDeps): TeamsRea
    * arrives as `groupChat`, and old group chats carry `@thread.skype`.
    */
   const scopeFor = async (
-    conversationId: string,
+    chatId: string,
     teamsType: string | undefined,
     botAppId: string,
   ): Promise<Scope | { missingTeamId: true }> => {
-    const isChannel = teamsType === 'channel' || isChannelConversationId(conversationId);
+    const isChannel = teamsType === 'channel' || isChannelChatId(chatId);
     if (!isChannel) {
       return {
         kind: 'chat',
         // The plain chat id. A chat id has no thread part; cut one anyway
         // rather than hand Graph something it answers with a bare 400.
-        path: `/chats/${encodeURIComponent(bareConversationId(conversationId))}`,
+        path: `/chats/${encodeURIComponent(bareChatId(chatId))}`,
         permission: CHAT_READ_ALL_RSC_PERMISSION,
         readPermission: CHAT_INSTALL_READ_GRAPH_PERMISSION,
         consentPermission: CHAT_CONSENT_GRAPH_PERMISSION,
@@ -347,7 +347,7 @@ export function createTeamsReadinessProvider(deps: TeamsReadinessDeps): TeamsRea
     // A channel, or one thread of it (`…;messageid=<root>`): Graph keeps the
     // installation and the grants on the TEAM. The thread id is this
     // plugin's and the kernel's key only.
-    const teamId = await deps.refs.resolveTeamId(conversationId, botAppId);
+    const teamId = await deps.refs.resolveTeamId(chatId, botAppId);
     if (!teamId) return { missingTeamId: true };
     return {
       kind: 'team',
@@ -362,10 +362,10 @@ export function createTeamsReadinessProvider(deps: TeamsReadinessDeps): TeamsRea
   /** #2043 — `28:<appId>-<id>` is a fragment of this plugin's session scope,
    *  not a conversation id. Refused by name: Graph would answer a bare 400
    *  and no reference exists under such an id. */
-  const callerBug = (conversationId: string, where: string): ChannelReadinessIssue | undefined => {
-    if (!isBotKeyPrefixedConversationId(conversationId)) return undefined;
-    reportBotKeyPrefixedConversationId(conversationId, where);
-    return { code: 'unsupported_conversation', message: botKeyPrefixedConversationMessage(conversationId) };
+  const callerBug = (chatId: string, where: string): ChannelReadinessIssue | undefined => {
+    if (!isBotKeyPrefixedChatId(chatId)) return undefined;
+    reportBotKeyPrefixedChatId(chatId, where);
+    return { code: 'unsupported_chat', message: botKeyPrefixedChatMessage(chatId) };
   };
 
   const identify = (asChannelKey: string): { botAppId: string; label: string } | ChannelReadinessIssue => {
@@ -373,14 +373,14 @@ export function createTeamsReadinessProvider(deps: TeamsReadinessDeps): TeamsRea
     if (!botAppId) {
       return {
         code: 'no_identity',
-        message: `'${asChannelKey}' is not a Teams bot identity (expected '${TEAMS_BOT_KEY_PREFIX}<appId>'). A facilitator needs its own Teams bot.`,
+        message: `'${asChannelKey}' is not a Teams bot identity (expected '${TEAMS_BOT_KEY_PREFIX}<appId>'). A moderator needs its own Teams bot.`,
       };
     }
     const label = deps.botLabel(botAppId);
     if (label === undefined) {
       return {
         code: 'no_identity',
-        message: 'this bot identity is not configured in the Teams channel (teams_bots[]). A facilitator needs its own Teams bot; no other bot is used in its place.',
+        message: 'this bot identity is not configured in the Teams channel (teams_bots[]). A moderator needs its own Teams bot; no other bot is used in its place.',
       };
     }
     return { botAppId, label };
@@ -388,8 +388,8 @@ export function createTeamsReadinessProvider(deps: TeamsReadinessDeps): TeamsRea
 
   /** The bot's OWN reference only: another bot's reference says nothing
    *  about this one and must never be posted through. */
-  const ownReference = async (conversationId: string, botAppId: string) => {
-    const cached = await deps.refs.getOrLoad(conversationId, botAppId).catch(() => undefined);
+  const ownReference = async (chatId: string, botAppId: string) => {
+    const cached = await deps.refs.getOrLoad(chatId, botAppId).catch(() => undefined);
     const ownerAppId = cached?.ref.bot?.id ? parseTeamsBotKey(cached.ref.bot.id) : undefined;
     return cached && (ownerAppId === undefined || ownerAppId === botAppId) ? cached : undefined;
   };
@@ -397,15 +397,15 @@ export function createTeamsReadinessProvider(deps: TeamsReadinessDeps): TeamsRea
   return {
     channelType: 'teams',
 
-    async check(conversationId, opts): Promise<ChannelReadinessReport> {
+    async check(chatId, opts): Promise<ChannelReadinessReport> {
       const identity = identify(opts.asChannelKey);
       if ('code' in identity) return report(NOTHING, [identity]);
       const { botAppId, label } = identity;
-      const wrongId = callerBug(conversationId, 'readiness check');
+      const wrongId = callerBug(chatId, 'readiness check');
       if (wrongId) return report(NOTHING, [wrongId]);
 
-      const reference = await ownReference(conversationId, botAppId);
-      const lastPost = deps.refs.lastPostResult(conversationId, botAppId);
+      const reference = await ownReference(chatId, botAppId);
+      const lastPost = deps.refs.lastPostResult(chatId, botAppId);
       const canPost = reference !== undefined && lastPost?.ok !== false;
       const postIssue: ChannelReadinessIssue | undefined = canPost
         ? undefined
@@ -422,7 +422,7 @@ export function createTeamsReadinessProvider(deps: TeamsReadinessDeps): TeamsRea
         return report({ installed: true, canReadAllMessages: true, canPost }, postIssue ? [postIssue] : []);
       }
 
-      const scope = await scopeFor(conversationId, reference?.teamsType, botAppId);
+      const scope = await scopeFor(chatId, reference?.teamsType, botAppId);
       if ('missingTeamId' in scope) {
         return report({ ...NOTHING, canPost }, [
           {
@@ -495,18 +495,18 @@ export function createTeamsReadinessProvider(deps: TeamsReadinessDeps): TeamsRea
       return report({ installed, canReadAllMessages, canPost }, missing);
     },
 
-    async grantedPermissions(conversationId, opts): Promise<readonly string[] | undefined> {
+    async grantedPermissions(chatId, opts): Promise<readonly string[] | undefined> {
       const identity = identify(opts.asChannelKey);
-      if ('code' in identity || !deps.graph || callerBug(conversationId, 'granted permissions')) return undefined;
-      const reference = await ownReference(conversationId, identity.botAppId);
-      const scope = await scopeFor(conversationId, reference?.teamsType, identity.botAppId);
+      if ('code' in identity || !deps.graph || callerBug(chatId, 'granted permissions')) return undefined;
+      const reference = await ownReference(chatId, identity.botAppId);
+      const scope = await scopeFor(chatId, reference?.teamsType, identity.botAppId);
       if ('missingTeamId' in scope || scope.kind !== 'chat') return undefined;
       const graph = deps.graph;
       const grants = await lookup(() => readGrants(graph, scope, identity.botAppId), 'permission grants');
       return grants.state === 'read' ? grants.value : undefined;
     },
 
-    async repairConsent(conversationId, opts): Promise<ConsentRepairOutcome> {
+    async repairConsent(chatId, opts): Promise<ConsentRepairOutcome> {
       const identity = identify(opts.asChannelKey);
       if ('code' in identity) return { outcome: 'failed', code: identity.code, message: identity.message };
       const graph = deps.graph;
@@ -517,10 +517,10 @@ export function createTeamsReadinessProvider(deps: TeamsReadinessDeps): TeamsRea
           message: deps.graphUnavailableReason ?? 'no Graph client that can write is available to the Teams channel.',
         };
       }
-      const wrongId = callerBug(conversationId, 'consent repair');
-      if (wrongId) return { outcome: 'failed', code: 'unsupported_conversation', message: wrongId.message };
-      const reference = await ownReference(conversationId, identity.botAppId);
-      const scope = await scopeFor(conversationId, reference?.teamsType, identity.botAppId);
+      const wrongId = callerBug(chatId, 'consent repair');
+      if (wrongId) return { outcome: 'failed', code: 'unsupported_chat', message: wrongId.message };
+      const reference = await ownReference(chatId, identity.botAppId);
+      const scope = await scopeFor(chatId, reference?.teamsType, identity.botAppId);
       if ('missingTeamId' in scope) {
         return {
           outcome: 'failed',

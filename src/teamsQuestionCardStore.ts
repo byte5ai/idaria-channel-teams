@@ -7,7 +7,7 @@
 // this table the adapter knows after a restart what it posted, where, and as
 // which bot.
 //
-// THE TABLE is `teams_question_cards`, next to `teams_conversation_refs` on
+// THE TABLE is `teams_question_cards`, next to `teams_chat_refs` on
 // the same pool. Unlike that one (a kernel migration), this table is the
 // plugin's own: `migrations/0001_question_cards.sql`, applied by the kernel
 // under the granted `permissions.sql` (idaria#838). The same DDL also runs
@@ -32,7 +32,7 @@ export interface StoredQuestionCard {
   /** Lower-cased Entra app id of the bot that posted the card. */
   botAppId: string;
   card: QuestionCard;
-  conversationId: string;
+  chatId: string;
   messageId: string | undefined;
   /** Set once the engine closed the card. */
   closed?: ClosedCardView;
@@ -101,11 +101,31 @@ interface Row {
   closed: ClosedCardView | null;
 }
 
+/**
+ * A card stored before the kernel's glossary names (plugin-api 2.0.0) says
+ * `candidates: "conversation_members"` for the people picker; the kernel says
+ * `chat_members` now. Read as the current value, so a card that was open
+ * across the upgrade keeps its picker. The row itself is left as it is.
+ */
+export function withCurrentCardNames(card: QuestionCard): QuestionCard {
+  const questions = (card as { questions?: unknown }).questions;
+  if (!Array.isArray(questions)) return card;
+  const isLegacy = (question: unknown): boolean =>
+    (question as { candidates?: unknown } | null)?.candidates === 'conversation_members';
+  if (!questions.some(isLegacy)) return card;
+  return {
+    ...card,
+    questions: questions.map((question: unknown) =>
+      isLegacy(question) ? { ...(question as object), candidates: 'chat_members' } : question,
+    ),
+  } as QuestionCard;
+}
+
 function toRecord(row: Row): StoredQuestionCard {
   return {
     botAppId: row.bot_app_id,
-    card: row.card,
-    conversationId: row.conversation_id,
+    card: withCurrentCardNames(row.card),
+    chatId: row.conversation_id,
     messageId: row.message_id ?? undefined,
     ...(row.state === 'closed' && row.closed ? { closed: row.closed } : {}),
   };
@@ -161,7 +181,7 @@ export class PgTeamsQuestionCardStore implements TeamsQuestionCardPersistence {
       [
         record.botAppId.toLowerCase(),
         record.card.cardId,
-        record.conversationId,
+        record.chatId,
         record.messageId ?? null,
         record.card.proposalId ?? null,
         record.card.proposalVersion ?? null,

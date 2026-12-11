@@ -18,7 +18,7 @@ import {
   cardSubmitActivity,
   channelThreadId,
   deleteActivity,
-  directConversationId,
+  directChatId,
   editActivity,
   GROUP_CHAT_ID,
   JONAS,
@@ -58,7 +58,7 @@ function followUp(): { kernel: SimulatedKernel; sim: ReturnType<typeof simulated
   return { kernel, sim: simulatedBot(kernel) };
 }
 
-const quoteOfReminder = (text: string, extra: { mention?: boolean; conversationId?: string; conversationType?: 'personal' | 'channel' } = {}) =>
+const quoteOfReminder = (text: string, extra: { mention?: boolean; chatId?: string; conversationType?: 'personal' | 'channel' } = {}) =>
   quotedReplyActivity({
     bot: MIRA,
     from: ANNA,
@@ -212,14 +212,14 @@ describe('#2089 addressed mode in a channel thread', () => {
     const kernel = new SimulatedKernel();
     kernel.subscribe(THREAD, MIRA, 'addressed');
     const sim = simulatedBot(kernel);
-    const inThread = { conversationId: THREAD, conversationType: 'channel' as const };
+    const inThread = { chatId: THREAD, conversationType: 'channel' as const };
 
     // Every message of a thread carries the root as `replyToId`.
     await sim.deliver({ ...messageActivity({ bot: MIRA, from: ANNA, text: 'weiter im Thread', ...inThread }), replyToId: '1731930001000' });
     const quote = { ...quoteOfReminder('erledigt', inThread), replyToId: '1731930001000' };
     await sim.deliver(quote);
 
-    assert.deepEqual(kernel.events.map((e) => [e.messageId, e.replyToMessageId, e.conversationId]), [[quote.id, REMINDER_ID, THREAD]]);
+    assert.deepEqual(kernel.events.map((e) => [e.messageId, e.replyToMessageId, e.chatId]), [[quote.id, REMINDER_ID, THREAD]]);
     assert.deepEqual(sim.turns, []);
   });
 });
@@ -272,9 +272,9 @@ describe('#2089 all, none, and a kernel without delivery modes', () => {
 });
 
 describe('#2089 / #2118 private messages to a moderator bot', () => {
-  const DM = directConversationId(`${MIRA.appId}|${ANNA.aadObjectId}`);
+  const DM = directChatId(`${MIRA.appId}|${ANNA.aadObjectId}`);
   const privateMessage = (text: string) =>
-    messageActivity({ bot: MIRA, from: ANNA, text, conversationId: DM, conversationType: 'personal' });
+    messageActivity({ bot: MIRA, from: ANNA, text, chatId: DM, conversationType: 'personal' });
 
   it('every private message is a turn whose origin states the author as Teams does: the private status path', async () => {
     const kernel = new SimulatedKernel();
@@ -285,8 +285,8 @@ describe('#2089 / #2118 private messages to a moderator bot', () => {
     assert.deepEqual(sim.turns, ['Wie ist der Stand?']);
     const origin = sim.origins[0] as Record<string, unknown>;
     assert.equal(origin['channelType'], 'teams');
-    assert.equal(origin['conversationType'], 'direct');
-    assert.equal(origin['channelConversationId'], DM);
+    assert.equal(origin['chatType'], 'direct');
+    assert.equal(origin['channelChatId'], DM);
     // `principal.userId` is what the kernel's private status path compares
     // with the people a running process lists: the Entra object id.
     assert.deepEqual(origin['principal'], { kind: 'user', userId: ANNA.aadObjectId });
@@ -303,7 +303,7 @@ describe('#2089 / #2118 private messages to a moderator bot', () => {
     await sim.deliver(message);
 
     assert.deepEqual(
-      kernel.events.map((e) => [e.kind, e.messageId, e.conversationId, e.conversationType, e.addressedToBot, e.replyToMessageId, e.author.id, e.tenantId]),
+      kernel.events.map((e) => [e.kind, e.messageId, e.chatId, e.chatType, e.addressedToBot, e.replyToMessageId, e.author.id, e.tenantId]),
       // A plain message in a 1:1 names no message it answers.
       [['created', message.id, DM, 'direct', true, undefined, ANNA.aadObjectId, TENANT_ID]],
     );
@@ -324,7 +324,7 @@ describe('#2089 / #2118 private messages to a moderator bot', () => {
     );
     assert.equal(reminder.outcome, 'delivered');
     const sentTo = reminder.outcome === 'delivered' ? reminder : undefined;
-    assert.equal(sentTo?.conversationId, DM, 'the direct send states the 1:1 it went into');
+    assert.equal(sentTo?.chatId, DM, 'the direct send states the 1:1 it went into');
     assert.ok(sentTo?.messageId);
 
     const kernel = new SimulatedKernel();
@@ -335,7 +335,7 @@ describe('#2089 / #2118 private messages to a moderator bot', () => {
         bot: MIRA,
         from: ANNA,
         text: 'erledigt',
-        conversationId: DM,
+        chatId: DM,
         conversationType: 'personal',
         quotedMessageId: sentTo?.messageId ?? '',
         quotedAuthor: { id: `28:${MIRA.appId}`, aadObjectId: '', name: MIRA.name },
@@ -343,8 +343,8 @@ describe('#2089 / #2118 private messages to a moderator bot', () => {
       }),
     );
 
-    assert.deepEqual(kernel.events.map((e) => [e.conversationId, e.replyToMessageId, e.quoted, e.addressedToBot, e.text]), [
-      [sentTo?.conversationId, sentTo?.messageId, true, true, 'erledigt'],
+    assert.deepEqual(kernel.events.map((e) => [e.chatId, e.replyToMessageId, e.quoted, e.addressedToBot, e.text]), [
+      [sentTo?.chatId, sentTo?.messageId, true, true, 'erledigt'],
     ]);
   });
 });
@@ -359,9 +359,9 @@ describe('#2043 criterion 60: readiness of a linked meeting chat is its own chec
       refs,
       template: { revision: 3, permissions: TEMPLATE_RSC },
     });
-    const seen = (conversationId: string): void =>
-      refs.capture({ activity: messageActivity({ bot: MIRA, from: ANNA, text: 'hi', mention: true, conversationId }) } as unknown as TurnContext);
-    return { graph, provider, seen, check: (conversationId: string) => provider.check(conversationId, { asChannelKey: MIRA.key }) };
+    const seen = (chatId: string): void =>
+      refs.capture({ activity: messageActivity({ bot: MIRA, from: ANNA, text: 'hi', mention: true, chatId }) } as unknown as TurnContext);
+    return { graph, provider, seen, check: (chatId: string) => provider.check(chatId, { asChannelKey: MIRA.key }) };
   }
 
   it('the home conversation is ready; the meeting chat hears mentions only: not ready, with the reason, and the home is not affected', async () => {
@@ -412,14 +412,14 @@ describe('#2043 criterion 60: readiness of a linked meeting chat is its own chec
 describe('K4.8 the turn origin names the message, by the id its message event carries', () => {
   /** One activity, delivered twice: once where the kernel takes the event
    *  and a turn runs too (`addressed`), so both ids can be compared. */
-  async function eventAndOrigin(activity: Parameters<ReturnType<typeof simulatedBot>['deliver']>[0], conversationId: string) {
+  async function eventAndOrigin(activity: Parameters<ReturnType<typeof simulatedBot>['deliver']>[0], chatId: string) {
     const kernel = new SimulatedKernel();
-    kernel.subscribe(conversationId, MIRA, 'addressed');
+    kernel.subscribe(chatId, MIRA, 'addressed');
     const sim = simulatedBot(kernel);
     await sim.deliver(activity);
     assert.equal(kernel.events.length, 1, 'one event');
     assert.equal(sim.origins.length, 1, 'one turn');
-    return { event: kernel.events[0], origin: sim.origins[0] as { messageId?: string; channelConversationId?: string } };
+    return { event: kernel.events[0], origin: sim.origins[0] as { messageId?: string; channelChatId?: string } };
   }
 
   it('group chat: the activity id', async () => {
@@ -433,23 +433,23 @@ describe('K4.8 the turn origin names the message, by the id its message event ca
     const ROOT = '1731930001000';
     const THREAD = channelThreadId(ROOT);
     const reply = {
-      ...messageActivity({ bot: MIRA, from: ANNA, text: 'Stand?', mention: true, conversationId: THREAD, conversationType: 'channel' }),
+      ...messageActivity({ bot: MIRA, from: ANNA, text: 'Stand?', mention: true, chatId: THREAD, conversationType: 'channel' }),
       replyToId: ROOT,
     };
     const { event, origin } = await eventAndOrigin(reply, THREAD);
     assert.equal(origin.messageId, reply.id);
     assert.notEqual(origin.messageId, ROOT);
     assert.equal(origin.messageId, event?.messageId);
-    assert.equal(origin.channelConversationId, event?.conversationId);
+    assert.equal(origin.channelChatId, event?.chatId);
   });
 
   it('meeting chat and 1:1: the activity id', async () => {
-    const inMeeting = messageActivity({ bot: MIRA, from: ANNA, text: 'Stand?', mention: true, conversationId: MEETING_CHAT_ID });
+    const inMeeting = messageActivity({ bot: MIRA, from: ANNA, text: 'Stand?', mention: true, chatId: MEETING_CHAT_ID });
     const meeting = await eventAndOrigin(inMeeting, MEETING_CHAT_ID);
     assert.deepEqual([meeting.origin.messageId, meeting.event?.messageId], [inMeeting.id, inMeeting.id]);
 
-    const DM = directConversationId(`${MIRA.appId}|${ANNA.aadObjectId}`);
-    const privately = messageActivity({ bot: MIRA, from: ANNA, text: 'Stand?', conversationId: DM, conversationType: 'personal' });
+    const DM = directChatId(`${MIRA.appId}|${ANNA.aadObjectId}`);
+    const privately = messageActivity({ bot: MIRA, from: ANNA, text: 'Stand?', chatId: DM, conversationType: 'personal' });
     const direct = await eventAndOrigin(privately, DM);
     assert.deepEqual([direct.origin.messageId, direct.event?.messageId], [privately.id, privately.id]);
   });

@@ -22,7 +22,7 @@ import type { Activity } from 'botbuilder';
 
 import type { SessionEvent, SessionEventKind, TeamsUserRef } from './kernel-types.js';
 import { believableMeetingState, type TeamsMeetingStatePersistence } from './teamsMeetingStateStore.js';
-import { receivingBotKey } from './teamsConversationMessages.js';
+import { receivingBotKey } from './teamsChatMessages.js';
 
 export const MEETING_START_EVENT = 'application/vnd.microsoft.meetingStart';
 export const MEETING_END_EVENT = 'application/vnd.microsoft.meetingEnd';
@@ -110,7 +110,7 @@ export interface TeamsMeetingSessionSink {
    *  without it. The record below is kept either way. */
   emit?(event: TeamsSessionEvent): void;
   /** The meeting started or ended: what the conversation offers changed. */
-  onLifecycleChange?(conversationId: string, botKey: string): void;
+  onLifecycleChange?(chatId: string, botKey: string): void;
 }
 
 /** One instance serves every bot of the plugin; state is keyed by the bot. */
@@ -134,8 +134,8 @@ export class TeamsMeetingSessions {
   }
 
   /** What this bot has seen of the meeting in this conversation, from memory. */
-  stateFor(conversationId: string, botKey: string): TeamsMeetingState | undefined {
-    return this.meetings.get(`${botKey}|${conversationId}`);
+  stateFor(chatId: string, botKey: string): TeamsMeetingState | undefined {
+    return this.meetings.get(`${botKey}|${chatId}`);
   }
 
   /**
@@ -143,12 +143,12 @@ export class TeamsMeetingSessions {
    * none (after a restart). A stored "running" whose last evidence is too old
    * is not believed. Never throws.
    */
-  async stateOrLoad(conversationId: string, botKey: string): Promise<TeamsMeetingState | undefined> {
-    const key = `${botKey}|${conversationId}`;
+  async stateOrLoad(chatId: string, botKey: string): Promise<TeamsMeetingState | undefined> {
+    const key = `${botKey}|${chatId}`;
     const known = this.meetings.get(key);
     if (known || !this.persistence || this.loaded.has(key)) return known;
     this.loaded.add(key);
-    const stored = await this.persistence.load(botKey, conversationId).catch(() => undefined);
+    const stored = await this.persistence.load(botKey, chatId).catch(() => undefined);
     // An event may have arrived while the read was under way; it is newer.
     const arrived = this.meetings.get(key);
     if (arrived || !stored) return arrived;
@@ -160,10 +160,10 @@ export class TeamsMeetingSessions {
   /** Read the stored state of the conversation an activity belongs to, once,
    *  before its event is recorded. Never throws. */
   async restore(activity: InboundActivity): Promise<void> {
-    const conversationId = activity.conversation?.id;
+    const chatId = activity.conversation?.id;
     const botKey = receivingBotKey(activity);
-    if (!conversationId || !botKey) return;
-    await this.stateOrLoad(conversationId, botKey).catch(() => undefined);
+    if (!chatId || !botKey) return;
+    await this.stateOrLoad(chatId, botKey).catch(() => undefined);
   }
 
   /** Record one meeting event activity and pass it to the kernel. Returns the
@@ -172,12 +172,12 @@ export class TeamsMeetingSessions {
   handle(activity: InboundActivity): TeamsSessionEvent | undefined {
     try {
       const kind = sessionEventKind(activity.name);
-      const conversationId = activity.conversation?.id;
+      const chatId = activity.conversation?.id;
       const botKey = receivingBotKey(activity);
       const sessionRef = sessionRefOf(activity);
-      if (!kind || !conversationId || !botKey || !sessionRef) return undefined;
+      if (!kind || !chatId || !botKey || !sessionRef) return undefined;
 
-      const key = `${botKey}|${conversationId}`;
+      const key = `${botKey}|${chatId}`;
       const previous = this.meetings.get(key);
       const value = (activity.value ?? {}) as MeetingValue;
       const isParticipantEvent = kind === 'participant_joined' || kind === 'participant_left';
@@ -212,7 +212,7 @@ export class TeamsMeetingSessions {
       this.loaded.add(key);
       // Written down so the state survives a restart; never awaited by the
       // activity that carried the event, and a failed write only costs that.
-      void this.persistence?.save(botKey, conversationId, { state: next, seenAt: this.now() }).catch((err: unknown) => {
+      void this.persistence?.save(botKey, chatId, { state: next, seenAt: this.now() }).catch((err: unknown) => {
         console.error('[teams] meeting state could not be stored:', err instanceof Error ? err.message : err);
       });
       if (this.meetings.size > MAX_TRACKED_MEETINGS) {
@@ -228,7 +228,7 @@ export class TeamsMeetingSessions {
       const event: TeamsSessionEvent = {
         channelId: CHANNEL_ID_PLACEHOLDER,
         channelType: CHANNEL_TYPE,
-        conversationId,
+        chatId,
         sessionRef,
         kind,
         ...(isParticipantEvent ? { participants } : {}),
@@ -238,7 +238,7 @@ export class TeamsMeetingSessions {
       const isLifecycle = kind === 'session_started' || kind === 'session_ended';
       // The first participant event of a meeting also changes the snapshot.
       if (isLifecycle || (isParticipantEvent && !base.hasSeenParticipantEvent)) {
-        this.sink.onLifecycleChange?.(conversationId, botKey);
+        this.sink.onLifecycleChange?.(chatId, botKey);
       }
       return event;
     } catch (err) {

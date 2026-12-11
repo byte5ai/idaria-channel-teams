@@ -5,7 +5,7 @@ import type { ConversationReference, TurnContext } from 'botbuilder';
 
 import {
   CHAT_READ_ALL_RSC_PERMISSION,
-  createTeamsConversationSendAdapter,
+  createTeamsChatSendAdapter,
   createTeamsMeetingSource,
   createTeamsReadinessProvider,
   createTeamsTargetedSendAdapter,
@@ -48,10 +48,10 @@ import {
   type SimUser,
 } from './support/teamsSimulation.js';
 
-/** `TurnOrigin.channelConversationId` (channel-sdk 0.4.0): the conversation
+/** `TurnOrigin.channelChatId` (channel-sdk 0.4.0): the conversation
  *  id as the channel names it. */
-function channelConversationIdOf(origin: unknown): string | undefined {
-  const value = (origin as { channelConversationId?: unknown } | undefined)?.channelConversationId;
+function channelChatIdOf(origin: unknown): string | undefined {
+  const value = (origin as { channelChatId?: unknown } | undefined)?.channelChatId;
   return typeof value === 'string' ? value : undefined;
 }
 
@@ -70,16 +70,16 @@ function channelConversationIdOf(origin: unknown): string | undefined {
 class SimulatedRefTable implements TeamsConversationRefPersistence {
   private readonly rows = new Map<string, { ref: Partial<ConversationReference>; teamsType?: string; botAppId?: string }>();
 
-  async save(conversationId: string, ref: Partial<ConversationReference>, teamsType?: string, botAppId?: string): Promise<void> {
-    this.rows.set(`${botAppId ?? ''}|${conversationId}`, {
+  async save(chatId: string, ref: Partial<ConversationReference>, teamsType?: string, botAppId?: string): Promise<void> {
+    this.rows.set(`${botAppId ?? ''}|${chatId}`, {
       ref,
       ...(teamsType ? { teamsType } : {}),
       ...(botAppId ? { botAppId } : {}),
     });
   }
 
-  async load(conversationId: string, botAppId?: string): Promise<{ ref: Partial<ConversationReference>; teamsType?: string; botAppId?: string } | undefined> {
-    return this.rows.get(`${botAppId ?? ''}|${conversationId}`);
+  async load(chatId: string, botAppId?: string): Promise<{ ref: Partial<ConversationReference>; teamsType?: string; botAppId?: string } | undefined> {
+    return this.rows.get(`${botAppId ?? ''}|${chatId}`);
   }
 }
 
@@ -91,7 +91,7 @@ interface Instance {
   membership: Record<string, unknown>[];
   sessionEvents: TeamsSessionEvent[];
   bot: ReturnType<typeof simulatedBot>;
-  post: ReturnType<typeof createTeamsConversationSendAdapter>['sendToConversation'];
+  post: ReturnType<typeof createTeamsChatSendAdapter>['sendToChat'];
   dm: ReturnType<typeof createTeamsTargetedSendAdapter>['sendToUser'];
   readiness: ReturnType<typeof createTeamsReadinessProvider>;
   meetings: ReturnType<typeof createTeamsMeetingSource>;
@@ -110,12 +110,12 @@ const ROSTER = [ANNA, BERT, CARLA].map((user) => ({
 class MeetingStateTable implements TeamsMeetingStatePersistence {
   readonly rows = new Map<string, StoredMeetingState>();
 
-  async save(botKey: string, conversationId: string, stored: StoredMeetingState): Promise<void> {
-    this.rows.set(`${botKey}|${conversationId}`, JSON.parse(JSON.stringify(stored)) as StoredMeetingState);
+  async save(botKey: string, chatId: string, stored: StoredMeetingState): Promise<void> {
+    this.rows.set(`${botKey}|${chatId}`, JSON.parse(JSON.stringify(stored)) as StoredMeetingState);
   }
 
-  async load(botKey: string, conversationId: string): Promise<StoredMeetingState | undefined> {
-    return this.rows.get(`${botKey}|${conversationId}`);
+  async load(botKey: string, chatId: string): Promise<StoredMeetingState | undefined> {
+    return this.rows.get(`${botKey}|${chatId}`);
   }
 }
 
@@ -158,7 +158,7 @@ function startInstance(
     meetingSessions,
     ...(carry.ownIdentity ? { ownIdentity: true } : {}),
   });
-  const postAdapter = createTeamsConversationSendAdapter({
+  const postAdapter = createTeamsChatSendAdapter({
     refs,
     sendProactive: connector.sendProactive,
     roster: { list: async () => ROSTER },
@@ -186,13 +186,13 @@ function startInstance(
     membership,
     sessionEvents,
     bot,
-    post: postAdapter.sendToConversation.bind(postAdapter),
+    post: postAdapter.sendToChat.bind(postAdapter),
     dm: dmAdapter.sendToUser.bind(dmAdapter),
     readiness,
     meetings: createTeamsMeetingSource({
       refs,
       sessions: meetingSessions,
-      grantedPermissions: (conversationId, asChannelKey) => readiness.grantedPermissions(conversationId, { asChannelKey }),
+      grantedPermissions: (chatId, asChannelKey) => readiness.grantedPermissions(chatId, { asChannelKey }),
     }),
   };
 }
@@ -209,20 +209,20 @@ async function settle(): Promise<void> {
 describe('scenario 0 — the mention that opens a moderation', () => {
   // Nobody is subscribed yet: the mention is an ordinary turn, and the kernel
   // decides from its origin whether a moderator may act (group) or has to
-  // refuse (private request). 0.36.0 to 0.36.2 sent no `conversationType`,
+  // refuse (private request). 0.36.0 to 0.36.2 sent no `chatType`,
   // so the kernel refused every such mention.
   const isGroupForKernel = (origin: unknown): boolean => {
-    const o = origin as { scope?: { kind?: string }; conversationType?: string } | undefined;
+    const o = origin as { scope?: { kind?: string }; chatType?: string } | undefined;
     if (!o) return false;
     if (o.scope?.kind === 'group') return true;
-    return o.scope?.kind === 'conversation' && o.conversationType === 'group';
+    return o.scope?.kind === 'chat' && o.chatType === 'group';
   };
 
   it('a mention in a group chat, a team channel and a meeting chat reaches the turn with a group origin', async () => {
     const activities = [
       messageActivity({ bot: MIRA, from: ANNA, text: 'starte eine Abstimmung', mention: true }),
-      messageActivity({ bot: MIRA, from: ANNA, text: 'starte eine Abstimmung', mention: true, conversationId: channelThreadId('1795023950656'), conversationType: 'channel' }),
-      messageActivity({ bot: MIRA, from: ANNA, text: 'starte eine Abstimmung', mention: true, conversationId: MEETING_CHAT_ID }),
+      messageActivity({ bot: MIRA, from: ANNA, text: 'starte eine Abstimmung', mention: true, chatId: channelThreadId('1795023950656'), conversationType: 'channel' }),
+      messageActivity({ bot: MIRA, from: ANNA, text: 'starte eine Abstimmung', mention: true, chatId: MEETING_CHAT_ID }),
     ];
     for (const activity of activities) {
       const i = startInstance();
@@ -230,10 +230,10 @@ describe('scenario 0 — the mention that opens a moderation', () => {
       await i.bot.deliver(activity);
 
       assert.equal(i.bot.turns.length, 1, 'the mention is a turn');
-      const origin = i.bot.origins[0] as { channelType?: string; conversationType?: string; scope?: { kind?: string } };
+      const origin = i.bot.origins[0] as { channelType?: string; chatType?: string; scope?: { kind?: string } };
       assert.equal(origin.channelType, 'teams');
-      assert.equal(origin.scope?.kind, 'conversation');
-      assert.equal(origin.conversationType, 'group', String(activity.conversation?.id));
+      assert.equal(origin.scope?.kind, 'chat');
+      assert.equal(origin.chatType, 'group', String(activity.conversation?.id));
       assert.equal(isGroupForKernel(origin), true, 'the kernel lets a facilitator act here');
     }
   });
@@ -244,7 +244,7 @@ describe('scenario 0 — the mention that opens a moderation', () => {
     // continues detached builds its origin from the original activity with
     // the same function (`teamsTurnOrigin`); that path needs the proactive
     // adapter and is not run here.
-    for (const conversationId of [GROUP_CHAT_ID, channelThreadId('1795023950656'), MEETING_CHAT_ID]) {
+    for (const chatId of [GROUP_CHAT_ID, channelThreadId('1795023950656'), MEETING_CHAT_ID]) {
       const i = startInstance({ ownIdentity: true });
 
       await i.bot.deliver(
@@ -253,15 +253,15 @@ describe('scenario 0 — the mention that opens a moderation', () => {
           from: ANNA,
           text: 'starte eine Abstimmung',
           mention: true,
-          conversationId,
-          ...(conversationId.includes('@thread.tacv2') ? { conversationType: 'channel' as const } : {}),
+          chatId,
+          ...(chatId.includes('@thread.tacv2') ? { conversationType: 'channel' as const } : {}),
         }),
       );
 
       assert.deepEqual(
         i.bot.origins.map((origin) => (origin as { speaker?: unknown }).speaker),
         [{ kind: 'teams-aad', id: ANNA.aadObjectId, displayName: ANNA.name }],
-        conversationId,
+        chatId,
       );
     }
   });
@@ -270,13 +270,13 @@ describe('scenario 0 — the mention that opens a moderation', () => {
     const i = startInstance();
 
     await i.bot.deliver(
-      messageActivity({ bot: MIRA, from: ANNA, text: 'hilf mir', conversationId: 'a:1dRsHCobZ1AxURzY05Dc_personal', conversationType: 'personal' }),
+      messageActivity({ bot: MIRA, from: ANNA, text: 'hilf mir', chatId: 'a:1dRsHCobZ1AxURzY05Dc_personal', conversationType: 'personal' }),
     );
 
     assert.equal(i.bot.turns.length, 1);
-    const origin = i.bot.origins[0] as { conversationType?: string; scope?: { kind?: string } };
+    const origin = i.bot.origins[0] as { chatType?: string; scope?: { kind?: string } };
     assert.equal(origin.scope?.kind, 'personal');
-    assert.equal(origin.conversationType, 'direct');
+    assert.equal(origin.chatType, 'direct');
     assert.equal(isGroupForKernel(origin), false, 'a facilitator refuses a private request');
   });
 });
@@ -295,7 +295,7 @@ describe('scenario 10 — a moderation in a channel thread, moderator with its o
       bot: MIRA,
       from,
       text,
-      conversationId: channelThreadId(opts.root ?? ROOT),
+      chatId: channelThreadId(opts.root ?? ROOT),
       conversationType: 'channel',
       ...(opts.mention ? { mention: true } : {}),
       ...(opts.id ? { id: opts.id } : {}),
@@ -308,14 +308,14 @@ describe('scenario 10 — a moderation in a channel thread, moderator with its o
     await i.bot.deliver(threadMessage(ANNA, 'starte eine Abstimmung', { mention: true, id: ROOT }));
 
     assert.deepEqual(i.bot.scopes, [`teams-${MIRA.key}-${THREAD}`]);
-    const stated = channelConversationIdOf(i.bot.origins[0]);
+    const stated = channelChatIdOf(i.bot.origins[0]);
     assert.equal(stated, THREAD);
 
     // The kernel subscribes with the id as given; the message events of the
     // same conversation carry the same string.
     i.kernel.subscribe(stated ?? '', MIRA);
     await i.bot.deliver({ ...threadMessage(BERT, 'B > A > C'), replyToId: ROOT });
-    assert.deepEqual(i.kernel.events.map((e) => e.conversationId), [stated]);
+    assert.deepEqual(i.kernel.events.map((e) => e.chatId), [stated]);
   });
 
   it('readiness for the thread asks Graph for the TEAM, never with the thread id or a bot key', async () => {
@@ -347,7 +347,7 @@ describe('scenario 10 — a moderation in a channel thread, moderator with its o
     await i.bot.deliver(threadMessage(BERT, 'ganz anderes Thema', { root: '1795024337919', id: '1795024337919' }));
 
     assert.deepEqual(
-      i.kernel.events.map((e) => [e.conversationId, e.author.displayName, e.text]),
+      i.kernel.events.map((e) => [e.chatId, e.author.displayName, e.text]),
       [
         [THREAD, BERT.name, 'B > A > C'],
         [THREAD, CARLA.name, 'C > A > B'],
@@ -364,7 +364,7 @@ describe('scenario 10 — a moderation in a channel thread, moderator with its o
     const posted = await i.post(THREAD, { text: 'Die Abstimmung läuft.' }, { asChannelKey: MIRA.key });
 
     assert.equal(posted.outcome, 'delivered');
-    assert.equal(i.connector.sent.at(-1)?.conversationId, THREAD, 'a reply in the thread, not a new root post');
+    assert.equal(i.connector.sent.at(-1)?.chatId, THREAD, 'a reply in the thread, not a new root post');
     assert.equal(i.connector.sent.at(-1)?.asBot, MIRA.key);
 
     // After a restart, with only the bare channel row (written when the bot
@@ -372,7 +372,7 @@ describe('scenario 10 — a moderation in a channel thread, moderator with its o
     const table = new SimulatedRefTable();
     const fresh = startInstance({ ownIdentity: true, table });
     await fresh.bot.deliver(
-      messageActivity({ bot: MIRA, from: ANNA, text: 'hallo', mention: true, conversationId: CHANNEL_ID, conversationType: 'channel' }),
+      messageActivity({ bot: MIRA, from: ANNA, text: 'hallo', mention: true, chatId: CHANNEL_ID, conversationType: 'channel' }),
     );
     await settle();
     const restarted = startInstance({ ownIdentity: true, table, connector: fresh.connector });
@@ -380,7 +380,7 @@ describe('scenario 10 — a moderation in a channel thread, moderator with its o
     const intoOther = await restarted.post(other, { text: 'Erinnerung.' }, { asChannelKey: MIRA.key });
 
     assert.equal(intoOther.outcome, 'delivered');
-    assert.equal(restarted.connector.sent.at(-1)?.conversationId, other);
+    assert.equal(restarted.connector.sent.at(-1)?.chatId, other);
     assert.equal(restarted.refs.teamIdFor(other), TEAM_AAD_GROUP_ID, 'the team of every thread is the channel\'s team');
   });
 
@@ -396,10 +396,10 @@ describe('scenario 10 — a moderation in a channel thread, moderator with its o
     const repair = await i.readiness.repairConsent(cutFromScope, { asChannelKey: MIRA.key });
     const posted = await i.post(cutFromScope, { text: 'x' }, { asChannelKey: MIRA.key });
 
-    assert.deepEqual(report.missing.map((m) => m.code), ['unsupported_conversation']);
+    assert.deepEqual(report.missing.map((m) => m.code), ['unsupported_chat']);
     assert.match(report.missing[0]?.message ?? '', /is not a Teams conversation id: it starts with a bot key/);
     assert.ok(report.missing[0]?.message.includes(cutFromScope), 'the id is named');
-    assert.equal(repair.outcome === 'failed' ? repair.code : '', 'unsupported_conversation');
+    assert.equal(repair.outcome === 'failed' ? repair.code : '', 'unsupported_chat');
     assert.equal(posted.outcome, 'unreachable');
     assert.match(posted.outcome === 'unreachable' ? posted.message : '', /starts with a bot key/);
     assert.deepEqual(i.graph.requests.filter((r) => r.includes('graph.microsoft.com')), []);
@@ -426,10 +426,10 @@ describe('scenario 11 — a moderation in a meeting chat, moderator with its own
     const i = startInstance({ ownIdentity: true });
     i.graph.install(MEETING_CHAT_ID, MIRA);
 
-    await i.bot.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'starte eine Abstimmung', mention: true, conversationId: MEETING_CHAT_ID }));
+    await i.bot.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'starte eine Abstimmung', mention: true, chatId: MEETING_CHAT_ID }));
 
     assert.deepEqual(i.bot.scopes, [`teams-${MIRA.key}-${MEETING_CHAT_ID}`]);
-    const stated = channelConversationIdOf(i.bot.origins[0]);
+    const stated = channelChatIdOf(i.bot.origins[0]);
     assert.equal(stated, MEETING_CHAT_ID);
 
     const report = await i.readiness.check(stated ?? '', { asChannelKey: MIRA.key });
@@ -442,25 +442,25 @@ describe('scenario 11 — a moderation in a meeting chat, moderator with its own
 
   it('records every message under the chat id and posts as the moderator', async () => {
     const i = startInstance({ ownIdentity: true });
-    await i.bot.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'starte eine Abstimmung', mention: true, conversationId: MEETING_CHAT_ID }));
+    await i.bot.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'starte eine Abstimmung', mention: true, chatId: MEETING_CHAT_ID }));
     i.kernel.subscribe(MEETING_CHAT_ID, MIRA);
 
-    await i.bot.deliver(messageActivity({ bot: MIRA, from: BERT, text: 'B', conversationId: MEETING_CHAT_ID }));
+    await i.bot.deliver(messageActivity({ bot: MIRA, from: BERT, text: 'B', chatId: MEETING_CHAT_ID }));
     const posted = await i.post(MEETING_CHAT_ID, { text: 'Danke, Bert.' }, { asChannelKey: MIRA.key });
 
-    assert.deepEqual(i.kernel.events.map((e) => [e.conversationId, e.text]), [[MEETING_CHAT_ID, 'B']]);
+    assert.deepEqual(i.kernel.events.map((e) => [e.chatId, e.text]), [[MEETING_CHAT_ID, 'B']]);
     assert.equal(posted.outcome, 'delivered');
-    assert.equal(i.connector.sent.at(-1)?.conversationId, MEETING_CHAT_ID);
+    assert.equal(i.connector.sent.at(-1)?.chatId, MEETING_CHAT_ID);
   });
 
   it('refuses the bot-key-prefixed id the kernel used before (the live failure of 2026-11-18)', async () => {
     const i = startInstance({ ownIdentity: true });
     i.graph.install(MEETING_CHAT_ID, MIRA);
-    await i.bot.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'starte eine Abstimmung', mention: true, conversationId: MEETING_CHAT_ID }));
+    await i.bot.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'starte eine Abstimmung', mention: true, chatId: MEETING_CHAT_ID }));
 
     const report = await i.readiness.check(`${MIRA.key}-${MEETING_CHAT_ID}`, { asChannelKey: MIRA.key });
 
-    assert.deepEqual(report.missing.map((m) => m.code), ['unsupported_conversation'], 'one named reason, not graph_error plus cannot_post');
+    assert.deepEqual(report.missing.map((m) => m.code), ['unsupported_chat'], 'one named reason, not graph_error plus cannot_post');
     assert.deepEqual(i.graph.requests.filter((r) => r.includes('graph.microsoft.com')), []);
   });
 });
@@ -492,7 +492,7 @@ describe('scenario 1 — message without mention', () => {
     const i = startInstance();
     i.kernel.subscribe(GROUP_CHAT_ID, MIRA);
 
-    await i.bot.deliver(messageActivity({ bot: MIRA, from: BERT, text: 'B > A > C', conversationId: OTHER_GROUP_CHAT_ID }));
+    await i.bot.deliver(messageActivity({ bot: MIRA, from: BERT, text: 'B > A > C', chatId: OTHER_GROUP_CHAT_ID }));
 
     assert.deepEqual(i.kernel.events, []);
     assert.deepEqual(i.bot.turns, []);
@@ -552,7 +552,7 @@ describe('scenario 3 — first-contact DM', () => {
 
     const group = await i.post(GROUP_CHAT_ID, { text: 'Es fehlen noch Stimmen.' }, { asChannelKey: MIRA.key });
     assert.equal(group.outcome, 'delivered');
-    assert.deepEqual(i.connector.sent.map((s) => [s.asBot, s.conversationId]), [[MIRA.key, GROUP_CHAT_ID]]);
+    assert.deepEqual(i.connector.sent.map((s) => [s.asBot, s.chatId]), [[MIRA.key, GROUP_CHAT_ID]]);
   });
 });
 
@@ -688,14 +688,14 @@ describe('scenario 6 — two moderator bots in one chat', () => {
     i.kernel.subscribe(OTHER_GROUP_CHAT_ID, MIRA);
 
     await i.bot.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'A' }));
-    await i.bot.deliver(messageActivity({ bot: MIRA, from: BERT, text: 'X', conversationId: OTHER_GROUP_CHAT_ID }));
+    await i.bot.deliver(messageActivity({ bot: MIRA, from: BERT, text: 'X', chatId: OTHER_GROUP_CHAT_ID }));
     await i.post(OTHER_GROUP_CHAT_ID, { text: 'nur hier' }, { asChannelKey: MIRA.key });
 
-    assert.deepEqual(i.kernel.events.map((e) => [e.conversationId, e.text]), [
+    assert.deepEqual(i.kernel.events.map((e) => [e.chatId, e.text]), [
       [GROUP_CHAT_ID, 'A'],
       [OTHER_GROUP_CHAT_ID, 'X'],
     ]);
-    assert.deepEqual(i.connector.sent.map((s) => s.conversationId), [OTHER_GROUP_CHAT_ID]);
+    assert.deepEqual(i.connector.sent.map((s) => s.chatId), [OTHER_GROUP_CHAT_ID]);
   });
 });
 
@@ -708,7 +708,7 @@ describe('scenario 7a — the snapshot says `online` only while a meeting is kno
 
   it('chat before the start, online during the meeting, chat after its end', async () => {
     const i = startInstance();
-    await i.bot.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'Thema: Budget', conversationId: MEETING_CHAT_ID }));
+    await i.bot.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'Thema: Budget', chatId: MEETING_CHAT_ID }));
 
     const before = await i.meetings.snapshot(MEETING_CHAT_ID, { asChannelKey: MIRA.key });
     await i.bot.deliver(meetingLifecycleActivity({ bot: MIRA, from: ANNA, phase: 'start' }));
@@ -728,7 +728,7 @@ describe('scenario 7a — the snapshot says `online` only while a meeting is kno
 
   it('without a table, after a restart during a meeting the state is unknown, and unknown is reported as chat', async () => {
     const before = startInstance();
-    await before.bot.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'hi', conversationId: MEETING_CHAT_ID }));
+    await before.bot.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'hi', chatId: MEETING_CHAT_ID }));
     await before.bot.deliver(meetingLifecycleActivity({ bot: MIRA, from: ANNA, phase: 'start' }));
     assert.equal(await modalityOf(before), 'online');
     await settle();
@@ -749,7 +749,7 @@ describe('scenario 7a — the snapshot says `online` only while a meeting is kno
     const meetingTable = new MeetingStateTable();
     const clock = { now: Date.parse('2026-11-18T10:00:00.000Z') };
     const before = startInstance({ meetingTable, clock });
-    await before.bot.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'hi', conversationId: MEETING_CHAT_ID }));
+    await before.bot.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'hi', chatId: MEETING_CHAT_ID }));
     await before.bot.deliver(meetingLifecycleActivity({ bot: MIRA, from: ANNA, phase: 'start' }));
     await settle();
     assert.equal(meetingTable.rows.size, 1, 'the start was written down');
@@ -778,7 +778,7 @@ describe('scenario 7a — the snapshot says `online` only while a meeting is kno
     const meetingTable = new MeetingStateTable();
     const clock = { now: Date.parse('2026-11-18T10:00:00.000Z') };
     const before = startInstance({ meetingTable, clock });
-    await before.bot.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'hi', conversationId: MEETING_CHAT_ID }));
+    await before.bot.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'hi', chatId: MEETING_CHAT_ID }));
     await before.bot.deliver(meetingLifecycleActivity({ bot: MIRA, from: ANNA, phase: 'start' }));
     await settle();
     const carry = { kernel: before.kernel, graph: before.graph, connector: before.connector, table: before.table, meetingTable, clock };
@@ -795,7 +795,7 @@ describe('scenario 7a — the snapshot says `online` only while a meeting is kno
     const meetingTable = new MeetingStateTable();
     const before = startInstance({ meetingTable });
     for (const bot of [MIRA, JONAS]) {
-      await before.bot.deliver(messageActivity({ bot, from: ANNA, text: 'hi', conversationId: MEETING_CHAT_ID }));
+      await before.bot.deliver(messageActivity({ bot, from: ANNA, text: 'hi', chatId: MEETING_CHAT_ID }));
     }
     await before.bot.deliver(meetingLifecycleActivity({ bot: MIRA, from: ANNA, phase: 'start' }));
     await settle();
@@ -808,7 +808,7 @@ describe('scenario 7a — the snapshot says `online` only while a meeting is kno
 
   it('a leave event never turns a chat into a running meeting', async () => {
     const i = startInstance();
-    await i.bot.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'hi', conversationId: MEETING_CHAT_ID }));
+    await i.bot.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'hi', chatId: MEETING_CHAT_ID }));
     await i.bot.deliver(meetingLifecycleActivity({ bot: MIRA, from: ANNA, phase: 'start' }));
     await i.bot.deliver(meetingLifecycleActivity({ bot: MIRA, from: ANNA, phase: 'end', at: '2026-11-18T11:00:00.000Z' }));
 
@@ -825,9 +825,9 @@ describe('scenario 7a — the snapshot says `online` only while a meeting is kno
       (await i.meetings.snapshot(GROUP_CHAT_ID, { asChannelKey: MIRA.key }))?.modality;
 
     assert.equal(await modality(), 'chat');
-    await i.bot.deliver(meetingLifecycleActivity({ bot: MIRA, from: ANNA, phase: 'start', meetingType: 'GroupCall', conversationId: GROUP_CHAT_ID }));
+    await i.bot.deliver(meetingLifecycleActivity({ bot: MIRA, from: ANNA, phase: 'start', meetingType: 'GroupCall', chatId: GROUP_CHAT_ID }));
     assert.equal(await modality(), 'online');
-    await i.bot.deliver(meetingLifecycleActivity({ bot: MIRA, from: ANNA, phase: 'end', meetingType: 'GroupCall', conversationId: GROUP_CHAT_ID, at: '2026-11-18T10:30:00.000Z' }));
+    await i.bot.deliver(meetingLifecycleActivity({ bot: MIRA, from: ANNA, phase: 'end', meetingType: 'GroupCall', chatId: GROUP_CHAT_ID, at: '2026-11-18T10:30:00.000Z' }));
     assert.equal(await modality(), 'chat');
   });
 });
@@ -837,11 +837,11 @@ describe('scenario 7 — scheduled meeting chat', () => {
     const i = startInstance();
     i.kernel.subscribe(MEETING_CHAT_ID, MIRA);
 
-    await i.bot.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'Thema: Budget', conversationId: MEETING_CHAT_ID }));
+    await i.bot.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'Thema: Budget', chatId: MEETING_CHAT_ID }));
     const posted = await i.post(MEETING_CHAT_ID, { text: 'Agenda: 1. Budget' }, { asChannelKey: MIRA.key });
     const snapshot = await i.meetings.snapshot(MEETING_CHAT_ID, { asChannelKey: MIRA.key, sessionRef: 'session-1' });
 
-    assert.deepEqual(i.kernel.events.map((e) => [e.conversationId, e.text]), [[MEETING_CHAT_ID, 'Thema: Budget']]);
+    assert.deepEqual(i.kernel.events.map((e) => [e.chatId, e.text]), [[MEETING_CHAT_ID, 'Thema: Budget']]);
     assert.equal(posted.outcome, 'delivered');
     assert.equal(snapshot?.modality, 'chat', 'no meeting is running: the chat of a meeting is a chat');
     assert.equal(snapshot?.sessionRef, 'session-1');
@@ -854,7 +854,7 @@ describe('scenario 8 — poll answers', () => {
   it('a live poll is posted as a card and each click arrives with its platform-stated answerer', async () => {
     const i = startInstance();
     i.kernel.subscribe(MEETING_CHAT_ID, MIRA);
-    await i.bot.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'los', conversationId: MEETING_CHAT_ID, mention: true }));
+    await i.bot.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'los', chatId: MEETING_CHAT_ID, mention: true }));
     const before = i.kernel.events.length;
 
     const poll = { pollId: 'poll-budget', question: 'Budget freigeben?', options: [{ id: 'yes', label: 'Ja' }, { id: 'no', label: 'Nein' }] };
@@ -868,7 +868,7 @@ describe('scenario 8 — poll answers', () => {
           bot: MIRA,
           from,
           anonymous,
-          conversationId: MEETING_CHAT_ID,
+          chatId: MEETING_CHAT_ID,
           cardMessageId,
           verb: POLL_ANSWER_VERB,
           data: { type: POLL_ANSWER_VALUE_TYPE, pollId: 'poll-budget', optionId },
@@ -899,14 +899,14 @@ describe('scenario 9 — a participant joining late', () => {
   it('a person added to the chat mid-way is announced to the kernel and their vote counts as theirs', async () => {
     const i = startInstance();
     i.kernel.subscribe(MEETING_CHAT_ID, MIRA);
-    await i.bot.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'A', conversationId: MEETING_CHAT_ID }));
+    await i.bot.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'A', chatId: MEETING_CHAT_ID }));
 
-    await i.bot.deliver(membersAddedActivity({ bot: MIRA, from: ANNA, conversationId: MEETING_CHAT_ID, added: [CARLA] }));
-    await i.bot.deliver(messageActivity({ bot: MIRA, from: CARLA, text: 'B', conversationId: MEETING_CHAT_ID }));
+    await i.bot.deliver(membersAddedActivity({ bot: MIRA, from: ANNA, chatId: MEETING_CHAT_ID, added: [CARLA] }));
+    await i.bot.deliver(messageActivity({ bot: MIRA, from: CARLA, text: 'B', chatId: MEETING_CHAT_ID }));
 
     assert.equal(i.membership.length, 1);
     assert.equal(i.membership[0]?.['kind'], 'members_added');
-    assert.equal(i.membership[0]?.['conversationId'], MEETING_CHAT_ID);
+    assert.equal(i.membership[0]?.['chatId'], MEETING_CHAT_ID);
     assert.deepEqual(i.membership[0]?.['members'], [{ kind: 'teams-aad', id: CARLA.aadObjectId, displayName: CARLA.name }]);
     assert.deepEqual(i.kernel.events.map((e) => [e.author.id, e.text]), [
       [ANNA.aadObjectId, 'A'],
@@ -964,7 +964,7 @@ describe('scenario 7b — scheduled meeting with lifecycle and presence', () => 
     const i = startInstance();
     i.graph.install(GROUP_CHAT_ID, MIRA);
 
-    await i.bot.deliver(meetingLifecycleActivity({ bot: MIRA, from: ANNA, phase: 'start', meetingType: 'MeetNow', conversationId: GROUP_CHAT_ID }));
+    await i.bot.deliver(meetingLifecycleActivity({ bot: MIRA, from: ANNA, phase: 'start', meetingType: 'MeetNow', chatId: GROUP_CHAT_ID }));
 
     const snapshot = await i.meetings.snapshot(GROUP_CHAT_ID, { asChannelKey: MIRA.key });
     assert.deepEqual(snapshot?.inputs, ['text', 'message_edits', 'card_answers']);

@@ -10,9 +10,9 @@
 
 import type { Activity, TurnContext } from 'botbuilder';
 
-import { TeamsBot, TeamsConversationMessages } from '@idaria/channel-teams';
+import { TeamsBot, TeamsChatMessages } from '@idaria/channel-teams';
 import type { TeamsMeetingSessions } from '@idaria/channel-teams';
-import type { ConversationMessageEvent } from '../../src/kernel-types.js';
+import type { ChatMessageEvent } from '../../src/kernel-types.js';
 
 export const TENANT_ID = '72f988bf-86f1-41af-91ab-2d7cd011db47';
 export const SERVICE_URL = 'https://smba.trafficmanager.net/emea/';
@@ -43,10 +43,10 @@ export function channelThreadId(rootMessageId: string, channelId: string = CHANN
  * The contents of `replyChain`, `chat` and `source` were not captured, so
  * they are empty objects here: present as keys, with no invented values.
  */
-function channelDataFor(conversationId: string, conversationType: string): Record<string, unknown> {
+function channelDataFor(chatId: string, conversationType: string): Record<string, unknown> {
   const tenant = { id: TENANT_ID };
   if (conversationType === 'channel') {
-    const channelId = conversationId.split(';messageid=')[0] ?? conversationId;
+    const channelId = chatId.split(';messageid=')[0] ?? chatId;
     return {
       teamsChannelId: channelId,
       teamsTeamId: CHANNEL_ID,
@@ -61,7 +61,7 @@ function channelDataFor(conversationId: string, conversationType: string): Recor
     tenant,
     chat: {},
     source: {},
-    ...(conversationId.startsWith('19:meeting_') ? { meeting: { id: MEETING_ID } } : {}),
+    ...(chatId.startsWith('19:meeting_') ? { meeting: { id: MEETING_ID } } : {}),
   };
 }
 
@@ -116,7 +116,7 @@ export function newMessageId(): string {
 interface BaseInput {
   bot: SimBot;
   from: SimUser;
-  conversationId?: string;
+  chatId?: string;
   conversationType?: 'groupChat' | 'personal' | 'channel';
   id?: string;
   timestamp?: string;
@@ -134,10 +134,10 @@ function baseActivity(input: BaseInput): Partial<Activity> {
       ...(conversationType === 'personal' ? {} : { isGroup: true }),
       conversationType,
       tenantId: TENANT_ID,
-      id: input.conversationId ?? GROUP_CHAT_ID,
+      id: input.chatId ?? GROUP_CHAT_ID,
     } as Activity['conversation'],
     recipient: { id: `28:${input.bot.appId}`, name: input.bot.name },
-    channelData: channelDataFor(input.conversationId ?? GROUP_CHAT_ID, conversationType),
+    channelData: channelDataFor(input.chatId ?? GROUP_CHAT_ID, conversationType),
   };
 }
 
@@ -276,7 +276,7 @@ export function meetingLifecycleActivity(
   const at = input.at ?? '2026-11-18T10:00:00.000Z';
   const name = input.phase === 'start' ? 'application/vnd.microsoft.meetingStart' : 'application/vnd.microsoft.meetingEnd';
   return {
-    ...baseActivity({ ...input, conversationId: input.conversationId ?? MEETING_CHAT_ID, timestamp: at }),
+    ...baseActivity({ ...input, chatId: input.chatId ?? MEETING_CHAT_ID, timestamp: at }),
     type: 'event',
     name: input.paddedName ? ` ${name}` : name,
     value: {
@@ -298,7 +298,7 @@ export function meetingParticipantActivity(
   input: BaseInput & { phase: 'join' | 'leave'; people: SimUser[]; at?: string; meetingId?: string },
 ): Partial<Activity> {
   return {
-    ...baseActivity({ ...input, conversationId: input.conversationId ?? MEETING_CHAT_ID, timestamp: input.at ?? '2026-11-18T10:05:00.000Z' }),
+    ...baseActivity({ ...input, chatId: input.chatId ?? MEETING_CHAT_ID, timestamp: input.at ?? '2026-11-18T10:05:00.000Z' }),
     type: 'event',
     name:
       input.phase === 'join'
@@ -346,13 +346,13 @@ export function membersRemovedActivity(
 
 /** The kernel side of the subscription: which bot moderates which chat. */
 export class SimulatedKernel {
-  readonly events: ConversationMessageEvent[] = [];
+  readonly events: ChatMessageEvent[] = [];
   private readonly subscriptions = new Map<string, 'all' | 'addressed'>();
   /** `false` models a kernel before channel-sdk 0.3.5: it offers
-   *  `isAllMessagesSubscribed` and no `conversationDelivery`. */
+   *  `isAllMessagesSubscribed` and no `chatDelivery`. */
   offersDeliveryModes = true;
   /**
-   * `reportConversationMessage` (#2086): absent on a kernel before 28da9b54a
+   * `reportChatMessage` (#2086): absent on a kernel before 28da9b54a
    * (`undefined`); otherwise what the kernel answers about a reported message:
    * consumed as the typed answer to an open question, not consumed, never
    * answering in time, or failing.
@@ -360,29 +360,29 @@ export class SimulatedKernel {
   reportMode: 'consume' | 'pass' | 'hang' | 'throw' | undefined = undefined;
   /** How long the bot waits for the verdict in tests (the real one is 1.5 s). */
   reportTimeoutMs = 40;
-  /** Every event handed to `reportConversationMessage`. */
-  readonly reported: ConversationMessageEvent[] = [];
+  /** Every event handed to `reportChatMessage`. */
+  readonly reported: ChatMessageEvent[] = [];
 
-  /** `mode`: what the kernel's `conversationDelivery` answers for this bot
+  /** `mode`: what the kernel's `chatDelivery` answers for this bot
    *  in this conversation (#2089). `addressed` is a process in follow-up. */
-  subscribe(conversationId: string, bot: SimBot, mode: 'all' | 'addressed' = 'all'): void {
-    this.subscriptions.set(`${conversationId}|${bot.key}`, mode);
+  subscribe(chatId: string, bot: SimBot, mode: 'all' | 'addressed' = 'all'): void {
+    this.subscriptions.set(`${chatId}|${bot.key}`, mode);
   }
 
-  unsubscribe(conversationId: string, bot: SimBot): void {
-    this.subscriptions.delete(`${conversationId}|${bot.key}`);
+  unsubscribe(chatId: string, bot: SimBot): void {
+    this.subscriptions.delete(`${chatId}|${bot.key}`);
   }
 
   /** The kernel's `isAllMessagesSubscribed`: `true` exactly for `all`. */
-  isSubscribed(conversationId: string, channelKey: string): boolean {
-    return this.subscriptions.get(`${conversationId}|${channelKey}`) === 'all';
+  isSubscribed(chatId: string, channelKey: string): boolean {
+    return this.subscriptions.get(`${chatId}|${channelKey}`) === 'all';
   }
 
-  deliveryMode(conversationId: string, channelKey: string): 'all' | 'addressed' | 'none' {
-    return this.subscriptions.get(`${conversationId}|${channelKey}`) ?? 'none';
+  deliveryMode(chatId: string, channelKey: string): 'all' | 'addressed' | 'none' {
+    return this.subscriptions.get(`${chatId}|${channelKey}`) ?? 'none';
   }
 
-  eventsFor(bot: SimBot): ConversationMessageEvent[] {
+  eventsFor(bot: SimBot): ChatMessageEvent[] {
     return this.events.filter((event) => event.receivedByChannelKey === bot.key);
   }
 }
@@ -391,7 +391,7 @@ export class SimulatedKernel {
 export interface SimulatedResolveInput {
   channelType: string;
   channelKey: string;
-  conversationId: string;
+  chatId: string;
   principal?: string;
   locale?: string;
 }
@@ -514,18 +514,18 @@ export function simulatedBot(
     undefined,
     group,
   );
-  bot.attachConversationMessages(
-    new TeamsConversationMessages({
-      isAllMessagesSubscribed: (conversationId, channelKey) => kernel.isSubscribed(conversationId, channelKey),
+  bot.attachChatMessages(
+    new TeamsChatMessages({
+      isAllMessagesSubscribed: (chatId, channelKey) => kernel.isSubscribed(chatId, channelKey),
       ...(kernel.offersDeliveryModes
-        ? { conversationDelivery: (conversationId: string, channelKey: string) => kernel.deliveryMode(conversationId, channelKey) }
+        ? { chatDelivery: (chatId: string, channelKey: string) => kernel.deliveryMode(chatId, channelKey) }
         : {}),
       emit: (event) => {
         kernel.events.push(event);
       },
       ...(kernel.reportMode
         ? {
-            report: async (event: ConversationMessageEvent) => {
+            report: async (event: ChatMessageEvent) => {
               kernel.reported.push(event);
               kernel.events.push(event);
               if (kernel.reportMode === 'throw') throw new Error('kernel unavailable');
@@ -783,12 +783,12 @@ export function connectorError(statusCode: number, code: string, message: string
 }
 
 /** The conversation reference Bot Framework derives from an inbound activity. */
-export function referenceFor(bot: SimBot, conversationId: string, from: SimUser = ANNA): Record<string, unknown> {
+export function referenceFor(bot: SimBot, chatId: string, from: SimUser = ANNA): Record<string, unknown> {
   return {
     activityId: newMessageId(),
     user: { id: from.id, name: from.name, aadObjectId: from.aadObjectId },
     bot: { id: bot.key, name: bot.name },
-    conversation: { isGroup: true, conversationType: 'groupChat', tenantId: TENANT_ID, id: conversationId },
+    conversation: { isGroup: true, conversationType: 'groupChat', tenantId: TENANT_ID, id: chatId },
     channelId: 'msteams',
     locale: 'de-DE',
     serviceUrl: SERVICE_URL,
@@ -837,7 +837,7 @@ export function documentedNotInstalledError(): Error {
 export interface SentActivity {
   /** `28:<appId>` of the bot the activity went out as. */
   asBot: string;
-  conversationId: string;
+  chatId: string;
   activity: Record<string, unknown>;
   id: string;
 }
@@ -861,11 +861,11 @@ export class SimulatedConnector {
 
   /** The user blocked the bot: creating the 1:1 still works, the SEND fails. */
   block(bot: SimBot, user: SimUser, err: Error = conversationBlockedError()): void {
-    this.sendFailures.set(directConversationId(`${bot.appId}|${user.aadObjectId}`), err);
+    this.sendFailures.set(directChatId(`${bot.appId}|${user.aadObjectId}`), err);
   }
 
   unblock(bot: SimBot, user: SimUser): void {
-    this.sendFailures.delete(directConversationId(`${bot.appId}|${user.aadObjectId}`));
+    this.sendFailures.delete(directChatId(`${bot.appId}|${user.aadObjectId}`));
   }
 
   private readonly sendFailures = new Map<string, Error>();
@@ -886,7 +886,7 @@ export class SimulatedConnector {
     return failure;
   }
 
-  private context(asBot: string, conversationId: string): TurnContext {
+  private context(asBot: string, chatId: string): TurnContext {
     // As CloudAdapter: the Bot Connector client of the turn's own bot, whose
     // credentials sign a raw request (a reaction) with that bot's token.
     const appId = asBot.startsWith('28:') ? asBot.slice(3) : asBot;
@@ -900,19 +900,19 @@ export class SimulatedConnector {
       },
     };
     return {
-      activity: { conversation: { id: conversationId }, recipient: { id: asBot }, serviceUrl: SERVICE_URL },
+      activity: { conversation: { id: chatId }, recipient: { id: asBot }, serviceUrl: SERVICE_URL },
       adapter: { ConnectorClientKey: CONNECTOR_CLIENT_KEY },
       turnState: new Map<unknown, unknown>([[CONNECTOR_CLIENT_KEY, connectorClient]]),
       sendActivity: async (activity: Record<string, unknown>) => {
-        const blocked = this.sendFailures.get(conversationId);
+        const blocked = this.sendFailures.get(chatId);
         if (blocked) throw blocked;
         const id = newMessageId();
-        this.sent.push({ asBot, conversationId, activity, id });
+        this.sent.push({ asBot, chatId, activity, id });
         return { id };
       },
       updateActivity: async (activity: Record<string, unknown>) => {
         if (this.updateFailure) throw this.updateFailure;
-        this.updated.push({ asBot, conversationId, activity, id: String(activity['id'] ?? '') });
+        this.updated.push({ asBot, chatId, activity, id: String(activity['id'] ?? '') });
         return { id: activity['id'] };
       },
     } as unknown as TurnContext;
@@ -925,7 +925,7 @@ export class SimulatedConnector {
   ): Promise<void> => {
     const asBot = opts?.botAppId ? `28:${opts.botAppId}` : (reference.bot?.id ?? '28:default');
     const key = [...this.directFailures.keys()].find(
-      (candidate) => reference.conversation?.id === directConversationId(candidate),
+      (candidate) => reference.conversation?.id === directChatId(candidate),
     );
     const failure = key ? this.takeFailure(key) : undefined;
     if (failure) throw failure;
@@ -940,11 +940,11 @@ export class SimulatedConnector {
     this.opened.push({ asBot: `28:${botAppId}`, userId: target.userId, ...(target.serviceUrl ? { serviceUrl: target.serviceUrl } : {}) });
     const failure = this.takeFailure(`${botAppId}|${target.userId}`);
     if (failure) throw failure;
-    await build(this.context(`28:${botAppId}`, directConversationId(`${botAppId}|${target.userId}`)));
+    await build(this.context(`28:${botAppId}`, directChatId(`${botAppId}|${target.userId}`)));
   };
 }
 
 /** Teams 1:1 conversation ids are opaque `a:…` strings, stable per bot+user. */
-export function directConversationId(botAndUser: string): string {
+export function directChatId(botAndUser: string): string {
   return `a:1${Buffer.from(botAndUser).toString('base64url').slice(0, 40)}`;
 }

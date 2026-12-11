@@ -51,8 +51,8 @@ describe('#43 mention gate under a message subscription', () => {
     assert.equal(event.revision, 0);
     assert.equal(event.messageId, vote.id);
     assert.equal(event.text, 'A > C > B');
-    assert.equal(event.conversationId, GROUP_CHAT_ID);
-    assert.equal(event.conversationType, 'group');
+    assert.equal(event.chatId, GROUP_CHAT_ID);
+    assert.equal(event.chatType, 'group');
     assert.equal(event.receivedByChannelKey, MIRA.key);
     assert.equal(event.channelType, 'teams');
     assert.equal(event.tenantId, TENANT_ID);
@@ -182,10 +182,10 @@ describe('#43 mention gate under a message subscription', () => {
     kernel.subscribe(twoPersonChat, MIRA);
     const sim = simulatedBot(kernel);
 
-    await sim.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'A', conversationId: twoPersonChat }));
+    await sim.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'A', chatId: twoPersonChat }));
 
     assert.equal(kernel.events.length, 1);
-    assert.equal(kernel.events[0]?.conversationType, 'group');
+    assert.equal(kernel.events[0]?.chatType, 'group');
     assert.deepEqual(sim.turns, []);
   });
 

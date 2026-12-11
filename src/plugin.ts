@@ -13,7 +13,7 @@ import {
 } from '@idaria/plugin-api';
 import {
   CHANNEL_RESOLVER_SERVICE,
-  InMemoryConversationHistoryStore,
+  InMemoryChatHistoryStore,
   isNoReply,
   logNoReplyDrop,
   resolveChannelRoute,
@@ -32,7 +32,7 @@ import { attachmentKeyPrefixOf, registerChannelDirectory } from './kernelBoundSe
 import { buildTeamsChannelKeyDirectory } from './channelKeyDirectory.js';
 import { TeamsConversationObserver } from './teamsConversationObserver.js';
 import { TeamsGraphResolver } from './teamsGraphResolver.js';
-import { TeamsConversationMessages } from './teamsConversationMessages.js';
+import { TeamsChatMessages } from './teamsChatMessages.js';
 import { createTeamsReadinessProvider } from './teamsReadiness.js';
 import { readTeamsAppTemplateInfo } from './teamsAppTemplate.js';
 import { registerTeamsSendProviders, stampChannel } from './teamsKernelRegistration.js';
@@ -40,9 +40,9 @@ import { createTeamsMeetingSource } from './teamsMeetingSource.js';
 import { TeamsMeetingSessions, type TeamsSessionEvent } from './teamsMeetingSessions.js';
 import type { TurnAgentDecision } from './agentForTurn.js';
 import type {
-  ConversationMessageEvent,
+  ChatMessageEvent,
   DefaultChannelKeyCoreApi,
-  NativeFacilitatorCoreApi,
+  NativeModeratorCoreApi,
 } from './kernel-types.js';
 import { createTeamsDefaultChannelKeyProvider } from './teamsDefaultChannelKey.js';
 import { createTeamsDirectorySource } from './teamsDirectorySource.js';
@@ -116,7 +116,7 @@ const TEAMS_CATALOG_MOUNT_PATH = `${TEAMS_UI_MOUNT_PATH}/catalog`;
  * (tigrisStore, graphPool, graphTenantId,
  * embeddingClient, topicDetector, turnContext, microsoft365.graph,
  * chatAgent, routinesIntegration) or constructed in-package
- * (InMemoryConversationHistoryStore). This is the contract the
+ * (InMemoryChatHistoryStore). This is the contract the
  * plugin-store flow needs: the dynamic-channel-resolver imports
  * `dist/plugin.js` and calls `activate(ctx, core)` directly with no
  * knowledge of plugin-specific Deps shapes.
@@ -263,7 +263,7 @@ export async function activate(
   if (graphUnavailableReason) {
     core.log(
       'warn',
-      `[teams] Graph lookups run under bot ${teamsBotLogLabel(defaultBot)}, which usually holds no Graph permissions (directory sync and name lookups will answer 403), and facilitator readiness checks will answer graph_unavailable: ${graphUnavailableReason}`,
+      `[teams] Graph lookups run under bot ${teamsBotLogLabel(defaultBot)}, which usually holds no Graph permissions (directory sync and name lookups will answer 403), and moderator readiness checks will answer graph_unavailable: ${graphUnavailableReason}`,
     );
   }
   const graphResolver = graphResolverForBot(sharedGraphCredentials);
@@ -391,10 +391,10 @@ export async function activate(
   );
 
   // Per-channel in-memory history. Channel-prefixed scopes
-  // (`teams:<conversationId>`) are isolated by construction — but a
+  // (`teams:<chatId>`) are isolated by construction — but a
   // dedicated instance also keeps a Teams history wipe from clobbering
   // any other channel's state on the same process.
-  const conversationHistoryStore = new InMemoryConversationHistoryStore();
+  const chatHistoryStore = new InMemoryChatHistoryStore();
 
   if (topicDetector) {
     core.log('info', 'topic detector ready');
@@ -476,7 +476,7 @@ export async function activate(
   // instance's own bot when served).
   conversationRefs.setDefaultBotAppId(defaultBot.appId);
   // #330 field report — restart-proof proactive delivery: write the refs
-  // through to the kernel's `teams_conversation_refs` table when a pool is
+  // through to the kernel's `teams_chat_refs` table when a pool is
   // available. Pre-migration kernels degrade to cache-only (load fails soft).
   if (graphPool) {
     const refStore = new PgTeamsConversationRefStore(
@@ -508,7 +508,7 @@ export async function activate(
     if (teamsBots.length > 1 && refStore.knownSchemaMode !== 'per-bot') {
       core.log(
         'warn',
-        `teams: ${String(teamsBots.length)} bots configured but the kernel's teams_conversation_refs table has no bot_app_id column (migration 0010 pending) — conversation references are NOT isolated per bot; proactive sends may cross bots until the kernel is upgraded`,
+        `teams: ${String(teamsBots.length)} bots configured but the kernel's teams_chat_refs table has no bot_app_id column (migration 0010 pending) — conversation references are NOT isolated per bot; proactive sends may cross bots until the kernel is upgraded`,
       );
     }
   }
@@ -519,30 +519,30 @@ export async function activate(
     );
   }
   // #2043 / #44 — set further down, once the meeting source exists.
-  let announceCapabilities: ((conversationId: string, asChannelKey: string) => void) | undefined;
+  let announceCapabilities: ((chatId: string, asChannelKey: string) => void) | undefined;
   const groupPrimitives = {
     captureConversationReference: (turnCtx: Parameters<TeamsConversationReferenceCache['capture']>[0]): void =>
       conversationRefs.capture(turnCtx),
-    emitMembershipEvent: (event: Parameters<NonNullable<CoreApi['emitConversationEvent']>>[0]): void => {
+    emitMembershipEvent: (event: Parameters<NonNullable<CoreApi['emitChatEvent']>>[0]): void => {
       // The catalog id is authoritative here — the bot cannot know it.
-      core.emitConversationEvent?.({ ...event, channelId: ctx.agentId });
+      core.emitChatEvent?.({ ...event, channelId: ctx.agentId });
       if (event.kind === 'bot_added') {
         const recipientId = (event.rawEvent as { recipient?: { id?: unknown } } | undefined)?.recipient?.id;
-        if (typeof recipientId === 'string') announceCapabilities?.(event.conversationId, recipientId);
+        if (typeof recipientId === 'string') announceCapabilities?.(event.chatId, recipientId);
       }
     },
   };
 
   // --- Routines wiring (only when the kernel published the integration)
   const captureRoutineTurn = routinesIntegration
-    ? (info: { tenant: string; userId: string; principalRef?: string; conversationRef: unknown }) =>
+    ? (info: { tenant: string; userId: string; principalRef?: string; chatRef: unknown }) =>
         routinesIntegration.captureRoutineTurn({
           tenant: info.tenant,
           userId: info.userId,
           // P2 identity-bridge: the user's email (when resolved) becomes the Conductor binding key.
           ...(info.principalRef ? { principalRef: info.principalRef } : {}),
           channel: 'teams',
-          conversationRef: info.conversationRef,
+          chatRef: info.chatRef,
         })
     : undefined;
 
@@ -607,7 +607,7 @@ export async function activate(
     ? (input: {
         channelType: 'teams';
         channelKey: string;
-        conversationId?: string;
+        chatId?: string;
         scopeId?: string;
         principal?: string;
         locale?: string;
@@ -616,7 +616,7 @@ export async function activate(
           ...(input.principal ? { principal: input.principal } : {}),
           // idaria ADR 0386 — where the turn happens: with an agent's own bot
           // the key is the bot, so the kernel learns the room only from here.
-          ...(input.conversationId && input.conversationId !== 'unknown' ? { conversationId: input.conversationId } : {}),
+          ...(input.chatId && input.chatId !== 'unknown' ? { chatId: input.chatId } : {}),
           ...(input.scopeId ? { scopeId: input.scopeId } : {}),
           ...(input.locale ? { locale: input.locale } : {}),
         });
@@ -654,7 +654,7 @@ export async function activate(
 
   const bot = new TeamsBot(
     chatAgent,
-    conversationHistoryStore,
+    chatHistoryStore,
     topicDetector,
     turnContext,
     teamsAttachmentStore,
@@ -718,31 +718,31 @@ export async function activate(
   // kernel members are needed: without the subscription lookup the adapter
   // cannot tell which bot moderates which conversation, and it then keeps the
   // mention gate for everybody.
-  const facilitatorCore: NativeFacilitatorCoreApi = core;
-  const emitConversationMessage = facilitatorCore.emitConversationMessage?.bind(facilitatorCore);
-  const reportConversationMessage = facilitatorCore.reportConversationMessage?.bind(facilitatorCore);
-  const isAllMessagesSubscribed = facilitatorCore.isAllMessagesSubscribed?.bind(facilitatorCore);
+  const moderatorCore: NativeModeratorCoreApi = core;
+  const emitChatMessage = moderatorCore.emitChatMessage?.bind(moderatorCore);
+  const reportChatMessage = moderatorCore.reportChatMessage?.bind(moderatorCore);
+  const isAllMessagesSubscribed = moderatorCore.isAllMessagesSubscribed?.bind(moderatorCore);
   // #2089 — all / addressed / none per bot and conversation (channel-sdk
   // 0.3.5). Without it the adapter knows `all` and `none` only, and a
   // process in follow-up gets nothing from Teams.
-  const conversationDelivery = facilitatorCore.conversationDelivery?.bind(facilitatorCore);
-  if (emitConversationMessage && isAllMessagesSubscribed) {
-    bot.attachConversationMessages(
-      new TeamsConversationMessages({
-        isAllMessagesSubscribed: (conversationId, channelKey) =>
-          isAllMessagesSubscribed('teams', conversationId, channelKey),
-        ...(conversationDelivery
+  const chatDelivery = moderatorCore.chatDelivery?.bind(moderatorCore);
+  if (emitChatMessage && isAllMessagesSubscribed) {
+    bot.attachChatMessages(
+      new TeamsChatMessages({
+        isAllMessagesSubscribed: (chatId, channelKey) =>
+          isAllMessagesSubscribed('teams', chatId, channelKey),
+        ...(chatDelivery
           ? {
-              conversationDelivery: (conversationId: string, channelKey: string) =>
-                conversationDelivery('teams', conversationId, channelKey),
+              chatDelivery: (chatId: string, channelKey: string) =>
+                chatDelivery('teams', chatId, channelKey),
             }
           : {}),
         // The catalog id is authoritative here — the bot cannot know it.
-        emit: (event) => emitConversationMessage(stampChannel(event, ctx.agentId)),
+        emit: (event) => emitChatMessage(stampChannel(event, ctx.agentId)),
         // #2086 — a message this adapter answers with a turn of its own: the
         // kernel says whether it consumed it as an answer to an open question.
-        ...(reportConversationMessage
-          ? { report: (event: ConversationMessageEvent) => reportConversationMessage(stampChannel(event, ctx.agentId)) }
+        ...(reportChatMessage
+          ? { report: (event: ChatMessageEvent) => reportChatMessage(stampChannel(event, ctx.agentId)) }
           : {}),
       }),
     );
@@ -850,7 +850,7 @@ export async function activate(
     ...(graphUnavailableReason ? { graphUnavailableReason } : {}),
     ...(appTemplate ? { template: appTemplate } : {}),
   });
-  facilitatorCore.registerReadinessProvider?.(ctx.agentId, readinessProvider);
+  moderatorCore.registerReadinessProvider?.(ctx.agentId, readinessProvider);
   // The instance's default Teams bot, for the kernel's Conductor (the only
   // unknown bot key it routes to a binding or the default agent). A kernel
   // without the seam still derives it from the Microsoft 365 config itself.
@@ -871,7 +871,7 @@ export async function activate(
   // passed to the kernel as session events, and the reason to push a fresh
   // snapshot. Every event is emitted; the kernel filters by subscription and
   // removes the per-bot duplicates.
-  const emitSessionEvent = facilitatorCore.emitSessionEvent?.bind(facilitatorCore);
+  const emitSessionEvent = moderatorCore.emitSessionEvent?.bind(moderatorCore);
   const meetingSessions = new TeamsMeetingSessions({
     ...(emitSessionEvent
       ? {
@@ -879,7 +879,7 @@ export async function activate(
           emit: (event: TeamsSessionEvent): void => emitSessionEvent(stampChannel(event, ctx.agentId)),
         }
       : {}),
-    onLifecycleChange: (conversationId, botKey) => announceCapabilities?.(conversationId, botKey),
+    onLifecycleChange: (chatId, botKey) => announceCapabilities?.(chatId, botKey),
   },
   // Whether a meeting runs is what the bot saw; written down so that a
   // deploy during a meeting does not turn it into a plain chat (D26).
@@ -888,17 +888,17 @@ export async function activate(
   const meetingSource = createTeamsMeetingSource({
     refs: conversationRefs,
     sessions: meetingSessions,
-    grantedPermissions: (conversationId, asChannelKey) =>
-      readinessProvider.grantedPermissions(conversationId, { asChannelKey }),
+    grantedPermissions: (chatId, asChannelKey) =>
+      readinessProvider.grantedPermissions(chatId, { asChannelKey }),
   });
-  facilitatorCore.registerMeetingSourceProvider?.(ctx.agentId, meetingSource);
+  moderatorCore.registerMeetingSourceProvider?.(ctx.agentId, meetingSource);
   // A bot that joins a chat changes what that chat offers its agent: report
   // the snapshot once, the kernel reads it on demand afterwards.
-  const emitSessionCapabilities = facilitatorCore.emitSessionCapabilities?.bind(facilitatorCore);
+  const emitSessionCapabilities = moderatorCore.emitSessionCapabilities?.bind(moderatorCore);
   if (emitSessionCapabilities) {
-    announceCapabilities = (conversationId, asChannelKey): void => {
+    announceCapabilities = (chatId, asChannelKey): void => {
       void meetingSource
-        .snapshot(conversationId, { asChannelKey })
+        .snapshot(chatId, { asChannelKey })
         .then((snapshot) => {
           if (snapshot) emitSessionCapabilities(snapshot);
         })
@@ -909,11 +909,11 @@ export async function activate(
   }
   core.log(
     'info',
-    `native facilitators (#2043): meetingSource=${typeof facilitatorCore.registerMeetingSourceProvider === 'function' ? 'on' : 'kernel<2043'}, sessionEvents=${emitSessionEvent ? 'on' : 'kernel<K5'}, messageEvents=${emitConversationMessage && isAllMessagesSubscribed ? (conversationDelivery ? 'on (all/addressed)' : 'on (all only, kernel<K4.3)') : 'kernel<2043'}, readiness=${typeof facilitatorCore.registerReadinessProvider === 'function' ? 'on' : 'kernel<2043'}`,
+    `native facilitators (#2043): meetingSource=${typeof moderatorCore.registerMeetingSourceProvider === 'function' ? 'on' : 'kernel<2043'}, sessionEvents=${emitSessionEvent ? 'on' : 'kernel<K5'}, messageEvents=${emitChatMessage && isAllMessagesSubscribed ? (chatDelivery ? 'on (all/addressed)' : 'on (all only, kernel<K4.3)') : 'kernel<2043'}, readiness=${typeof moderatorCore.registerReadinessProvider === 'function' ? 'on' : 'kernel<2043'}`,
   );
   core.log(
     'info',
-    `group primitives (#330): roster=${typeof core.registerRosterProvider === 'function' ? 'on' : 'kernel<B1'}, targetedSend=${typeof core.registerTargetedSendProvider === 'function' ? 'on' : 'kernel<B1'}, membershipEvents=${typeof core.emitConversationEvent === 'function' ? 'on' : 'kernel<B1'}, conversationSend=${typeof core.registerConversationSendProvider === 'function' ? 'on' : 'kernel<C3'}, peopleDirectory=${typeof core.registerPeopleDirectoryProvider === 'function' ? 'on' : 'kernel<people-directory'}`,
+    `group primitives (#330): roster=${typeof core.registerRosterProvider === 'function' ? 'on' : 'kernel<B1'}, targetedSend=${typeof core.registerTargetedSendProvider === 'function' ? 'on' : 'kernel<B1'}, membershipEvents=${typeof core.emitChatEvent === 'function' ? 'on' : 'kernel<B1'}, chatSend=${typeof core.registerChatSendProvider === 'function' ? 'on' : 'kernel<C3'}, peopleDirectory=${typeof core.registerPeopleDirectoryProvider === 'function' ? 'on' : 'kernel<people-directory'}`,
   );
   // Endpoint-active lines: one per bot, secret-free by construction —
   // slug + display name only (teamsBotLogLabel), never appId or secrets.

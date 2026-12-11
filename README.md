@@ -170,7 +170,7 @@ when the plugin activates and runs it itself, also after an uninstall.
 | `teams_question_cards` | not declared: assignment cards list participants (AAD object id, display name) at `card.questions[].candidates[]`, two array levels, which a declaration cannot address | named to the administrator as not reachable; rows go 14 days after the close (60 without one) |
 | `teams_observed_conversations` | not declared: display names, no matchable id | named to the administrator as not reachable; rows go 180 days after the last message |
 
-`teams_attachments` and `teams_conversation_refs` are kernel tables; the kernel
+`teams_attachments` and `teams_chat_refs` are kernel tables; the kernel
 declares them itself. The plugin owns no memory tree, so it declares no
 `memory.person_paths`. `tests/personDataDeclaration.test.ts` validates the
 declaration with the kernel's parser.

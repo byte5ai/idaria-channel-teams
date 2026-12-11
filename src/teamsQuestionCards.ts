@@ -19,7 +19,7 @@ import type { Activity, AdaptiveCardInvokeResponse } from 'botbuilder';
 
 import type { CardAnswerValue } from './kernel-types.js';
 import { parseTeamsBotKey } from './teamsBotIdentity.js';
-import { bareConversationId } from './teamsConversationIds.js';
+import { bareChatId } from './teamsChatIds.js';
 import { readCardSubmission, type CardInputValues } from './teamsQuestionCardAnswers.js';
 import {
   buildClosedCardContent,
@@ -298,10 +298,10 @@ export class TeamsQuestionCards {
 
     // A card answers only in the conversation it was posted into (for a
     // channel: the channel of that thread).
-    const here = bareConversationId(activity.conversation?.id ?? '');
-    if (here !== bareConversationId(registered.conversationId)) {
+    const here = bareChatId(activity.conversation?.id ?? '');
+    if (here !== bareChatId(registered.chatId)) {
       console.error(`[teams] question card '${cardId}' clicked in another conversation than it was posted into; ignored`);
-      return messageResponse(texts.notForThisConversation);
+      return messageResponse(texts.notForThisChat);
     }
     if (registered.closed) return cardResponse(buildClosedCardContent(registered.closed));
     if (isPastClose(card, this.now())) return messageResponse(texts.noLongerActive);

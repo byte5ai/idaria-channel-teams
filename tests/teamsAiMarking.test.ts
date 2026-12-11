@@ -4,7 +4,7 @@ import { strict as assert } from 'node:assert';
 import type { TurnContext } from 'botbuilder';
 
 import {
-  createTeamsConversationSendAdapter,
+  createTeamsChatSendAdapter,
   createTeamsRoutineDelivery,
   createTeamsTargetedSendAdapter,
   isOutgoingLogEnabled,
@@ -192,7 +192,7 @@ describe('#2043 AI marking: turn answers', () => {
 describe('#2043 AI marking: posts as the agent\'s own identity', () => {
   function providers(mode: { nativeAiLabel?: boolean } = {}): {
     connector: SimulatedConnector;
-    conversation: ReturnType<typeof createTeamsConversationSendAdapter>;
+    conversation: ReturnType<typeof createTeamsChatSendAdapter>;
     targeted: ReturnType<typeof createTeamsTargetedSendAdapter>;
   } {
     const connector = new SimulatedConnector();
@@ -200,7 +200,7 @@ describe('#2043 AI marking: posts as the agent\'s own identity', () => {
     refs.capture({ activity: messageActivity({ bot: MIRA, from: ANNA, text: 'hi' }) } as unknown as TurnContext);
     return {
       connector,
-      conversation: createTeamsConversationSendAdapter({
+      conversation: createTeamsChatSendAdapter({
         refs,
         sendProactive: connector.sendProactive,
         ...(mode.nativeAiLabel ? { nativeAiLabel: true } : {}),
@@ -230,7 +230,7 @@ describe('#2043 AI marking: posts as the agent\'s own identity', () => {
   it('a text the kernel hands over with the sentence goes out unchanged, with the label entity', async () => {
     const p = providers();
 
-    await p.conversation.sendToConversation(GROUP_CHAT_ID, { text: folded('Die Abstimmung läuft.') }, { asChannelKey: MIRA.key });
+    await p.conversation.sendToChat(GROUP_CHAT_ID, { text: folded('Die Abstimmung läuft.') }, { asChannelKey: MIRA.key });
 
     const sent = p.connector.sent[0]?.activity;
     assert.equal(sent?.['text'], folded('Die Abstimmung läuft.'), 'the adapter neither adds nor removes the sentence on this path');
@@ -241,7 +241,7 @@ describe('#2043 AI marking: posts as the agent\'s own identity', () => {
     const p = providers({ nativeAiLabel: true });
     assert.equal(PROACTIVE_POSTS_CARRY_AI_LABEL, true);
 
-    await p.conversation.sendToConversation(
+    await p.conversation.sendToChat(
       GROUP_CHAT_ID,
       { text: 'Bitte wählt.', poll: { pollId: 'p1', question: 'Welche Option?', options: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }] } },
       { asChannelKey: MIRA.key },
@@ -369,8 +369,8 @@ describe('D24 the outgoing activity of a proactive post against a reply in a tur
     const connector = new SimulatedConnector();
     const refs = new TeamsConversationReferenceCache();
     refs.capture({ activity: messageActivity({ bot: MIRA, from: ANNA, text: 'hi' }) } as unknown as TurnContext);
-    const provider = createTeamsConversationSendAdapter({ refs, sendProactive: connector.sendProactive });
-    await provider.sendToConversation(GROUP_CHAT_ID, { text: 'Die Abstimmung läuft.' }, { asChannelKey: MIRA.key });
+    const provider = createTeamsChatSendAdapter({ refs, sendProactive: connector.sendProactive });
+    await provider.sendToChat(GROUP_CHAT_ID, { text: 'Die Abstimmung läuft.' }, { asChannelKey: MIRA.key });
     return connector.sent[0]?.activity as Sent;
   }
 

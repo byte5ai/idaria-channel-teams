@@ -29,8 +29,8 @@ export interface StoredMeetingState {
 }
 
 export interface TeamsMeetingStatePersistence {
-  save(botKey: string, conversationId: string, stored: StoredMeetingState): Promise<void>;
-  load(botKey: string, conversationId: string): Promise<StoredMeetingState | undefined>;
+  save(botKey: string, chatId: string, stored: StoredMeetingState): Promise<void>;
+  load(botKey: string, chatId: string): Promise<StoredMeetingState | undefined>;
 }
 
 export const MEETING_STATES_TABLE = 'teams_meeting_states';
@@ -96,7 +96,7 @@ export class PgTeamsMeetingStateStore implements TeamsMeetingStatePersistence {
     return this.ready;
   }
 
-  async save(botKey: string, conversationId: string, stored: StoredMeetingState): Promise<void> {
+  async save(botKey: string, chatId: string, stored: StoredMeetingState): Promise<void> {
     if (!(await this.ensureTable())) return;
     await this.pool.query(
       `INSERT INTO ${MEETING_STATES_TABLE} (bot_key, conversation_id, state, seen_at, expires_at)
@@ -105,7 +105,7 @@ export class PgTeamsMeetingStateStore implements TeamsMeetingStatePersistence {
          state = EXCLUDED.state, seen_at = EXCLUDED.seen_at, expires_at = EXCLUDED.expires_at`,
       [
         botKey.toLowerCase(),
-        conversationId,
+        chatId,
         JSON.stringify(stored.state),
         new Date(stored.seenAt).toISOString(),
         new Date(stored.seenAt + KEEP_MS).toISOString(),
@@ -120,12 +120,12 @@ export class PgTeamsMeetingStateStore implements TeamsMeetingStatePersistence {
     }
   }
 
-  async load(botKey: string, conversationId: string): Promise<StoredMeetingState | undefined> {
+  async load(botKey: string, chatId: string): Promise<StoredMeetingState | undefined> {
     if (!(await this.ensureTable())) return undefined;
     try {
       const result = await this.pool.query<{ state: TeamsMeetingState; seen_at: Date | string }>(
         `SELECT state, seen_at FROM ${MEETING_STATES_TABLE} WHERE bot_key = $1 AND conversation_id = $2 AND expires_at > now()`,
-        [botKey.toLowerCase(), conversationId],
+        [botKey.toLowerCase(), chatId],
       );
       const row = result.rows[0];
       if (!row) return undefined;

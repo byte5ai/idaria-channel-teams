@@ -4,7 +4,7 @@ import type { Attachment } from 'botbuilder';
 import type { TigrisStore } from '@idaria/plugin-api';
 import { signAttachmentUrl } from './attachmentSigning.js';
 import type { GraphClient } from './microsoft365Types.js';
-import { bareConversationId, isChannelConversationId, threadRootMessageId } from './teamsConversationIds.js';
+import { bareChatId, isChannelChatId, threadRootMessageId } from './teamsChatIds.js';
 
 /**
  * Persists Teams message attachments to Tigris and indexes them in Neon
@@ -68,7 +68,7 @@ export interface TeamsAttachmentStoreOptions {
 export const CHANNEL_LOOKUP_DENIAL_TTL_MS = 60 * 60 * 1000;
 
 export interface PersistTurnInput {
-  conversationId: string;
+  chatId: string;
   userId?: string;
   turnTime?: Date;
   attachments: readonly Attachment[];
@@ -148,7 +148,7 @@ export class TeamsAttachmentStore {
    * untouched.
    */
   async discoverFromGraphMessage(
-    conversationId: string,
+    chatId: string,
     messageId: string,
     teamAadGroupId?: string,
   ): Promise<Array<{ contentType: string; contentUrl: string; name: string }>> {
@@ -158,14 +158,14 @@ export class TeamsAttachmentStore {
     // with HTTP 400. Skip them silently — these activities never have
     // uploadable attachments anyway (they are button clicks).
     if (/^[a-z]:/i.test(messageId)) return [];
-    const lookup = graphMessageLookup(this.graphClient, conversationId, messageId, teamAadGroupId);
+    const lookup = graphMessageLookup(this.graphClient, chatId, messageId, teamAadGroupId);
     if (lookup.kind === 'skip') {
       this.log(
-        `[teams-attachments] graph-discover skip conv=${conversationId.slice(0, 40)} reason=${lookup.reason}`,
+        `[teams-attachments] graph-discover skip conv=${chatId.slice(0, 40)} reason=${lookup.reason}`,
       );
       return [];
     }
-    const chatId = lookup.label;
+    const lookedUp = lookup.label;
     if (lookup.teamId !== undefined && this.isChannelLookupDenied(lookup.teamId)) return [];
     try {
       const { attachments } = await lookup.fetch();
@@ -183,7 +183,7 @@ export class TeamsAttachmentStore {
         });
       }
       this.log(
-        `[teams-attachments] graph-discover chat=${chatId.slice(0, 40)} msg=${messageId.slice(0, 40)} raw=${String(attachments.length)} files=${String(out.length)}`,
+        `[teams-attachments] graph-discover chat=${lookedUp.slice(0, 40)} msg=${messageId.slice(0, 40)} raw=${String(attachments.length)} files=${String(out.length)}`,
       );
       return out;
     } catch (err) {
@@ -193,12 +193,12 @@ export class TeamsAttachmentStore {
         // and skip this team's channel lookups for a while.
         this.channelDenials.set(lookup.teamId, this.now() + CHANNEL_LOOKUP_DENIAL_TTL_MS);
         this.log(
-          `[teams-attachments] graph-discover not permitted team=${lookup.teamId.slice(0, 40)} channel=${chatId.slice(0, 40)} (no ChannelMessage.Read.Group for this app in the team; skipping this team's channel lookups for ${String(CHANNEL_LOOKUP_DENIAL_TTL_MS / 60_000)} min)`,
+          `[teams-attachments] graph-discover not permitted team=${lookup.teamId.slice(0, 40)} channel=${lookedUp.slice(0, 40)} (no ChannelMessage.Read.Group for this app in the team; skipping this team's channel lookups for ${String(CHANNEL_LOOKUP_DENIAL_TTL_MS / 60_000)} min)`,
         );
         return [];
       }
       this.log(
-        `[teams-attachments] graph-discover FAIL chat=${chatId.slice(0, 40)} err=${errMsg(err)}`,
+        `[teams-attachments] graph-discover FAIL chat=${lookedUp.slice(0, 40)} err=${errMsg(err)}`,
       );
       return [];
     }
@@ -236,7 +236,7 @@ export class TeamsAttachmentStore {
     input: PersistTurnInput,
   ): Promise<PersistedAttachment[]> {
     this.log(
-      `[teams-attachments] turn conv=${input.conversationId} attachments=${String(input.attachments.length)}`,
+      `[teams-attachments] turn conv=${input.chatId} attachments=${String(input.attachments.length)}`,
     );
     const out: PersistedAttachment[] = [];
     for (const att of input.attachments) {
@@ -308,7 +308,7 @@ export class TeamsAttachmentStore {
     const key = buildKey(
       this.keyPrefix,
       this.tenant,
-      input.conversationId,
+      input.chatId,
       turnIso,
       sha256,
       ext,
@@ -318,14 +318,14 @@ export class TeamsAttachmentStore {
 
     await this.pool.query(
       `INSERT INTO teams_attachments
-         (tenant, conversation_id, user_id, turn_time, storage_key,
+         (tenant, chat_id, user_id, turn_time, storage_key,
           file_name, content_type, size_bytes, sha256, source,
           source_url, teams_unique_id)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
        ON CONFLICT (storage_key) DO NOTHING`,
       [
         this.tenant,
-        input.conversationId,
+        input.chatId,
         input.userId ?? null,
         input.turnTime ?? null,
         key,
@@ -341,7 +341,7 @@ export class TeamsAttachmentStore {
 
     const signedUrl = this.signUrl(key);
     this.log(
-      `[teams-attachments] stored conv=${input.conversationId} name=${resolvedName} bytes=${String(bytes.byteLength)} sha256=${sha256.slice(0, 12)} src=${att.source} key=${key}${signedUrl ? ' (signed)' : ''}`,
+      `[teams-attachments] stored conv=${input.chatId} name=${resolvedName} bytes=${String(bytes.byteLength)} sha256=${sha256.slice(0, 12)} src=${att.source} key=${key}${signedUrl ? ' (signed)' : ''}`,
     );
     return {
       storageKey: key,
@@ -495,12 +495,12 @@ function isSharePointOrOneDriveUrl(url: string): boolean {
 function buildKey(
   prefix: string,
   tenant: string,
-  conversationId: string,
+  chatId: string,
   turnIso: string,
   sha256: string,
   ext: string,
 ): string {
-  const safeConv = conversationId.replace(/[^A-Za-z0-9_.:@-]/g, '_').slice(0, 128);
+  const safeConv = chatId.replace(/[^A-Za-z0-9_.:@-]/g, '_').slice(0, 128);
   const shortHash = sha256.slice(0, 16);
   return `${prefix}/${tenant}/${safeConv}/${turnIso}-${shortHash}${ext}`;
 }
@@ -632,15 +632,15 @@ type GraphMessageLookup =
  */
 export function graphMessageLookup(
   client: GraphClient,
-  conversationId: string,
+  chatId: string,
   messageId: string,
   teamAadGroupId: string | undefined,
 ): GraphMessageLookup {
-  if (!isChannelConversationId(conversationId)) {
-    return { kind: 'fetch', label: conversationId, fetch: () => client.fetchChatMessage(conversationId, messageId) };
+  if (!isChannelChatId(chatId)) {
+    return { kind: 'fetch', label: chatId, fetch: () => client.fetchChatMessage(chatId, messageId) };
   }
-  const channelId = bareConversationId(conversationId);
-  const rootMessageId = threadRootMessageId(conversationId) ?? messageId;
+  const channelId = bareChatId(chatId);
+  const rootMessageId = threadRootMessageId(chatId) ?? messageId;
   const team = teamAadGroupId?.trim();
   if (!team) return { kind: 'skip', reason: 'channel message without team id' };
   const channelLookup = (client as ChannelMessageReader).fetchChannelMessage;

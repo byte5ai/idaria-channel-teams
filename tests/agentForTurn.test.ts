@@ -43,8 +43,8 @@ describe('pickTurnDecision', () => {
       [MESSIAS_BOT]: { decision: 'bound', chatAgent: MESSIAS, exclusive: true },
     };
 
-    const hr = pickTurnDecision({ conversationId: GROUP, botKey: HR_BOT, resolve: resolverOver(table).resolve });
-    const messias = pickTurnDecision({ conversationId: GROUP, botKey: MESSIAS_BOT, resolve: resolverOver(table).resolve });
+    const hr = pickTurnDecision({ chatId: GROUP, botKey: HR_BOT, resolve: resolverOver(table).resolve });
+    const messias = pickTurnDecision({ chatId: GROUP, botKey: MESSIAS_BOT, resolve: resolverOver(table).resolve });
 
     assert.equal(hr?.chatAgent, HR);
     assert.equal(messias?.chatAgent, MESSIAS);
@@ -58,7 +58,7 @@ describe('pickTurnDecision', () => {
       [HR_BOT]: { decision: 'bound', chatAgent: HR, exclusive: true },
     });
 
-    assert.equal(pickTurnDecision({ conversationId: GROUP, botKey: HR_BOT, resolve })?.chatAgent, HR);
+    assert.equal(pickTurnDecision({ chatId: GROUP, botKey: HR_BOT, resolve })?.chatAgent, HR);
   });
 
   it('an exclusive REJECT of the bot also beats a binding on the conversation', () => {
@@ -75,7 +75,7 @@ describe('pickTurnDecision', () => {
       [HR_BOT]: refusal,
     });
 
-    const picked = pickTurnDecision({ conversationId: GROUP, botKey: HR_BOT, resolve });
+    const picked = pickTurnDecision({ chatId: GROUP, botKey: HR_BOT, resolve });
 
     assert.deepEqual(picked, { ...refusal, selectionAgent: MANAGEMENT });
     assert.deepEqual(probes, [HR_BOT]);
@@ -86,7 +86,7 @@ describe('pickTurnDecision', () => {
       [HR_BOT]: { decision: 'bound', chatAgent: HR, exclusive: true },
     });
 
-    pickTurnDecision({ conversationId: GROUP, botKey: HR_BOT, resolve });
+    pickTurnDecision({ chatId: GROUP, botKey: HR_BOT, resolve });
 
     assert.deepEqual(probes, [HR_BOT]);
   });
@@ -100,7 +100,7 @@ describe('pickTurnDecision', () => {
       [HR_BOT]: { decision: 'bound', chatAgent: HR },
     });
 
-    assert.equal(pickTurnDecision({ conversationId: GROUP, botKey: HR_BOT, resolve })?.chatAgent, MESSIAS);
+    assert.equal(pickTurnDecision({ chatId: GROUP, botKey: HR_BOT, resolve })?.chatAgent, MESSIAS);
   });
 
   it('falls through to the bot catch-all when the conversation is rejected', () => {
@@ -109,13 +109,13 @@ describe('pickTurnDecision', () => {
       [HR_BOT]: { decision: 'bound', chatAgent: HR },
     });
 
-    assert.equal(pickTurnDecision({ conversationId: GROUP, botKey: HR_BOT, resolve })?.chatAgent, HR);
+    assert.equal(pickTurnDecision({ chatId: GROUP, botKey: HR_BOT, resolve })?.chatAgent, HR);
   });
 
   it('there is no fallback agent: when nothing is bound the answer is a reject with the notice', () => {
     const { resolve } = resolverOver({});
 
-    const picked = pickTurnDecision({ conversationId: GROUP, botKey: HR_BOT, resolve });
+    const picked = pickTurnDecision({ chatId: GROUP, botKey: HR_BOT, resolve });
 
     assert.equal(picked?.decision, 'reject');
     assert.equal(picked?.notice, NOTICE);
@@ -128,7 +128,7 @@ describe('pickTurnDecision', () => {
       [HR_BOT]: { decision: 'reject', chatAgent: MANAGEMENT, notice: NOTICE },
     });
 
-    assert.equal(pickTurnDecision({ conversationId: GROUP, botKey: HR_BOT, resolve })?.chatAgent, CONVERSATION_MANAGEMENT);
+    assert.equal(pickTurnDecision({ chatId: GROUP, botKey: HR_BOT, resolve })?.chatAgent, CONVERSATION_MANAGEMENT);
   });
 
   it('an unknown bot key without a conversation is its own reject', () => {
@@ -144,7 +144,7 @@ describe('pickTurnDecision', () => {
     const speaker = { kind: 'agent', agentId: 'a-hr', slug: 'hr', displayName: 'Hanna' } as const;
     const { resolve } = resolverOver({ [HR_BOT]: { decision: 'bound', chatAgent: HR, exclusive: true, speaker } });
 
-    assert.deepEqual(pickTurnDecision({ conversationId: GROUP, botKey: HR_BOT, resolve })?.speaker, speaker);
+    assert.deepEqual(pickTurnDecision({ chatId: GROUP, botKey: HR_BOT, resolve })?.speaker, speaker);
   });
 
   it('probes a key that is both conversation and bot exactly once', () => {
@@ -152,7 +152,7 @@ describe('pickTurnDecision', () => {
       [HR_BOT]: { decision: 'bound', chatAgent: HR },
     });
 
-    const picked = pickTurnDecision({ conversationId: HR_BOT, botKey: HR_BOT, resolve });
+    const picked = pickTurnDecision({ chatId: HR_BOT, botKey: HR_BOT, resolve });
 
     assert.equal(picked?.chatAgent, HR);
     assert.deepEqual(probes, [HR_BOT]);
@@ -171,7 +171,7 @@ describe('pickTurnDecision', () => {
         [HR_BOT]: { decision: 'bound', chatAgent: HR },
       });
 
-      const picked = pickTurnDecision({ conversationId: GROUP, botKey: HR_BOT, resolve });
+      const picked = pickTurnDecision({ chatId: GROUP, botKey: HR_BOT, resolve });
 
       assert.equal(picked?.chatAgent, HR, 'the catch-all still answers ordinary text');
       assert.equal(picked?.selectionAgent, CONVERSATION_MANAGEMENT, 'the selection is stored for this chat, not for every chat of the bot');
@@ -183,15 +183,15 @@ describe('pickTurnDecision', () => {
         [GROUP]: { decision: 'bound', chatAgent: MESSIAS },
       });
 
-      assert.equal(pickTurnDecision({ conversationId: GROUP, botKey: HR_BOT, resolve })?.selectionAgent, HR);
+      assert.equal(pickTurnDecision({ chatId: GROUP, botKey: HR_BOT, resolve })?.selectionAgent, HR);
     });
 
     it('a conversation binding is its own selection agent; a reject too', () => {
       const bound = resolverOver({ [GROUP]: { decision: 'bound', chatAgent: MESSIAS } }).resolve;
       const rejected = resolverOver({}).resolve;
 
-      assert.equal(pickTurnDecision({ conversationId: GROUP, botKey: HR_BOT, resolve: bound })?.selectionAgent, MESSIAS);
-      assert.equal(pickTurnDecision({ conversationId: GROUP, botKey: HR_BOT, resolve: rejected })?.selectionAgent, MANAGEMENT);
+      assert.equal(pickTurnDecision({ chatId: GROUP, botKey: HR_BOT, resolve: bound })?.selectionAgent, MESSIAS);
+      assert.equal(pickTurnDecision({ chatId: GROUP, botKey: HR_BOT, resolve: rejected })?.selectionAgent, MANAGEMENT);
     });
   });
 });

@@ -5,7 +5,7 @@ import type { TurnContext } from 'botbuilder';
 
 import { parseCardReply, renderCardAsText } from '@idaria/channel-sdk';
 import {
-  createTeamsConversationSendAdapter,
+  createTeamsChatSendAdapter,
   QUESTION_CARD_ANSWER_VERB,
   TeamsConversationReferenceCache,
   TeamsQuestionCards,
@@ -32,7 +32,7 @@ import {
  * text, next to the Adaptive Card Teams renders where it can. Choosing an agent
  * in plain text is driven in `teamsManagementLayer.test.ts`.
  *
- * Since kernel #2086 the KERNEL does the plain-text work: `sendToConversation`
+ * Since kernel #2086 the KERNEL does the plain-text work: `sendToChat`
  * posts a card or poll the channel does not show natively as numbered text
  * (`renderCardAsText`) and keeps its question open, and a matching typed
  * reply becomes the typed `card_answer`. This plugin renders and parses no
@@ -79,7 +79,7 @@ function harness() {
   sim.bot.attachQuestionCards(cards);
   const connector = new SimulatedConnector();
   refs.capture({ activity: messageActivity({ bot: MIRA, from: ANNA, text: 'hi' }) } as unknown as TurnContext);
-  const provider = createTeamsConversationSendAdapter({ refs, sendProactive: connector.sendProactive, cards });
+  const provider = createTeamsChatSendAdapter({ refs, sendProactive: connector.sendProactive, cards });
   return { kernel, sim, connector, provider };
 }
 
@@ -106,7 +106,7 @@ describe('criterion 30: a poll is answered through plain text in Teams', () => {
     const h = harness();
     assert.ok(!h.provider.supports.card?.kinds.includes('number'));
 
-    const outcome = await h.provider.sendToConversation(GROUP_CHAT_ID, { text: 'x', card: COUNT } as never, { asChannelKey: MIRA.key });
+    const outcome = await h.provider.sendToChat(GROUP_CHAT_ID, { text: 'x', card: COUNT } as never, { asChannelKey: MIRA.key });
 
     assert.equal(outcome.outcome, 'unreachable');
     assert.equal(outcome.outcome === 'unreachable' ? outcome.code : '', 'channel_error');
@@ -117,7 +117,7 @@ describe('criterion 30: a poll is answered through plain text in Teams', () => {
     const h = harness();
     const text = renderCardAsText(SINGLE);
 
-    const outcome = await h.provider.sendToConversation(GROUP_CHAT_ID, { text }, { asChannelKey: MIRA.key });
+    const outcome = await h.provider.sendToChat(GROUP_CHAT_ID, { text }, { asChannelKey: MIRA.key });
 
     assert.equal(outcome.outcome, 'delivered');
     assert.equal(h.connector.sent.length, 1);
@@ -130,7 +130,7 @@ describe('criterion 30: a poll is answered through plain text in Teams', () => {
 
   it('a typed "2" is the same typed answer as a click on the card', async () => {
     const h = harness();
-    const posted = await h.provider.sendToConversation(GROUP_CHAT_ID, { text: '', card: SINGLE } as never, { asChannelKey: MIRA.key });
+    const posted = await h.provider.sendToChat(GROUP_CHAT_ID, { text: '', card: SINGLE } as never, { asChannelKey: MIRA.key });
     assert.equal(posted.outcome, 'delivered');
     const cardMessageId = (posted as { cardMessageId?: string }).cardMessageId ?? '';
     const content = (h.connector.sent.at(-1)?.activity['attachments'] as { content: { actions: { data: Record<string, unknown> }[] } }[])[0]?.content;
@@ -139,7 +139,7 @@ describe('criterion 30: a poll is answered through plain text in Teams', () => {
       cardExecuteActivity({
         bot: MIRA,
         from: ANNA,
-        conversationId: GROUP_CHAT_ID,
+        chatId: GROUP_CHAT_ID,
         cardMessageId,
         verb: QUESTION_CARD_ANSWER_VERB,
         data: { ...(content.actions.at(-1)?.data ?? {}), q0: 'b' },
@@ -203,8 +203,8 @@ describe('criterion 30: a contribution to a moderation is plain text in Teams', 
  * fallback off.
  */
 describe('the kernel reads a typed reply to a text ballot (#2086)', () => {
-  const sendBallot = async (h: ReturnType<typeof harness>, conversationId = GROUP_CHAT_ID) => {
-    const outcome = await h.provider.sendToConversation(conversationId, { text: renderCardAsText(COUNT) }, { asChannelKey: MIRA.key });
+  const sendBallot = async (h: ReturnType<typeof harness>, chatId = GROUP_CHAT_ID) => {
+    const outcome = await h.provider.sendToChat(chatId, { text: renderCardAsText(COUNT) }, { asChannelKey: MIRA.key });
     assert.equal(outcome.outcome, 'delivered');
     return outcome as { messageId?: string };
   };
@@ -245,11 +245,11 @@ describe('the kernel reads a typed reply to a text ballot (#2086)', () => {
   it('a message in a channel thread carries no replyToMessageId just because every message of the thread has the root as replyToId', async () => {
     const h = harness();
     const rootId = '1731930000100';
-    const conversationId = channelThreadId(rootId);
-    h.kernel.subscribe(conversationId, MIRA);
+    const chatId = channelThreadId(rootId);
+    h.kernel.subscribe(chatId, MIRA);
 
     await h.sim.deliver({
-      ...messageActivity({ bot: MIRA, from: BERT, text: '12', mention: true, conversationType: 'channel', conversationId }),
+      ...messageActivity({ bot: MIRA, from: BERT, text: '12', mention: true, conversationType: 'channel', chatId }),
       replyToId: rootId,
     });
 
@@ -261,11 +261,11 @@ describe('the kernel reads a typed reply to a text ballot (#2086)', () => {
   it('a real reply in a channel thread (a quote of another message) still names that message', async () => {
     const h = harness();
     const rootId = '1731930000100';
-    const conversationId = channelThreadId(rootId);
-    h.kernel.subscribe(conversationId, MIRA);
+    const chatId = channelThreadId(rootId);
+    h.kernel.subscribe(chatId, MIRA);
 
     await h.sim.deliver({
-      ...quotedReplyActivity({ bot: MIRA, from: BERT, text: '12', conversationType: 'channel', conversationId, quotedMessageId: '1731930000200', quotedAuthor: { id: MIRA.key, aadObjectId: '', name: MIRA.name }, quotedText: 'Frage' }),
+      ...quotedReplyActivity({ bot: MIRA, from: BERT, text: '12', conversationType: 'channel', chatId, quotedMessageId: '1731930000200', quotedAuthor: { id: MIRA.key, aadObjectId: '', name: MIRA.name }, quotedText: 'Frage' }),
       replyToId: rootId,
     });
 

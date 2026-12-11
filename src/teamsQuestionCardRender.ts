@@ -37,7 +37,7 @@ export const QUESTION_CARD_VIEW_VERB = 'facilitation.card.view';
 /** "Ändern": show the inputs again, filled with the person's answer. */
 export const QUESTION_CARD_CHANGE_VERB = 'facilitation.card.change';
 /** People of the conversation the card is in (Teams people picker). */
-const CONVERSATION_MEMBERS_DATASET = 'graph.microsoft.com/users?scope=currentContext';
+const CHAT_MEMBERS_DATASET = 'graph.microsoft.com/users?scope=currentContext';
 
 type Element = Record<string, unknown>;
 
@@ -157,13 +157,13 @@ function questionElements(
     }
     case 'assignment':
       elements.push(
-        question.candidates === 'conversation_members'
+        question.candidates === 'chat_members'
           ? {
               type: 'Input.ChoiceSet',
               id,
               style: 'filtered',
               choices: [],
-              'choices.data': { type: 'Data.Query', dataset: CONVERSATION_MEMBERS_DATASET },
+              'choices.data': { type: 'Data.Query', dataset: CHAT_MEMBERS_DATASET },
               ...requiredProps(question, texts.pickSomeone),
               ...preset,
             }

@@ -23,7 +23,7 @@ export const TEAMS_DECORATION_IDS = Object.freeze({
   decisionCard: 'decision_card',
   consentCard: 'consent_card',
   routineList: 'routine_list',
-  facilitationPoll: 'facilitation_poll',
+  moderationPoll: 'moderation_poll',
   // idaria ADR-0404 — the collapsed details under a failed or incomplete turn.
   turnErrorDetails: 'turn_error_details',
 } as const);

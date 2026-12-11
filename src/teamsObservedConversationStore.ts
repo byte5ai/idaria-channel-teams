@@ -39,7 +39,7 @@ const optionalString = (value: unknown): string | undefined =>
 /** A stored row as a conversation, or `undefined` when it is not one. The
  *  row's own id and time win over what the JSON says. */
 export function parseObservedConversation(
-  conversationId: string,
+  chatId: string,
   stored: unknown,
   seenAt: number,
 ): TeamsConversation | undefined {
@@ -59,7 +59,7 @@ export function parseObservedConversation(
       ? row['memberCount']
       : undefined;
   return {
-    conversationId,
+    chatId,
     ...(conversationType !== undefined ? { conversationType } : {}),
     label,
     ...(tenantId !== undefined ? { tenantId } : {}),
@@ -109,7 +109,7 @@ export class PgTeamsObservedConversationStore implements TeamsObservedConversati
        ON CONFLICT (conversation_id) DO UPDATE SET
          conversation = EXCLUDED.conversation, seen_at = EXCLUDED.seen_at`,
       [
-        conversation.conversationId,
+        conversation.chatId,
         JSON.stringify(conversation),
         new Date(conversation.lastSeenAt).toISOString(),
       ],

@@ -38,7 +38,7 @@ describe('membership events name the bot that left and the team (ADR 0386)', () 
       membersRemovedActivity({
         bot: MIRA,
         from: ANNA,
-        conversationId: CHANNEL_ID,
+        chatId: CHANNEL_ID,
         conversationType: 'channel',
         removed: [{ id: MIRA.key, name: MIRA.name }],
       }),
@@ -57,7 +57,7 @@ describe('membership events name the bot that left and the team (ADR 0386)', () 
       membersRemovedActivity({
         bot: MIRA,
         from: ANNA,
-        conversationId: CHANNEL_ID,
+        chatId: CHANNEL_ID,
         conversationType: 'channel',
         removed: [{ id: CARLA.id, name: CARLA.name, aadObjectId: CARLA.aadObjectId }],
       }),

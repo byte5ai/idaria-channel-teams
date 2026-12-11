@@ -46,13 +46,13 @@ interface Room {
 }
 
 /** Who is where, as Teams knows it. */
-function teams(rooms: Record<string, Room>): { asked: { as: string; conversationId: string }[] } {
-  const asked: { as: string; conversationId: string }[] = [];
+function teams(rooms: Record<string, Room>): { asked: { as: string; chatId: string }[] } {
+  const asked: { as: string; chatId: string }[] = [];
   (TeamsInfo as unknown as { getPagedMembers: unknown }).getPagedMembers = async (context: TurnContext) => {
-    const conversationId = context.activity.conversation?.id ?? '';
+    const chatId = context.activity.conversation?.id ?? '';
     const as = context.activity.recipient?.id ?? '';
-    asked.push({ as, conversationId });
-    const room = rooms[conversationId];
+    asked.push({ as, chatId });
+    const room = rooms[chatId];
     if (!room || !room.bots.some((bot) => bot.key === as)) {
       throw Object.assign(new Error('The bot is not part of the conversation roster.'), { statusCode: 403 });
     }
@@ -69,7 +69,7 @@ function teams(rooms: Record<string, Room>): { asked: { as: string; conversation
 function harness(defaultBot: SimBot = JONAS): {
   refs: TeamsConversationReferenceCache;
   adapter: ReturnType<typeof createTeamsRosterAdapter>;
-  seen(bot: SimBot, conversationId: string, conversationType?: 'groupChat' | 'channel'): void;
+  seen(bot: SimBot, chatId: string, conversationType?: 'groupChat' | 'channel'): void;
 } {
   const refs = new TeamsConversationReferenceCache();
   refs.setDefaultBotAppId(defaultBot.appId);
@@ -78,8 +78,8 @@ function harness(defaultBot: SimBot = JONAS): {
   return {
     refs,
     adapter,
-    seen: (bot, conversationId, conversationType = 'groupChat') =>
-      refs.capture({ activity: messageActivity({ bot, from: ANNA, text: 'hi', conversationId, conversationType }) } as unknown as TurnContext),
+    seen: (bot, chatId, conversationType = 'groupChat') =>
+      refs.capture({ activity: messageActivity({ bot, from: ANNA, text: 'hi', chatId, conversationType }) } as unknown as TurnContext),
   };
 }
 
@@ -113,10 +113,10 @@ describe('#2043 roster asked as the moderator\'s own bot', () => {
 
     assert.deepEqual(names(roster), [ANNA.name, BERT.name, MIRA.name]);
     assert.equal(roster?.partial, false);
-    assert.equal(roster?.conversationType, 'group');
+    assert.equal(roster?.chatType, 'group');
     assert.equal(roster?.self?.userRef.id, MIRA.key, 'self is the asking bot');
     assert.equal(roster?.self?.isBot, true);
-    assert.deepEqual(net.asked, [{ as: MIRA.key, conversationId: GROUP_CHAT_ID }]);
+    assert.deepEqual(net.asked, [{ as: MIRA.key, chatId: GROUP_CHAT_ID }]);
     assert.equal(roster?.status, 'complete');
     assert.ok(lines.some((line) => /\[teams-roster\] roster conv=.* as=28:[0-9a-f]{8}… status=complete count=3 readAt=/.test(line)), lines.join('\n'));
   });
@@ -172,7 +172,7 @@ describe('#2043 roster asked as the moderator\'s own bot', () => {
 
     assert.deepEqual(names(roster), [ANNA.name, JONAS.name]);
     assert.equal(roster?.self?.userRef.id, JONAS.key);
-    assert.deepEqual(net.asked, [{ as: JONAS.key, conversationId: OTHER_GROUP_CHAT_ID }]);
+    assert.deepEqual(net.asked, [{ as: JONAS.key, chatId: OTHER_GROUP_CHAT_ID }]);
     assert.equal(await h.adapter.getRoster(GROUP_CHAT_ID), undefined, 'no reference: unknown, as before');
   });
 
@@ -219,7 +219,7 @@ describe('#2043 roster asked as the moderator\'s own bot', () => {
     const roster = await h.adapter.getRoster(thread, { asChannelKey: MIRA.key });
 
     assert.deepEqual(names(roster), [ANNA.name, BERT.name, MIRA.name]);
-    assert.deepEqual(net.asked, [{ as: MIRA.key, conversationId: CHANNEL_ID }], 'the bare channel id, not the thread id');
+    assert.deepEqual(net.asked, [{ as: MIRA.key, chatId: CHANNEL_ID }], 'the bare channel id, not the thread id');
   });
 
   it('refuses an id cut out of a session scope and says so in the log', async () => {

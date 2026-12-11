@@ -70,7 +70,7 @@ export function validatePollInput(input: BuildPollCardInput): string | undefined
 }
 
 export function buildPollCard(input: BuildPollCardInput): Attachment {
-  assertTeamsDecoration(TEAMS_DECORATION_IDS.facilitationPoll);
+  assertTeamsDecoration(TEAMS_DECORATION_IDS.moderationPoll);
   const problem = validatePollInput(input);
   if (problem) throw new Error(`invalid poll: ${problem}`);
   const body: Record<string, unknown>[] = [

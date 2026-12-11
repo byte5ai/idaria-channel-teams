@@ -2,7 +2,7 @@
  * Narrow structural shims for kernel-internal types that the Teams channel
  * package consumes but does not own. Everything here is *structural* — no
  * value imports from kernel paths. Value-carrying dependencies (concrete
- * classes like `ConversationHistoryStore`, `TopicDetector`, and the
+ * classes like `ChatHistoryStore`, `TopicDetector`, and the
  * `turnContext` AsyncLocalStorage namespace) are supplied via dependency
  * injection through `TeamsChannelPluginDeps`; the kernel constructs them
  * once and passes the instances into the plugin, which keeps this file
@@ -10,8 +10,8 @@
  *
  * Stability: post-S+7.5 cut, `ChatAgent.chat(…)` returns `SemanticAnswer`
  * from `@idaria/channel-sdk`; the previous `ChatTurnResult` +
- * DiagramAttachment/FollowUpOption/PendingUserChoice/PendingSlotCard/
- * VerifierResultSummary shims are gone. RunTracePayload stays because the
+ * DiagramAttachment/FollowUpOption/PendingClarifyingQuestion/PendingSlotCard/
+ * FactCheckResultSummary shims are gone. RunTracePayload stays because the
  * Adaptive-Card trace panel still reads it via an internal-observability
  * bridge (see teamsCard.ts); it is not channel-contract territory.
  */
@@ -23,7 +23,7 @@ import type {
   OutgoingChoiceCard,
   OutgoingSlotPicker,
   SemanticAnswer,
-  VerifierBadge,
+  FactCheckBadge,
   AgentConsultation,
   AiDisclosure,
   Contribution,
@@ -43,7 +43,7 @@ export type {
   OutgoingChoiceCard,
   OutgoingSlotPicker,
   SemanticAnswer,
-  VerifierBadge,
+  FactCheckBadge,
   // #332 — the consulted agents, shown in the answer details.
   AgentConsultation,
   // #2045 / #2047 — who spoke, a management-layer notice, colleagues' contributions.
@@ -106,10 +106,10 @@ export interface TurnContextModule {
 }
 
 // ---------------------------------------------------------------------------
-// Conversation history — mirror of src/services/conversationHistory.ts
+// Conversation history — mirror of src/services/chatHistory.ts
 // ---------------------------------------------------------------------------
 
-export interface ConversationTurn {
+export interface ChatHistoryTurn {
   userMessage: string;
   assistantAnswer: string;
   /** Unix millis of the user message. */
@@ -125,13 +125,13 @@ export interface PendingTopicDecision {
 }
 
 /**
- * Structural shape of the kernel's `ConversationHistoryStore` class. The
- * concrete instance is injected via `deps.conversationHistoryStore` so the
+ * Structural shape of the kernel's `ChatHistoryStore` class. The
+ * concrete instance is injected via `deps.chatHistoryStore` so the
  * package never has to reach into the kernel to `new` one up.
  */
-export interface ConversationHistoryStore {
-  get(scope: string): ConversationTurn[];
-  append(scope: string, turn: ConversationTurn): void;
+export interface ChatHistoryStore {
+  get(scope: string): ChatHistoryTurn[];
+  append(scope: string, turn: ChatHistoryTurn): void;
   resetTurns(scope: string): void;
   markPending(scope: string, pending: PendingTopicDecision): void;
   getPending(scope: string): PendingTopicDecision | undefined;
@@ -156,7 +156,7 @@ export type TopicDecision = 'continue' | 'reset' | 'ask';
 
 export interface TopicClassifyInput {
   userMessage: string;
-  history: readonly ConversationTurn[];
+  history: readonly ChatHistoryTurn[];
 }
 
 export interface TopicClassifyResult {
@@ -215,7 +215,7 @@ export interface ChatTurnInput {
 }
 
 /**
- * Options of `ConversationRosterProvider.getRoster` (`@idaria/channel-sdk`
+ * Options of `ChatRosterProvider.getRoster` (`@idaria/channel-sdk`
  * 0.3.2, #2043). `asChannelKey` is the asking agent's own identity
  * (`28:<appId>`): the roster is then read as THAT bot, or not at all.
  */
@@ -229,7 +229,7 @@ export interface RosterRequestOptions {
 export type RosterStatus = 'complete' | 'partial' | 'unknown';
 
 /**
- * `ConversationRoster` with the roster status of #2091, in the shape agreed
+ * `ChatRoster` with the roster status of #2091, in the shape agreed
  * with the kernel for `@idaria/channel-sdk` (additive there):
  *   status        how complete `participants` is
  *   readAt        ISO 8601 UTC, when the platform answered this list; a
@@ -238,7 +238,7 @@ export type RosterStatus = 'complete' | 'partial' | 'unknown';
  * `partial` stays and is true unless the status is `complete`, so a kernel
  * that does not know `status` keeps working.
  */
-export type TeamsConversationRoster = import('@idaria/channel-sdk').ConversationRoster & {
+export type TeamsChatRoster = import('@idaria/channel-sdk').ChatRoster & {
   status?: RosterStatus;
   readAt?: string;
   statusDetail?: string;
@@ -255,7 +255,7 @@ export type TeamsConversationRoster = import('@idaria/channel-sdk').Conversation
  * SDK declares the field, and an older kernel just ignores it.
  */
 export type TeamsTurnOrigin = TurnOrigin & {
-  readonly channelConversationId?: string;
+  readonly channelChatId?: string;
   /**
    * channel-sdk 0.3.2 — who spoke, as the platform stated it: the Entra
    * object id and display name of `activity.from`. The kernel builds the
@@ -267,7 +267,7 @@ export type TeamsTurnOrigin = TurnOrigin & {
   /**
    * Kernel K4.8 — the id of the message this turn answers, the SAME id the
    * message event of that activity carries as `messageId`
-   * (`emitConversationMessage`), so the kernel can find the stored event of
+   * (`emitChatMessage`), so the kernel can find the stored event of
    * a turn. For a message: the activity id. For an `Action.Submit` card
    * click: the id of the card message (`replyToId`), as on its `card_answer`
    * event.
@@ -323,9 +323,9 @@ export interface TeamsConfigShim {
 // Mirrored structurally for the reason given at the top of this file: the
 // plugin ships independently of the kernel and is compiled against whatever
 // SDK the host tree carries. Sources of truth:
-//   channel-sdk  src/conversationMessage.ts, src/sessionCapabilities.ts,
+//   channel-sdk  src/chatMessage.ts, src/sessionCapabilities.ts,
 //                src/targetedSend.ts, src/coreApi.ts
-//   plugin-api   src/conversationMessages.ts, src/sessionCapabilities.ts
+//   plugin-api   src/chatMessages.ts, src/sessionCapabilities.ts
 // Every CoreApi member below is OPTIONAL in the kernel contract and is
 // feature-detected in plugin.ts; a kernel without them leaves this plugin's
 // behaviour exactly as it was.
@@ -340,7 +340,7 @@ export interface TeamsUserRef {
   email?: string;
 }
 
-export type ConversationMessageKind =
+export type ChatMessageKind =
   | 'created'
   | 'edited'
   | 'deleted'
@@ -349,12 +349,12 @@ export type ConversationMessageKind =
 
 /** One inbound message event. This is not a turn: emitting it starts no
  *  model call. */
-export interface ConversationMessageEvent {
+export interface ChatMessageEvent {
   /** The emitting channel plugin's catalog id. */
   channelId: string;
   channelType: string;
-  conversationId: string;
-  conversationType?: 'direct' | 'group';
+  chatId: string;
+  chatType?: 'direct' | 'group';
   /** The bot identity that received the event (`28:<appId>`). */
   receivedByChannelKey: string;
   /** Platform message id; for 'reaction' / 'card_answer' the message reacted
@@ -362,7 +362,7 @@ export interface ConversationMessageEvent {
   messageId: string;
   /** 0 for the original; incremented per platform edit. */
   revision: number;
-  kind: ConversationMessageKind;
+  kind: ChatMessageKind;
   /** The platform-verified sender. Never derived from message text. */
   author: TeamsUserRef;
   tenantId?: string;
@@ -404,7 +404,7 @@ export type ChannelReadinessCode =
   | 'graph_error'
   | 'graph_unavailable'
   | 'team_unknown'
-  | 'unsupported_conversation'
+  | 'unsupported_chat'
   | 'package_outdated';
 
 export interface ChannelReadinessIssue {
@@ -436,10 +436,10 @@ export type ChannelConsentRepairOutcome =
 /** RETURNS what is missing instead of throwing. */
 export interface ChannelReadinessProvider {
   channelType: string;
-  check(conversationId: string, opts: { asChannelKey: string }): Promise<ChannelReadinessReport>;
+  check(chatId: string, opts: { asChannelKey: string }): Promise<ChannelReadinessReport>;
   /** Optional: repair missing consent for that identity in the conversation
    *  (Teams: upgrade the app installation). RETURNS a failure, never throws. */
-  repairConsent?(conversationId: string, opts: { asChannelKey: string }): Promise<ChannelConsentRepairOutcome>;
+  repairConsent?(chatId: string, opts: { asChannelKey: string }): Promise<ChannelConsentRepairOutcome>;
 }
 
 export type SessionEventKind = 'session_started' | 'session_ended' | 'participant_joined' | 'participant_left';
@@ -450,7 +450,7 @@ export type SessionEventKind = 'session_started' | 'session_ended' | 'participan
 export interface SessionEvent {
   channelId: string;
   channelType: string;
-  conversationId: string;
+  chatId: string;
   /** The live session (meeting) the event is about. */
   sessionRef: string;
   kind: SessionEventKind;
@@ -482,7 +482,7 @@ export type SessionOutputCapability =
 
 export interface SessionCapabilitySnapshot {
   channelType: string;
-  conversationId: string;
+  chatId: string;
   /** The live session (meeting) the snapshot is about; absent for the
    *  conversation's asynchronous baseline. */
   sessionRef?: string;
@@ -497,7 +497,7 @@ export interface SessionCapabilitySnapshot {
 export interface MeetingSourceProvider {
   channelType: string;
   snapshot(
-    conversationId: string,
+    chatId: string,
     opts: { asChannelKey?: string; sessionRef?: string },
   ): Promise<SessionCapabilitySnapshot | undefined>;
 }
@@ -550,10 +550,10 @@ export interface SendProviderCapabilities {
 }
 
 /** plugin-api 1.82.0 — the reactions a channel maps to its own form. */
-export type ConversationReaction = 'acknowledge';
+export type ChatReaction = 'acknowledge';
 
-/** What `react` answers (channel-sdk 0.3.9 `ConversationReactionOutcome`). */
-export type ConversationReactionOutcome =
+/** What `react` answers (channel-sdk 0.3.9 `ChatReactionOutcome`). */
+export type ChatReactionOutcome =
   | { outcome: 'reacted' }
   | { outcome: 'unreachable'; code: string; message: string };
 
@@ -567,7 +567,7 @@ export interface TargetedSendOptions {
  *  `cardMessageId`, `app_not_installed`, `blocked`). A poll may go out as two
  *  messages: `cardMessageId` is the card, and the `messageId` of every
  *  `card_answer` event for it. */
-export type FacilitatorDeliveryOutcome =
+export type ModeratorDeliveryOutcome =
   | {
       outcome: 'delivered';
       messageId?: string;
@@ -575,7 +575,7 @@ export type FacilitatorDeliveryOutcome =
       /** A DIRECT message only (0.39.0, not in the kernel contract yet): the
        *  Teams id of the 1:1 conversation the message went into. Together
        *  with `messageId` it is what a later private reply refers to. */
-      conversationId?: string;
+      chatId?: string;
     }
   | {
       outcome: 'unreachable';
@@ -590,17 +590,17 @@ export type FacilitatorDeliveryOutcome =
     };
 
 /** The CoreApi members this plugin feature-detects for #2043. */
-export interface NativeFacilitatorCoreApi {
-  emitConversationMessage?(event: ConversationMessageEvent): void;
-  /** #2086 — `emitConversationMessage` that says whether the kernel consumed the
+export interface NativeModeratorCoreApi {
+  emitChatMessage?(event: ChatMessageEvent): void;
+  /** #2086 — `emitChatMessage` that says whether the kernel consumed the
    *  message as the typed answer to an open question. Absent on an older kernel. */
-  reportConversationMessage?(event: ConversationMessageEvent): Promise<{ answeredCard: boolean }>;
+  reportChatMessage?(event: ChatMessageEvent): Promise<{ answeredCard: boolean }>;
   /** Synchronous and kernel-cached; `false` for anything not positively
    *  subscribed. Absent means the mention gate always applies. */
-  isAllMessagesSubscribed?(channelType: string, conversationId: string, channelKey: string): boolean;
+  isAllMessagesSubscribed?(channelType: string, chatId: string, channelKey: string): boolean;
   /** #2089 (channel-sdk 0.3.5) — `all`, `addressed` or `none` for this
    *  identity in this conversation. Absent on an older kernel. */
-  conversationDelivery?(channelType: string, conversationId: string, channelKey: string): 'all' | 'addressed' | 'none';
+  chatDelivery?(channelType: string, chatId: string, channelKey: string): 'all' | 'addressed' | 'none';
   registerReadinessProvider?(channelId: string, provider: ChannelReadinessProvider): void;
   registerMeetingSourceProvider?(channelId: string, provider: MeetingSourceProvider): void;
   emitSessionCapabilities?(snapshot: SessionCapabilitySnapshot): void;
@@ -659,7 +659,7 @@ export type CardQuestion = CardQuestionBase &
     /** `ranks`: how many places are ranked (default: all options). */
     | { kind: 'ranking'; options: readonly CardOption[]; ranks?: number; rankLabels?: readonly string[] }
     | { kind: 'consent'; agreeLabel?: string; objectLabel?: string; reasonRequiredOnObject?: boolean }
-    | { kind: 'assignment'; candidates: 'conversation_members' | readonly CardOption[]; allowVolunteer?: boolean }
+    | { kind: 'assignment'; candidates: 'chat_members' | readonly CardOption[]; allowVolunteer?: boolean }
     | { kind: 'text'; multiline?: boolean; maxLength?: number; mode?: 'replace' | 'append' }
     | { kind: 'number'; min?: number; max?: number }
     | { kind: 'date' }

@@ -31,12 +31,12 @@ export { TeamsRosterProvider } from './teamsRoster.js';
 // membership-event seams). Re-exported for the tests under tests/.
 export {
   attributeGroupMessage,
-  createTeamsConversationSendAdapter,
+  createTeamsChatSendAdapter,
   createTeamsRosterAdapter,
   createTeamsTargetedSendAdapter,
   TeamsConversationReferenceCache,
-  toSdkConversationType,
-  type ConversationPostOutcome,
+  toSdkChatType,
+  type ChatPostOutcome,
 } from './teamsGroupPrimitives.js';
 // #2043 — native moderators: authenticated inbound message events and the
 // live poll card. Re-exported for the tests under tests/.
@@ -45,9 +45,9 @@ export {
   platformAuthor,
   readQuoteInfo,
   receivingBotKey,
-  TeamsConversationMessages,
-  type TeamsConversationMessageSink,
-} from './teamsConversationMessages.js';
+  TeamsChatMessages,
+  type TeamsChatMessageSink,
+} from './teamsChatMessages.js';
 export {
   buildPollCard,
   buildPollText,
@@ -246,11 +246,11 @@ export {
 
 // #2043 — which conversation id goes where (kernel key vs. Graph).
 export {
-  bareConversationId,
-  isBotKeyPrefixedConversationId,
-  isChannelConversationId,
+  bareChatId,
+  isBotKeyPrefixedChatId,
+  isChannelChatId,
   threadRootMessageId,
-} from './teamsConversationIds.js';
+} from './teamsChatIds.js';
 
 // spec 2043 §5.14 — the bot's own reaction on a message (Bot Connector).
 export { TEAMS_REACTION_TYPES, teamsReactionUrl, type TeamsReactionFetch } from './teamsReactions.js';

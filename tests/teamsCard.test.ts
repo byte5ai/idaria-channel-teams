@@ -129,13 +129,13 @@ describe('AI disclosure frequency at the card renderer (#2087): all four modes',
     assert.equal(chipOf(disclosure('per_answer', decide('per_answer', 'c-2', 'a-mira', false, 1))), true);
   });
 
-  it('per_conversation: the chip when due, then not, then again for another agent and after a pause', () => {
+  it('per_chat: the chip when due, then not, then again for another agent and after a pause', () => {
     const minute = 60_000;
-    assert.equal(chipOf(disclosure('per_conversation', decide('per_conversation', 'c-3', 'a-mira', true, 0))), true);
-    assert.equal(chipOf(disclosure('per_conversation', decide('per_conversation', 'c-3', 'a-mira', false, minute))), false);
-    assert.equal(chipOf(disclosure('per_conversation', decide('per_conversation', 'c-3', 'a-jonas', false, 2 * minute))), true);
-    assert.equal(chipOf(disclosure('per_conversation', decide('per_conversation', 'c-3', 'a-jonas', false, 3 * minute))), false);
-    assert.equal(chipOf(disclosure('per_conversation', decide('per_conversation', 'c-3', 'a-jonas', false, 200 * minute))), true);
+    assert.equal(chipOf(disclosure('per_chat', decide('per_chat', 'c-3', 'a-mira', true, 0))), true);
+    assert.equal(chipOf(disclosure('per_chat', decide('per_chat', 'c-3', 'a-mira', false, minute))), false);
+    assert.equal(chipOf(disclosure('per_chat', decide('per_chat', 'c-3', 'a-jonas', false, 2 * minute))), true);
+    assert.equal(chipOf(disclosure('per_chat', decide('per_chat', 'c-3', 'a-jonas', false, 3 * minute))), false);
+    assert.equal(chipOf(disclosure('per_chat', decide('per_chat', 'c-3', 'a-jonas', false, 200 * minute))), true);
   });
 
   it('off: the administrator turned the disclosure off, the kernel supplies none, no chip', () => {
@@ -231,7 +231,7 @@ describe('ONE collapsed details element (spec 2042 §5.14, decoration answer_det
   const answer: SemanticAnswer = {
     text: 'Antwort',
     speaker: MIRA,
-    verifier: { status: 'verified' },
+    factCheck: { status: 'verified' },
     contributions: [delivered, failed],
     answerSource: 'privacy-render',
     maskedValues: ['4.200 EUR'],
@@ -268,7 +268,7 @@ describe('every decoration goes through the registry (criteria 29, 31)', () => {
   const fullAnswer: SemanticAnswer = {
     text: 'Antwort',
     speaker: MIRA,
-    verifier: { status: 'partial' },
+    factCheck: { status: 'partial' },
     contributions: [delivered],
     answerSource: 'privacy-render',
     memoryUsed: true,
@@ -299,11 +299,11 @@ describe('every decoration goes through the registry (criteria 29, 31)', () => {
   it('the gate drops what the registry does not declare for teams, removed ones included', () => {
     const refused: string[] = [];
     const admitted = admitTeamsDecorations(
-      ['ai_disclosure_chip', 'answer_details', 'verifier_badge', 'direct_line_buttons', 'verbosity_buttons', 'consulted_footer', 'made_up_chip'],
+      ['ai_disclosure_chip', 'answer_details', 'fact_check_badge', 'direct_line_buttons', 'verbosity_buttons', 'consulted_footer', 'made_up_chip'],
       (refusal) => refused.push(refusal.id),
     );
     assert.deepEqual([...admitted].sort(), ['ai_disclosure_chip', 'answer_details']);
-    assert.deepEqual(refused.sort(), ['consulted_footer', 'direct_line_buttons', 'made_up_chip', 'verbosity_buttons', 'verifier_badge']);
+    assert.deepEqual(refused.sort(), ['consulted_footer', 'direct_line_buttons', 'fact_check_badge', 'made_up_chip', 'verbosity_buttons']);
   });
 
   it('a fully loaded card holds no undeclared element: only the chip, the colleague, details and proposed buttons', () => {

@@ -44,7 +44,13 @@ compat:
   # colleague's answer through that agent's own bot (idaria ADR 0379) and this
   # plugin no longer renders one inside another agent's message. On an older
   # kernel the colleague's answer would be lost.)
-  core: ">=1.139.0 <2.0"
+  # 2.0.0 is the plugin-api with the kernel's glossary code names
+  # (byte5ai/idaria#2978, a hard cut: chat instead of conversation, moderator
+  # instead of facilitator, fact check instead of verifier). The kernel tables
+  # this plugin writes are called `teams_chat_refs` and
+  # `teams_attachments.chat_id` from that kernel on, so this version does not
+  # run on a 1.x kernel and an older version does not run on 2.x.
+  core: ">=2.0.0 <3.0"
   node: ">=20"
 
 lifecycle:
@@ -328,7 +334,7 @@ permissions:
     # idaria ADR 0426 — the tables this plugin owns and what a user purge does
     # with one person's rows in them. The kernel stores this list at
     # activation and runs it itself, also after an uninstall.
-    #  - `teams_attachments` and `teams_conversation_refs` are NOT listed: they
+    #  - `teams_attachments` and `teams_chat_refs` are NOT listed: they
     #    are kernel tables this plugin uses, declared by the kernel itself
     #    (`kernelPersonData.ts`); a manifest naming them is refused.
     #  - `teams_meeting_states` holds no person data: a bot's view of a

@@ -6,11 +6,11 @@
 import { TurnContext } from 'botbuilder';
 import type { Activity, ConversationReference } from 'botbuilder';
 import type {
-  ConversationParticipant,
-  ConversationRoster,
-  ConversationRosterProvider,
-  ConversationSendProvider,
-  ConversationType,
+  ChatRosterMember,
+  ChatRoster,
+  ChatRosterProvider,
+  ChatSendProvider,
+  ChatType,
   TargetedMessage,
   TargetedSendProvider,
 } from '@idaria/channel-sdk';
@@ -30,11 +30,11 @@ import {
 import { splitAtParagraphs, TEAMS_MAX_MESSAGE_CHARS } from './teamsTextSplit.js';
 import { parseTeamsBotKey, TEAMS_BOT_KEY_PREFIX } from './teamsBotIdentity.js';
 import {
-  bareConversationId,
-  botKeyPrefixedConversationMessage,
-  isBotKeyPrefixedConversationId,
-  reportBotKeyPrefixedConversationId,
-} from './teamsConversationIds.js';
+  bareChatId,
+  botKeyPrefixedChatMessage,
+  isBotKeyPrefixedChatId,
+  reportBotKeyPrefixedChatId,
+} from './teamsChatIds.js';
 import { normalizeTeamsBotAppId } from './teamsConversationRefStore.js';
 import type { TeamsConversationRefPersistence } from './teamsConversationRefStore.js';
 import { aiLabelEntity } from './teamsCard.js';
@@ -50,11 +50,11 @@ import type {
   QuestionCard,
   CardUpdate,
   CardUpdateOutcome,
-  ConversationReaction,
-  ConversationReactionOutcome,
+  ChatReaction,
+  ChatReactionOutcome,
   RosterRequestOptions,
-  TeamsConversationRoster,
-  FacilitatorDeliveryOutcome,
+  TeamsChatRoster,
+  ModeratorDeliveryOutcome,
   SendProviderCapabilities,
   TargetedMention,
   TargetedSendOptions,
@@ -90,7 +90,7 @@ function splitPersistedReference(persisted: Partial<ConversationReference>): {
  *  two people with an agent app installed (`19:…@unq.gbl.spaces`, Graph
  *  `chatType: oneOnOne`) arrives as `groupChat` (seen live, 2026-11-18). Who
  *  is in a chat comes from the roster, never from this value. */
-export function toSdkConversationType(teamsType: string | undefined): ConversationType | undefined {
+export function toSdkChatType(teamsType: string | undefined): ChatType | undefined {
   if (teamsType === 'personal') return 'direct';
   if (teamsType === 'groupChat' || teamsType === 'channel') return 'group';
   return undefined;
@@ -123,7 +123,7 @@ export function attributeGroupMessage(
  * the next inbound activity re-captures it).
  */
 export class TeamsConversationReferenceCache {
-  /** #860 W0a — keyed `${botAppId}|${conversationId}` (bot part normalized
+  /** #860 W0a — keyed `${botAppId}|${chatId}` (bot part normalized
    *  lowercase, `''` when unattributed): one bot's reference for a
    *  conversation must never be served — or evicted — as another bot's. */
   private readonly refs = new Map<string, { ref: Partial<ConversationReference>; teamsType?: string }>();
@@ -142,12 +142,12 @@ export class TeamsConversationReferenceCache {
    *  Keyed without the `;messageid=` thread part: every thread of a channel
    *  belongs to the same team. */
   private readonly teamIds = new Map<string, string>();
-  /** #2043 — `${botAppId}|${conversationId}` → did the last proactive post
+  /** #2043 — `${botAppId}|${chatId}` → did the last proactive post
    *  of that bot into that conversation succeed? */
   private readonly postResults = new Map<string, { ok: boolean; httpStatus?: number }>();
 
   /** #330 field report — optional write-through store (kernel graph table
-   *  `teams_conversation_refs`) so references survive restarts. Writes are
+   *  `teams_chat_refs`) so references survive restarts. Writes are
    *  fire-and-forget; a missing table degrades to cache-only behaviour. */
   attachPersistence(persistence: TeamsConversationRefPersistence): void {
     this.persistence = persistence;
@@ -161,8 +161,8 @@ export class TeamsConversationReferenceCache {
     this.defaultBotAppId = normalizeTeamsBotAppId(botAppId);
   }
 
-  private static key(conversationId: string, botKeyPart: string): string {
-    return `${botKeyPart}|${conversationId}`;
+  private static key(chatId: string, botKeyPart: string): string {
+    return `${botKeyPart}|${chatId}`;
   }
 
   /** Bot part of the composite key for a lookup: explicit bot, else the
@@ -174,11 +174,11 @@ export class TeamsConversationReferenceCache {
    *  two). Two DIFFERENT real bots holding the same conversation with no
    *  explicit choice is ambiguous: no cross-bot guessing, the lookup
    *  misses. */
-  private resolveBotKeyPart(conversationId: string, botAppId: string | undefined): string | undefined {
+  private resolveBotKeyPart(chatId: string, botAppId: string | undefined): string | undefined {
     const explicit = normalizeTeamsBotAppId(botAppId);
     if (explicit !== undefined) return explicit;
     if (this.defaultBotAppId !== undefined) return this.defaultBotAppId;
-    const suffix = `|${conversationId}`;
+    const suffix = `|${chatId}`;
     let sole: string | undefined;
     for (const key of this.refs.keys()) {
       if (!key.endsWith(suffix)) continue;
@@ -204,18 +204,18 @@ export class TeamsConversationReferenceCache {
   }
 
   capture(context: TurnContext): void {
-    const conversationId = context.activity.conversation?.id;
-    if (!conversationId) return;
+    const chatId = context.activity.conversation?.id;
+    if (!chatId) return;
     // The bot the activity was addressed to (`28:<appId>`) — with multiple
     // bots in one tenant this is the identity the reference belongs to.
     const botAppId = normalizeTeamsBotAppId(parseTeamsBotKey(context.activity.recipient?.id ?? ''));
-    const key = TeamsConversationReferenceCache.key(conversationId, botAppId ?? '');
+    const key = TeamsConversationReferenceCache.key(chatId, botAppId ?? '');
     const ref = TurnContext.getConversationReference(context.activity);
     // A real bot attribution supersedes the unattributed sentinel twin a
     // restart-load may have seeded for the same conversation — one bot must
     // occupy one cache slot, not two (and never trip the ambiguity rule).
     if (botAppId !== undefined) {
-      const sentinelKey = TeamsConversationReferenceCache.key(conversationId, '');
+      const sentinelKey = TeamsConversationReferenceCache.key(chatId, '');
       this.refs.delete(sentinelKey);
       this.lastWritten.delete(sentinelKey);
     }
@@ -225,25 +225,25 @@ export class TeamsConversationReferenceCache {
     const teamAadGroupId = (context.activity.channelData as { team?: { aadGroupId?: unknown } } | undefined)?.team
       ?.aadGroupId;
     if (typeof teamAadGroupId === 'string' && teamAadGroupId.length > 0) {
-      this.teamIds.set(bareConversationId(conversationId), teamAadGroupId);
+      this.teamIds.set(bareChatId(chatId), teamAadGroupId);
     }
     if (botAppId !== undefined) {
       if (typeof ref.serviceUrl === 'string') this.serviceUrls.set(botAppId, ref.serviceUrl);
       if (teamsType === 'personal') {
         const from = context.activity.from;
-        this.rememberDirectConversation(botAppId, [from?.aadObjectId, from?.id], conversationId);
+        this.rememberDirectConversation(botAppId, [from?.aadObjectId, from?.id], chatId);
       }
     }
     this.refs.set(key, { ref, ...(teamsType ? { teamsType } : {}) });
     if (this.persistence) {
       // The team of a channel is written with the reference so that it is
       // known again after a restart (see PERSISTED_TEAM_ID_KEY).
-      const teamId = this.teamIds.get(bareConversationId(conversationId));
+      const teamId = this.teamIds.get(bareChatId(chatId));
       const persistedRef = teamId ? { ...ref, [PERSISTED_TEAM_ID_KEY]: teamId } : ref;
       const serialized = JSON.stringify({ ref: persistedRef, teamsType: teamsType ?? null });
       if (this.lastWritten.get(key) !== serialized) {
         this.lastWritten.set(key, serialized);
-        void this.persistence.save(conversationId, persistedRef, teamsType, botAppId).catch(() => {
+        void this.persistence.save(chatId, persistedRef, teamsType, botAppId).catch(() => {
           // Next capture retries: forgetting the marker keeps save attempts alive.
           this.lastWritten.delete(key);
         });
@@ -257,7 +257,7 @@ export class TeamsConversationReferenceCache {
   rememberDirectConversation(
     botAppId: string,
     userIds: readonly (string | undefined)[],
-    conversationId: string,
+    chatId: string,
   ): void {
     const bot = normalizeTeamsBotAppId(botAppId);
     if (bot === undefined) return;
@@ -265,7 +265,7 @@ export class TeamsConversationReferenceCache {
       if (!userId) continue;
       const key = `${bot}|${userId.toLowerCase()}`;
       this.directConversations.delete(key);
-      this.directConversations.set(key, conversationId);
+      this.directConversations.set(key, chatId);
     }
     while (this.directConversations.size > MAX_CACHED_REFERENCES * 2) {
       const oldest = this.directConversations.keys().next().value;
@@ -279,36 +279,36 @@ export class TeamsConversationReferenceCache {
   getDirect(botAppId: string, userId: string): { ref: Partial<ConversationReference>; teamsType?: string } | undefined {
     const bot = normalizeTeamsBotAppId(botAppId);
     if (bot === undefined) return undefined;
-    const conversationId = this.directConversations.get(`${bot}|${userId.toLowerCase()}`);
-    if (!conversationId) return undefined;
-    return this.refs.get(TeamsConversationReferenceCache.key(conversationId, bot));
+    const chatId = this.directConversations.get(`${bot}|${userId.toLowerCase()}`);
+    if (!chatId) return undefined;
+    return this.refs.get(TeamsConversationReferenceCache.key(chatId, bot));
   }
 
   /** #2043 — AAD group id of the team a channel conversation belongs to.
    *  Known once an activity from that channel was seen in this process, or
    *  once `getOrLoad` read the persisted reference of that channel (after a
    *  restart no activity has arrived yet). */
-  teamIdFor(conversationId: string): string | undefined {
-    return this.teamIds.get(bareConversationId(conversationId));
+  teamIdFor(chatId: string): string | undefined {
+    return this.teamIds.get(bareChatId(chatId));
   }
 
   /** #2043 — the team of a channel or of one of its threads: from memory,
    *  else from the persisted reference of that thread, else from the one of
    *  the bare channel (written when the bot was added to the team). */
-  async resolveTeamId(conversationId: string, botAppId?: string): Promise<string | undefined> {
-    const known = this.teamIdFor(conversationId);
+  async resolveTeamId(chatId: string, botAppId?: string): Promise<string | undefined> {
+    const known = this.teamIdFor(chatId);
     if (known) return known;
-    await this.getOrLoad(conversationId, botAppId).catch(() => undefined);
-    return this.teamIdFor(conversationId);
+    await this.getOrLoad(chatId, botAppId).catch(() => undefined);
+    return this.teamIdFor(chatId);
   }
 
   /** #2043 — record how a proactive post of `botAppId` into a conversation
    *  ended. "Can this bot post here" has no read-only answer in Teams; the
    *  last real send is the evidence. Only the HTTP status of a failure is
    *  kept, never its text: readiness reports it upward (ADR 0406, #104). */
-  recordPostResult(conversationId: string, botAppId: string | undefined, ok: boolean, httpStatus?: number): void {
+  recordPostResult(chatId: string, botAppId: string | undefined, ok: boolean, httpStatus?: number): void {
     const bot = normalizeTeamsBotAppId(botAppId) ?? '';
-    const key = `${bot}|${conversationId}`;
+    const key = `${bot}|${chatId}`;
     this.postResults.delete(key);
     this.postResults.set(key, { ok, ...(httpStatus !== undefined && httpStatus > 0 ? { httpStatus } : {}) });
     if (this.postResults.size > MAX_CACHED_REFERENCES) {
@@ -317,8 +317,8 @@ export class TeamsConversationReferenceCache {
     }
   }
 
-  lastPostResult(conversationId: string, botAppId: string): { ok: boolean; httpStatus?: number } | undefined {
-    return this.postResults.get(`${normalizeTeamsBotAppId(botAppId) ?? ''}|${conversationId}`);
+  lastPostResult(chatId: string, botAppId: string): { ok: boolean; httpStatus?: number } | undefined {
+    return this.postResults.get(`${normalizeTeamsBotAppId(botAppId) ?? ''}|${chatId}`);
   }
 
   /** #2043 — the connector endpoint this bot was last reached on. */
@@ -327,42 +327,42 @@ export class TeamsConversationReferenceCache {
     return bot === undefined ? undefined : this.serviceUrls.get(bot);
   }
 
-  get(conversationId: string, botAppId?: string): { ref: Partial<ConversationReference>; teamsType?: string } | undefined {
-    const botKeyPart = this.resolveBotKeyPart(conversationId, botAppId);
+  get(chatId: string, botAppId?: string): { ref: Partial<ConversationReference>; teamsType?: string } | undefined {
+    const botKeyPart = this.resolveBotKeyPart(chatId, botAppId);
     if (botKeyPart === undefined) return undefined;
-    return this.refs.get(TeamsConversationReferenceCache.key(conversationId, botKeyPart));
+    return this.refs.get(TeamsConversationReferenceCache.key(chatId, botKeyPart));
   }
 
   /** Cache-or-store lookup for the proactive adapters: a miss after a restart
    *  falls back to the persisted reference and re-seeds the cache. */
-  async getOrLoad(conversationId: string, botAppId?: string): Promise<{ ref: Partial<ConversationReference>; teamsType?: string } | undefined> {
-    const own = await this.getOrLoadExact(conversationId, botAppId);
+  async getOrLoad(chatId: string, botAppId?: string): Promise<{ ref: Partial<ConversationReference>; teamsType?: string } | undefined> {
+    const own = await this.getOrLoadExact(chatId, botAppId);
     if (own) return own;
     // #2043 — a channel THREAD this bot has no reference of its own for yet
     // (nobody addressed it there in this bot's lifetime): the reference of
     // the bare channel, written when the bot was added to the team, leads
     // into the thread once it names the thread as its conversation. Teams
     // posts a message for `<channel>;messageid=<root>` as a reply to <root>.
-    const bareId = bareConversationId(conversationId);
-    if (bareId === conversationId) return undefined;
+    const bareId = bareChatId(chatId);
+    if (bareId === chatId) return undefined;
     const channel = await this.getOrLoadExact(bareId, botAppId);
     if (!channel) return undefined;
     const { activityId: _channelActivity, ...channelRef } = channel.ref;
     return {
       ...channel,
-      ref: { ...channelRef, conversation: { ...channelRef.conversation, id: conversationId } as ConversationReference['conversation'] },
+      ref: { ...channelRef, conversation: { ...channelRef.conversation, id: chatId } as ConversationReference['conversation'] },
     };
   }
 
-  private async getOrLoadExact(conversationId: string, botAppId?: string): Promise<{ ref: Partial<ConversationReference>; teamsType?: string } | undefined> {
-    const cached = this.get(conversationId, botAppId);
+  private async getOrLoadExact(chatId: string, botAppId?: string): Promise<{ ref: Partial<ConversationReference>; teamsType?: string } | undefined> {
+    const cached = this.get(chatId, botAppId);
     if (cached) return cached;
     if (!this.persistence) return undefined;
     // The store applies the same default-bot semantics on its side (incl.
     // pre-backfill legacy rows), so the raw intent is passed through — not
     // the resolved key part.
     const effective = normalizeTeamsBotAppId(botAppId) ?? this.defaultBotAppId;
-    const persisted = await this.persistence.load(conversationId, effective);
+    const persisted = await this.persistence.load(chatId, effective);
     if (!persisted) return undefined;
     // Re-seed under the key capture() would use for this conversation: the
     // OWNING bot of the served row when the store knows it, else the
@@ -371,13 +371,13 @@ export class TeamsConversationReferenceCache {
     // capture() never writes would split one bot across two cache slots.
     const owningBotAppId = normalizeTeamsBotAppId(persisted.botAppId) ?? effective;
     const { ref, teamId } = splitPersistedReference(persisted.ref);
-    const teamKey = bareConversationId(conversationId);
+    const teamKey = bareChatId(chatId);
     if (teamId && !this.teamIds.has(teamKey)) this.teamIds.set(teamKey, teamId);
     const entry = {
       ref,
       ...(persisted.teamsType ? { teamsType: persisted.teamsType } : {}),
     };
-    const key = TeamsConversationReferenceCache.key(conversationId, owningBotAppId ?? '');
+    const key = TeamsConversationReferenceCache.key(chatId, owningBotAppId ?? '');
     this.refs.delete(key);
     this.refs.set(key, entry);
     this.evictOverflow();
@@ -385,7 +385,7 @@ export class TeamsConversationReferenceCache {
   }
 }
 
-function toParticipant(member: ChatParticipant): ConversationParticipant {
+function toParticipant(member: ChatParticipant): ChatRosterMember {
   return {
     userRef: {
       kind: 'teams-aad',
@@ -402,14 +402,14 @@ function toParticipant(member: ChatParticipant): ConversationParticipant {
 }
 
 /** The roster provider with the `asChannelKey` option of channel-sdk 0.3.2. */
-export interface TeamsRosterAdapter extends ConversationRosterProvider {
-  getRoster(conversationId: string, opts?: RosterRequestOptions): Promise<TeamsConversationRoster | undefined>;
+export interface TeamsRosterAdapter extends ChatRosterProvider {
+  getRoster(chatId: string, opts?: RosterRequestOptions): Promise<TeamsChatRoster | undefined>;
 }
 
 /** Conversation ids are long; the log shows enough to tell chats and
  *  threads apart (the thread part is at the end). */
-function conversationForLog(conversationId: string): string {
-  return conversationId.length <= 72 ? conversationId : `${conversationId.slice(0, 40)}…${conversationId.slice(-28)}`;
+function chatForLog(chatId: string): string {
+  return chatId.length <= 72 ? chatId : `${chatId.slice(0, 40)}…${chatId.slice(-28)}`;
 }
 
 /**
@@ -440,37 +440,37 @@ export function createTeamsRosterAdapter(deps: {
   roster: Pick<TeamsRosterProvider, 'list'> & Partial<Pick<TeamsRosterProvider, 'read'>>;
   sendProactive: TeamsProactiveSend;
 }): TeamsRosterAdapter {
-  const log = (conversationId: string, as: string, outcome: string): void => {
-    console.error(`[teams-roster] roster conv=${conversationForLog(conversationId)} as=${as} ${outcome}`);
+  const log = (chatId: string, as: string, outcome: string): void => {
+    console.error(`[teams-roster] roster conv=${chatForLog(chatId)} as=${as} ${outcome}`);
   };
   return {
     channelType: 'teams',
-    async getRoster(conversationId: string, opts?: RosterRequestOptions): Promise<TeamsConversationRoster | undefined> {
+    async getRoster(chatId: string, opts?: RosterRequestOptions): Promise<TeamsChatRoster | undefined> {
       const asChannelKey = opts?.asChannelKey;
       const botAppId = asChannelKey !== undefined ? parseTeamsBotKey(asChannelKey) : undefined;
       const as = asChannelKey === undefined ? 'default-bot' : (botAppId ? `${TEAMS_BOT_KEY_PREFIX}${botAppId.slice(0, 8)}…` : 'invalid');
       if (asChannelKey !== undefined && !botAppId) {
-        log(conversationId, as, `refused: '${asChannelKey}' is not a Teams bot identity key`);
+        log(chatId, as, `refused: '${asChannelKey}' is not a Teams bot identity key`);
         return undefined;
       }
-      if (isBotKeyPrefixedConversationId(conversationId)) {
-        reportBotKeyPrefixedConversationId(conversationId, 'roster');
-        log(conversationId, as, 'refused: not a Teams conversation id (bot-key-prefixed)');
+      if (isBotKeyPrefixedChatId(chatId)) {
+        reportBotKeyPrefixedChatId(chatId, 'roster');
+        log(chatId, as, 'refused: not a Teams conversation id (bot-key-prefixed)');
         return undefined;
       }
-      const cached = await deps.refs.getOrLoad(conversationId, botAppId);
+      const cached = await deps.refs.getOrLoad(chatId, botAppId);
       // Asked as one bot: only that bot's own reference counts.
       const ownerAppId = cached?.ref.bot?.id ? parseTeamsBotKey(cached.ref.bot.id) : undefined;
       if (!cached || (botAppId && ownerAppId && ownerAppId !== botAppId)) {
-        log(conversationId, as, 'no reference: this bot has not received an activity from the conversation');
+        log(chatId, as, 'no reference: this bot has not received an activity from the conversation');
         return undefined;
       }
 
       // The members of a channel are asked for the CHANNEL; a thread id
       // (`…;messageid=<root>`) is this plugin's and the kernel's key only.
-      const bareId = bareConversationId(conversationId);
+      const bareId = bareChatId(chatId);
       const rosterRef: Partial<ConversationReference> =
-        bareId === conversationId
+        bareId === chatId
           ? cached.ref
           : { ...cached.ref, conversation: { ...cached.ref.conversation, id: bareId } as ConversationReference['conversation'] };
 
@@ -497,10 +497,10 @@ export function createTeamsRosterAdapter(deps: {
         // path keeps throwing, as it always did, but a plugin-written error:
         // the kernel may quote what it catches (ADR 0406, #104), so the
         // original goes to the log only.
-        logPlatformError('roster_turn_failed', `roster conv=${conversationForLog(conversationId)}`, err);
+        logPlatformError('roster_turn_failed', `roster conv=${chatForLog(chatId)}`, err);
         turnFailure = platformErrorText('roster_turn_failed', platformErrorStatus(err));
         if (!botAppId) {
-          log(conversationId, as, `status=unknown detail=${turnFailure}`);
+          log(chatId, as, `status=unknown detail=${turnFailure}`);
           throw Object.assign(new Error(turnFailure), { code: 'roster_turn_failed' });
         }
       }
@@ -512,7 +512,7 @@ export function createTeamsRosterAdapter(deps: {
         detail: turnFailure ?? 'the member list was not read',
       };
       log(
-        conversationId,
+        chatId,
         as,
         `status=${result.status} count=${String(result.participants.length)}` +
           (result.httpStatus !== undefined ? ` http=${String(result.httpStatus)}` : '') +
@@ -521,7 +521,7 @@ export function createTeamsRosterAdapter(deps: {
       );
 
       const bot = cached.ref.bot;
-      const self: ConversationParticipant | undefined = bot
+      const self: ChatRosterMember | undefined = bot
         ? {
             userRef: { kind: 'teams-aad', id: bot.id, ...(bot.name ? { displayName: bot.name } : {}) },
             isBot: true,
@@ -535,7 +535,7 @@ export function createTeamsRosterAdapter(deps: {
           ? undefined
           : `${result.httpStatus !== undefined ? `HTTP ${String(result.httpStatus)}: ` : ''}${result.detail ?? 'the member list could not be read'}`;
       return {
-        conversationType: toSdkConversationType(cached.teamsType) ?? 'direct',
+        chatType: toSdkChatType(cached.teamsType) ?? 'direct',
         participants: result.participants.map(toParticipant),
         ...(self ? { self } : {}),
         // `partial` is the flag kernels before channel-sdk 0.4 read: nothing
@@ -571,7 +571,7 @@ function targetedCapabilities(hasDirectPath: boolean, declaresAiLabel: boolean):
   return { asChannelKey: hasDirectPath, aiLabel: declaresAiLabel && PROACTIVE_POSTS_CARRY_AI_LABEL };
 }
 
-function conversationCapabilities(hasRoster: boolean, hasCards: boolean, declaresAiLabel: boolean): SendProviderCapabilities {
+function chatCapabilities(hasRoster: boolean, hasCards: boolean, declaresAiLabel: boolean): SendProviderCapabilities {
   return {
     asChannelKey: true,
     mentions: hasRoster,
@@ -646,19 +646,19 @@ export function createTeamsTargetedSendAdapter(deps: {
     return messageId;
   };
 
-  /** `conversationId`: the 1:1 conversation the message went into, so a
+  /** `chatId`: the 1:1 conversation the message went into, so a
    *  later private reply (a quote of this message) can be told apart. */
-  const delivered = (messageId: string | undefined, conversationId?: string): FacilitatorDeliveryOutcome => ({
+  const delivered = (messageId: string | undefined, chatId?: string): ModeratorDeliveryOutcome => ({
     outcome: 'delivered',
     ...(messageId ? { messageId } : {}),
-    ...(conversationId ? { conversationId } : {}),
+    ...(chatId ? { chatId } : {}),
   });
 
   const sendAsBot = async (
     target: Target,
     text: string,
     asChannelKey: string,
-  ): Promise<FacilitatorDeliveryOutcome> => {
+  ): Promise<ModeratorDeliveryOutcome> => {
     const botAppId = parseTeamsBotKey(asChannelKey);
     const botLabel = botAppId ? deps.direct?.botLabel(botAppId) : undefined;
     if (!botAppId || !deps.direct || botLabel === undefined) {
@@ -676,7 +676,7 @@ export function createTeamsTargetedSendAdapter(deps: {
     const userId =
       target.userRef?.kind === 'teams-aad' && isEntraObjectId(target.userRef.id) ? target.userRef.id : undefined;
 
-    const kernelRef = target.conversationRef as Partial<ConversationReference> | null | undefined;
+    const kernelRef = target.chatRef as Partial<ConversationReference> | null | undefined;
     const kernelRefBot = kernelRef?.bot?.id ? parseTeamsBotKey(kernelRef.bot.id) : undefined;
     const known =
       (kernelRef && kernelRefBot === botAppId ? kernelRef : undefined) ??
@@ -691,7 +691,7 @@ export function createTeamsTargetedSendAdapter(deps: {
         };
       }
       let messageId: string | undefined;
-      let openedConversationId: string | undefined;
+      let openedChatId: string | undefined;
       let isOpened = false;
       const serviceUrl = direct.refs.serviceUrlFor(botAppId);
       const open = (): Promise<void> =>
@@ -700,9 +700,9 @@ export function createTeamsTargetedSendAdapter(deps: {
           { userId, ...(serviceUrl ? { serviceUrl } : {}) },
           async (turnContext) => {
             isOpened = true;
-            const conversationId = turnContext.activity.conversation?.id;
-            openedConversationId = conversationId;
-            if (conversationId) direct.refs.rememberDirectConversation(botAppId, [userId], conversationId);
+            const chatId = turnContext.activity.conversation?.id;
+            openedChatId = chatId;
+            if (chatId) direct.refs.rememberDirectConversation(botAppId, [userId], chatId);
             const sent = await retryTransient(
               () => turnContext.sendActivity(buildOutgoingActivity({ text })),
               deps.retry,
@@ -714,7 +714,7 @@ export function createTeamsTargetedSendAdapter(deps: {
       // conversation is open only the send itself is (above), so a retry can
       // never post the message twice.
       await retryTransient(open, deps.retry, () => !isOpened);
-      return delivered(messageId, openedConversationId);
+      return delivered(messageId, openedChatId);
     } catch (err) {
       const outcome = classifyDirectSendError(err, botLabel);
       // The bot's display name and the outcome code; the platform's own
@@ -733,14 +733,14 @@ export function createTeamsTargetedSendAdapter(deps: {
     //   aiLabel       every activity of this provider is built by
     //                 `buildOutgoingActivity`, which attaches the label
     supports: targetedCapabilities(deps.direct !== undefined, deps.nativeAiLabel === true),
-    // Rest tuple for the same reason as `sendToConversation` below: the third
+    // Rest tuple for the same reason as `sendToChat` below: the third
     // argument exists from channel-sdk 0.3.0 on.
     async sendToUser(
       ...args: [target: Target, message: TargetedMessage, opts?: TargetedSendOptions]
-    ): Promise<FacilitatorDeliveryOutcome> {
+    ): Promise<ModeratorDeliveryOutcome> {
       const [target, message, opts] = args;
       if (opts?.asChannelKey !== undefined) return sendAsBot(target, message.text, opts.asChannelKey);
-      if (target.conversationRef === undefined || target.conversationRef === null) {
+      if (target.chatRef === undefined || target.chatRef === null) {
         return {
           outcome: 'unreachable',
           code: 'no_binding',
@@ -749,7 +749,7 @@ export function createTeamsTargetedSendAdapter(deps: {
       }
       try {
         return delivered(
-          await sendOnReference(target.conversationRef as Partial<ConversationReference>, message.text, undefined),
+          await sendOnReference(target.chatRef as Partial<ConversationReference>, message.text, undefined),
         );
       } catch (err) {
         logPlatformError('direct_send_failed', 'direct message on the kernel reference', err);
@@ -770,9 +770,9 @@ export function createTeamsTargetedSendAdapter(deps: {
  * contract: an `unreachable` outcome carries `messageId` when the text was
  * posted and only the card failed, so the caller does not post the text twice.
  */
-export type ConversationPostOutcome =
-  | Extract<FacilitatorDeliveryOutcome, { outcome: 'delivered' }>
-  | (Extract<FacilitatorDeliveryOutcome, { outcome: 'unreachable' }> & { messageId?: string });
+export type ChatPostOutcome =
+  | Extract<ModeratorDeliveryOutcome, { outcome: 'delivered' }>
+  | (Extract<ModeratorDeliveryOutcome, { outcome: 'unreachable' }> & { messageId?: string });
 
 /**
  * SDK conversation-send provider (#330 C3b - the Moderator's group nudges).
@@ -781,7 +781,7 @@ export type ConversationPostOutcome =
  * (own ephemeral attachment only); this adapter only knows how to deliver.
  * No cached reference = named unreachable outcome, never a throw.
  */
-export function createTeamsConversationSendAdapter(deps: {
+export function createTeamsChatSendAdapter(deps: {
   refs: TeamsConversationReferenceCache;
   sendProactive: TeamsProactiveSend;
   /** #2043 — resolves a mentioned person to their member id in the chat.
@@ -803,21 +803,21 @@ export function createTeamsConversationSendAdapter(deps: {
   // may predate `sendTyping`. Declaring the extra method here keeps the object
   // assignable to the narrower contract without a cast and without a version
   // floor; a kernel that does not know about it simply never calls it.
-}): ConversationSendProvider & {
+}): ChatSendProvider & {
   supports: SendProviderCapabilities;
-  sendTyping(conversationId: string, opts?: { asChannelKey?: string }): Promise<void>;
+  sendTyping(chatId: string, opts?: { asChannelKey?: string }): Promise<void>;
   updateCard(
-    conversationId: string,
+    chatId: string,
     cardMessageId: string,
     update: CardUpdate,
     opts: { asChannelKey: string },
   ): Promise<CardUpdateOutcome>;
   react(
-    conversationId: string,
+    chatId: string,
     messageId: string,
-    reaction: ConversationReaction,
+    reaction: ChatReaction,
     opts: { asChannelKey: string },
-  ): Promise<ConversationReactionOutcome>;
+  ): Promise<ChatReactionOutcome>;
 } {
   return {
     channelType: 'teams',
@@ -828,19 +828,19 @@ export function createTeamsConversationSendAdapter(deps: {
     //   poll          posted as a card; an invalid poll is refused
     // Text and poll card are built by `buildOutgoingActivity` /
     // `buildPollActivity`, which attach the AI label.
-    supports: conversationCapabilities(deps.roster !== undefined, deps.cards !== undefined, deps.nativeAiLabel === true),
+    supports: chatCapabilities(deps.roster !== undefined, deps.cards !== undefined, deps.nativeAiLabel === true),
     // Rest tuple, not three named parameters, ON PURPOSE: the plugin ships
     // independently of the kernel and is compiled against whatever
     // `@idaria/channel-sdk` is installed. On an SDK that predates
-    // `ConversationSendOptions` a three-parameter method is not assignable to
+    // `ChatSendOptions` a three-parameter method is not assignable to
     // the two-parameter contract, while this shape is — so the plugin
     // implements the superset without a cast and without a version floor. On
     // an older kernel the third argument simply never arrives and delivery
     // behaves exactly as before.
-    async sendToConversation(
-      ...args: [conversationId: string, message: TargetedMessage, opts?: { asChannelKey?: string }]
-    ): Promise<ConversationPostOutcome> {
-      const [conversationId, message, opts] = args;
+    async sendToChat(
+      ...args: [chatId: string, message: TargetedMessage, opts?: { asChannelKey?: string }]
+    ): Promise<ChatPostOutcome> {
+      const [chatId, message, opts] = args;
       // WHICH BOT SAYS IT.
       //
       // Several provisioned bots share one group chat. Without an explicit
@@ -865,18 +865,18 @@ export function createTeamsConversationSendAdapter(deps: {
 
       // #2043 — a session-scope fragment instead of a conversation id is a
       // caller bug; say so instead of "the bot was not added to that chat".
-      if (isBotKeyPrefixedConversationId(conversationId)) {
-        reportBotKeyPrefixedConversationId(conversationId, 'conversation send');
-        return { outcome: 'unreachable', code: 'no_binding', message: botKeyPrefixedConversationMessage(conversationId) };
+      if (isBotKeyPrefixedChatId(chatId)) {
+        reportBotKeyPrefixedChatId(chatId, 'conversation send');
+        return { outcome: 'unreachable', code: 'no_binding', message: botKeyPrefixedChatMessage(chatId) };
       }
-      const cached = await deps.refs.getOrLoad(conversationId, botAppId);
+      const cached = await deps.refs.getOrLoad(chatId, botAppId);
       if (!cached) {
         return {
           outcome: 'unreachable',
           code: 'no_binding',
           message: botAppId
-            ? `bot '${botAppId}' has no Teams conversation reference for '${conversationId}' - it has not been added to that chat yet`
-            : `no Teams conversation reference cached for '${conversationId}' - no inbound activity seen yet`,
+            ? `bot '${botAppId}' has no Teams conversation reference for '${chatId}' - it has not been added to that chat yet`
+            : `no Teams conversation reference cached for '${chatId}' - no inbound activity seen yet`,
         };
       }
 
@@ -889,7 +889,7 @@ export function createTeamsConversationSendAdapter(deps: {
         return {
           outcome: 'unreachable',
           code: 'not_permitted',
-          message: `the cached reference for '${conversationId}' belongs to bot '${refBotAppId}', not '${botAppId}' - refusing to speak under another bot's identity`,
+          message: `the cached reference for '${chatId}' belongs to bot '${refBotAppId}', not '${botAppId}' - refusing to speak under another bot's identity`,
         };
       }
 
@@ -934,8 +934,8 @@ export function createTeamsConversationSendAdapter(deps: {
       // turn of its own on the bare channel id, before anything is posted.
       // A roster that cannot be read leaves the mentions as plain text.
       let channelMembers: ChatParticipant[] | undefined;
-      const bareId = bareConversationId(conversationId);
-      if (wantsRoster && bareId !== conversationId) {
+      const bareId = bareChatId(chatId);
+      if (wantsRoster && bareId !== chatId) {
         const roster = deps.roster;
         channelMembers = [];
         await deps
@@ -948,7 +948,7 @@ export function createTeamsConversationSendAdapter(deps: {
           )
           .catch((err: unknown) => {
             console.error(
-              `[teams-roster] mention roster conv=${conversationForLog(conversationId)} refused detail=${err instanceof Error ? err.message : String(err)}`,
+              `[teams-roster] mention roster conv=${chatForLog(chatId)} refused detail=${err instanceof Error ? err.message : String(err)}`,
             );
           });
       }
@@ -995,9 +995,9 @@ export function createTeamsConversationSendAdapter(deps: {
         );
         if (questionCard && senderAppId) {
           // Remembered so a click is checked against what was posted where.
-          await deps.cards?.register({ card: questionCard, conversationId, botAppId: senderAppId, messageId: cardMessageId });
+          await deps.cards?.register({ card: questionCard, chatId, botAppId: senderAppId, messageId: cardMessageId });
         }
-        deps.refs.recordPostResult(conversationId, senderAppId, true);
+        deps.refs.recordPostResult(chatId, senderAppId, true);
         const messageId = textMessageId ?? cardMessageId;
         return {
           outcome: 'delivered',
@@ -1007,8 +1007,8 @@ export function createTeamsConversationSendAdapter(deps: {
       } catch (err) {
         const code = isTextPosted ? 'send_partial' : 'send_failed';
         const status = platformErrorStatus(err);
-        logPlatformError(code, `post conv=${conversationForLog(conversationId)}`, err);
-        deps.refs.recordPostResult(conversationId, senderAppId, false, status);
+        logPlatformError(code, `post conv=${chatForLog(chatId)}`, err);
+        deps.refs.recordPostResult(chatId, senderAppId, false, status);
         return {
           outcome: 'unreachable',
           code: 'channel_error',
@@ -1028,7 +1028,7 @@ export function createTeamsConversationSendAdapter(deps: {
      * in that conversation. A failed or refused update is reported and the
      * engine posts its result as text, which it does anyway.
      */
-    async updateCard(conversationId, cardMessageId, update, opts): Promise<CardUpdateOutcome> {
+    async updateCard(chatId, cardMessageId, update, opts): Promise<CardUpdateOutcome> {
       const cards = deps.cards;
       if (!cards) return { outcome: 'unreachable', code: 'channel_error', message: 'question cards are not wired in this Teams channel' };
       const botAppId = typeof opts?.asChannelKey === 'string' ? parseTeamsBotKey(opts.asChannelKey) : undefined;
@@ -1042,9 +1042,9 @@ export function createTeamsConversationSendAdapter(deps: {
       if (typeof cardMessageId !== 'string' || cardMessageId.length === 0) {
         return { outcome: 'unreachable', code: 'channel_error', message: 'the id of the posted card is missing' };
       }
-      if (isBotKeyPrefixedConversationId(conversationId)) {
-        reportBotKeyPrefixedConversationId(conversationId, 'card update');
-        return { outcome: 'unreachable', code: 'no_binding', message: botKeyPrefixedConversationMessage(conversationId) };
+      if (isBotKeyPrefixedChatId(chatId)) {
+        reportBotKeyPrefixedChatId(chatId, 'card update');
+        return { outcome: 'unreachable', code: 'no_binding', message: botKeyPrefixedChatMessage(chatId) };
       }
       // ONLY a question card that THIS bot posted, in THIS conversation. The
       // kernel keeps no record of posted cards and checks identity and
@@ -1061,11 +1061,11 @@ export function createTeamsConversationSendAdapter(deps: {
           message: `'${cardMessageId}' is not a question card that bot '${botAppId}' posted, or its record has expired`,
         };
       }
-      if (bareConversationId(posted.conversationId) !== bareConversationId(conversationId)) {
+      if (bareChatId(posted.chatId) !== bareChatId(chatId)) {
         return {
           outcome: 'unreachable',
           code: 'not_permitted',
-          message: `the question card '${posted.card.cardId}' was posted into another chat than '${conversationId}'`,
+          message: `the question card '${posted.card.cardId}' was posted into another chat than '${chatId}'`,
         };
       }
       let activity: Partial<Activity>;
@@ -1088,13 +1088,13 @@ export function createTeamsConversationSendAdapter(deps: {
           ...(posted.card.locale ? { locale: posted.card.locale } : {}),
         });
       }
-      const cached = await deps.refs.getOrLoad(conversationId, botAppId).catch(() => undefined);
+      const cached = await deps.refs.getOrLoad(chatId, botAppId).catch(() => undefined);
       const ownerAppId = cached?.ref.bot?.id ? parseTeamsBotKey(cached.ref.bot.id) : undefined;
       if (!cached || (ownerAppId && ownerAppId !== botAppId)) {
         return {
           outcome: 'unreachable',
           code: 'no_binding',
-          message: `bot '${botAppId}' has no Teams conversation reference for '${conversationId}'`,
+          message: `bot '${botAppId}' has no Teams conversation reference for '${chatId}'`,
         };
       }
       try {
@@ -1106,11 +1106,11 @@ export function createTeamsConversationSendAdapter(deps: {
           { botAppId },
         );
       } catch (err) {
-        logPlatformError('card_update_failed', `card update conv=${conversationForLog(conversationId)}`, err);
+        logPlatformError('card_update_failed', `card update conv=${chatForLog(chatId)}`, err);
         return { outcome: 'unreachable', code: 'channel_error', message: platformErrorText('card_update_failed', platformErrorStatus(err)) };
       }
       if (update.state === 'open') {
-        await cards.register({ card: update.card, conversationId, botAppId, messageId: cardMessageId });
+        await cards.register({ card: update.card, chatId, botAppId, messageId: cardMessageId });
       } else {
         await cards.markClosed(botAppId, posted.card.cardId, {
           title: update.title,
@@ -1126,11 +1126,11 @@ export function createTeamsConversationSendAdapter(deps: {
      * spec 2043 §5.14 — the bot's own reaction on a message of the
      * conversation: the moderator acknowledges a contribution without an
      * echo. `messageId` is the activity id this plugin reported in the
-     * message event (`inboundMessageId`), `conversationId` the conversation
+     * message event (`inboundMessageId`), `chatId` the conversation
      * id of that event. Sent as exactly the bot `opts.asChannelKey` names,
      * through that bot's reference and credentials, or not at all.
      */
-    async react(conversationId, messageId, reaction, opts): Promise<ConversationReactionOutcome> {
+    async react(chatId, messageId, reaction, opts): Promise<ChatReactionOutcome> {
       const botAppId = typeof opts?.asChannelKey === 'string' ? parseTeamsBotKey(opts.asChannelKey) : undefined;
       if (!botAppId) {
         return {
@@ -1146,17 +1146,17 @@ export function createTeamsConversationSendAdapter(deps: {
       if (typeof messageId !== 'string' || messageId.length === 0) {
         return { outcome: 'unreachable', code: 'channel_error', message: 'the id of the message to react to is missing' };
       }
-      if (isBotKeyPrefixedConversationId(conversationId)) {
-        reportBotKeyPrefixedConversationId(conversationId, 'reaction');
-        return { outcome: 'unreachable', code: 'no_binding', message: botKeyPrefixedConversationMessage(conversationId) };
+      if (isBotKeyPrefixedChatId(chatId)) {
+        reportBotKeyPrefixedChatId(chatId, 'reaction');
+        return { outcome: 'unreachable', code: 'no_binding', message: botKeyPrefixedChatMessage(chatId) };
       }
-      const cached = await deps.refs.getOrLoad(conversationId, botAppId).catch(() => undefined);
+      const cached = await deps.refs.getOrLoad(chatId, botAppId).catch(() => undefined);
       const ownerAppId = cached?.ref.bot?.id ? parseTeamsBotKey(cached.ref.bot.id) : undefined;
       if (!cached || (ownerAppId && ownerAppId !== botAppId)) {
         return {
           outcome: 'unreachable',
           code: 'no_binding',
-          message: `bot '${botAppId}' has no Teams conversation reference for '${conversationId}'`,
+          message: `bot '${botAppId}' has no Teams conversation reference for '${chatId}'`,
         };
       }
       const fetchImpl = deps.reactionFetch ?? (globalThis.fetch as TeamsReactionFetch);
@@ -1165,7 +1165,7 @@ export function createTeamsConversationSendAdapter(deps: {
           cached.ref,
           async (turnContext) => {
             await retryTransient(
-              () => putTeamsReaction(turnContext, { botAppId, conversationId, messageId, reactionType }, fetchImpl),
+              () => putTeamsReaction(turnContext, { botAppId, chatId, messageId, reactionType }, fetchImpl),
               deps.retry,
             );
           },
@@ -1173,7 +1173,7 @@ export function createTeamsConversationSendAdapter(deps: {
         );
         return { outcome: 'reacted' };
       } catch (err) {
-        logPlatformError('reaction_failed', `reaction conv=${conversationForLog(conversationId)}`, err);
+        logPlatformError('reaction_failed', `reaction conv=${chatForLog(chatId)}`, err);
         // A TeamsReactionError's message is written by this plugin; anything
         // else (a failed proactive turn) is the platform's and stays in the log.
         if (err instanceof TeamsReactionError) return { outcome: 'unreachable', code: err.code, message: err.message };
@@ -1187,14 +1187,14 @@ export function createTeamsConversationSendAdapter(deps: {
     // next to the bot that is actually thinking rather than next to whichever
     // bot happens to hold the reference.
     async sendTyping(
-      ...args: [conversationId: string, opts?: { asChannelKey?: string }]
+      ...args: [chatId: string, opts?: { asChannelKey?: string }]
     ): Promise<void> {
-      const [conversationId, opts] = args;
+      const [chatId, opts] = args;
       const botAppId = opts?.asChannelKey ? parseTeamsBotKey(opts.asChannelKey) : undefined;
       // A named-but-unresolvable sender shows nothing rather than showing the
       // wrong bot as busy — the same refusal the message path makes.
       if (opts?.asChannelKey !== undefined && !botAppId) return;
-      const cached = await deps.refs.getOrLoad(conversationId, botAppId).catch(() => undefined);
+      const cached = await deps.refs.getOrLoad(chatId, botAppId).catch(() => undefined);
       if (!cached) return;
       const refBotAppId = cached.ref.bot?.id ? parseTeamsBotKey(cached.ref.bot.id) : undefined;
       if (botAppId && refBotAppId && refBotAppId !== botAppId) return;

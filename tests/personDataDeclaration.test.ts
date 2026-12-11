@@ -44,7 +44,7 @@ const UNDECLARED_ON_PURPOSE: Readonly<Record<string, string>> = {
 
 /** Kernel tables this plugin uses; the kernel declares them itself
  *  (`kernelPersonData.ts`), a manifest naming them is refused. */
-const KERNEL_TABLES = ['teams_attachments', 'teams_conversation_refs'];
+const KERNEL_TABLES = ['teams_attachments', 'teams_chat_refs'];
 
 describe('idaria ADR 0426 — person data declaration', () => {
   it('permissions.sql.tables parses without issues', () => {

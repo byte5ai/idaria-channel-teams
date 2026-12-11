@@ -46,7 +46,7 @@ async function deliverAnswer(
       text,
       mention: conversationType === 'groupChat',
       conversationType,
-      ...(conversationType === 'personal' ? { conversationId: 'a:1personalchat' } : {}),
+      ...(conversationType === 'personal' ? { chatId: 'a:1personalchat' } : {}),
     }),
   );
   return { posted: (sim.sent as Sent[]).filter((activity) => activity['type'] !== 'typing'), turns: sim.turns };

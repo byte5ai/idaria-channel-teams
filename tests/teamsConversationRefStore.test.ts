@@ -26,14 +26,14 @@ function pgError(code: string, message: string): Error {
 }
 
 interface FakeRow {
-  conversation_id: string;
+  chat_id: string;
   bot_app_id: string;
   ref: Record<string, unknown>;
   teams_type: string | null;
 }
 
 /**
- * In-memory emulation of the `teams_conversation_refs` table for exactly the
+ * In-memory emulation of the `teams_chat_refs` table for exactly the
  * statements the store issues — stateful, so idempotency and isolation are
  * tested against real row movement, not against SQL strings. `hasBotAppId`
  * false emulates a pre-migration kernel (every reference to the column
@@ -46,13 +46,13 @@ class FakeRefTable {
 
   constructor(private readonly hasBotAppId: boolean) {}
 
-  seed(conversationId: string, botAppId: string, ref: Record<string, unknown>, teamsType: string | null = null): void {
-    this.rows.set(`${conversationId}|${botAppId}`, { conversation_id: conversationId, bot_app_id: botAppId, ref, teams_type: teamsType });
+  seed(chatId: string, botAppId: string, ref: Record<string, unknown>, teamsType: string | null = null): void {
+    this.rows.set(`${chatId}|${botAppId}`, { chat_id: chatId, bot_app_id: botAppId, ref, teams_type: teamsType });
   }
 
   snapshot(): string[] {
     return [...this.rows.values()]
-      .map((r) => `${r.conversation_id}|${r.bot_app_id}`)
+      .map((r) => `${r.chat_id}|${r.bot_app_id}`)
       .sort();
   }
 
@@ -60,8 +60,8 @@ class FakeRefTable {
     return { query: (text: string, params?: unknown[]) => this.query(text, params ?? []) } as unknown as Pool;
   }
 
-  private convRows(conversationId: unknown): FakeRow[] {
-    return [...this.rows.values()].filter((r) => r.conversation_id === conversationId);
+  private convRows(chatId: unknown): FakeRow[] {
+    return [...this.rows.values()].filter((r) => r.chat_id === chatId);
   }
 
   private async query(text: string, params: unknown[]): Promise<{ rows: unknown[]; rowCount: number }> {
@@ -69,20 +69,20 @@ class FakeRefTable {
     if (this.failEverythingWith) throw this.failEverythingWith;
     const t = text.replace(/\s+/g, ' ').trim();
     const missingColumn = (): never => {
-      throw pgError('42703', 'column "bot_app_id" of relation "teams_conversation_refs" does not exist');
+      throw pgError('42703', 'column "bot_app_id" of relation "teams_chat_refs" does not exist');
     };
 
-    if (t.startsWith('INSERT INTO teams_conversation_refs (conversation_id, bot_app_id')) {
+    if (t.startsWith('INSERT INTO teams_chat_refs (chat_id, bot_app_id')) {
       if (!this.hasBotAppId) missingColumn();
       const [conv, bot, refJson, teamsType] = params as [string, string, string, string | null];
-      this.rows.set(`${conv}|${bot}`, { conversation_id: conv, bot_app_id: bot, ref: JSON.parse(refJson), teams_type: teamsType });
+      this.rows.set(`${conv}|${bot}`, { chat_id: conv, bot_app_id: bot, ref: JSON.parse(refJson), teams_type: teamsType });
       return { rows: [], rowCount: 1 };
     }
-    if (t.startsWith('INSERT INTO teams_conversation_refs (conversation_id, ref')) {
+    if (t.startsWith('INSERT INTO teams_chat_refs (chat_id, ref')) {
       // Legacy statement: single row per conversation, keyed conv-only.
       const [conv, refJson, teamsType] = params as [string, string, string | null];
-      for (const existing of this.convRows(conv)) this.rows.delete(`${existing.conversation_id}|${existing.bot_app_id}`);
-      this.rows.set(`${conv}|`, { conversation_id: conv, bot_app_id: '', ref: JSON.parse(refJson), teams_type: teamsType });
+      for (const existing of this.convRows(conv)) this.rows.delete(`${existing.chat_id}|${existing.bot_app_id}`);
+      this.rows.set(`${conv}|`, { chat_id: conv, bot_app_id: '', ref: JSON.parse(refJson), teams_type: teamsType });
       return { rows: [], rowCount: 1 };
     }
     if (t.startsWith('SELECT ref, teams_type, bot_app_id')) {
@@ -94,21 +94,21 @@ class FakeRefTable {
       const rows = this.convRows(params[0]).map((r) => ({ ref: r.ref, teams_type: r.teams_type }));
       return { rows: rows.slice(0, 1), rowCount: Math.min(rows.length, 1) };
     }
-    if (t.startsWith('UPDATE teams_conversation_refs SET bot_app_id')) {
+    if (t.startsWith('UPDATE teams_chat_refs SET bot_app_id')) {
       if (!this.hasBotAppId) missingColumn();
       const [target] = params as [string];
       let n = 0;
       for (const [key, row] of [...this.rows]) {
         if (row.bot_app_id !== '') continue;
-        const conflict = [...this.rows.values()].some((r2) => r2.conversation_id === row.conversation_id && r2.bot_app_id === target);
+        const conflict = [...this.rows.values()].some((r2) => r2.chat_id === row.chat_id && r2.bot_app_id === target);
         if (conflict) continue;
         this.rows.delete(key);
-        this.rows.set(`${row.conversation_id}|${target}`, { ...row, bot_app_id: target });
+        this.rows.set(`${row.chat_id}|${target}`, { ...row, bot_app_id: target });
         n += 1;
       }
       return { rows: [], rowCount: n };
     }
-    if (t.startsWith('DELETE FROM teams_conversation_refs')) {
+    if (t.startsWith('DELETE FROM teams_chat_refs')) {
       if (!this.hasBotAppId) missingColumn();
       let n = 0;
       for (const [key, row] of [...this.rows]) {
@@ -138,7 +138,7 @@ describe('normalizeTeamsBotAppId', () => {
 });
 
 describe('PgTeamsConversationRefStore — per-bot schema (migration 0010 applied)', () => {
-  it('keys writes on (conversation_id, bot_app_id) and isolates loads per bot', async () => {
+  it('keys writes on (chat_id, bot_app_id) and isolates loads per bot', async () => {
     const table = new FakeRefTable(true);
     const store = new PgTeamsConversationRefStore(table.pool());
 
@@ -291,13 +291,13 @@ describe('PgTeamsConversationRefStore.backfillLegacyBotAppId', () => {
 // TeamsConversationReferenceCache — per-(bot, conversation) keying
 // ————————————————————————————————————————————————————————————————————————
 
-function fakeContext(input: { conversationId: string; teamsType?: string; recipientId?: string }): TurnContext {
+function fakeContext(input: { chatId: string; teamsType?: string; recipientId?: string }): TurnContext {
   return {
     activity: {
       type: 'message',
       channelId: 'msteams',
       serviceUrl: ALLOWED_SERVICE_URL,
-      conversation: { id: input.conversationId, ...(input.teamsType ? { conversationType: input.teamsType } : {}) },
+      conversation: { id: input.chatId, ...(input.teamsType ? { conversationType: input.teamsType } : {}) },
       from: { id: '29:user', name: 'User' },
       recipient: { id: input.recipientId ?? '28:bot', name: 'idaria' },
     },
@@ -305,16 +305,16 @@ function fakeContext(input: { conversationId: string; teamsType?: string; recipi
 }
 
 class RecordingPersistence implements TeamsConversationRefPersistence {
-  readonly saves: { conversationId: string; teamsType?: string; botAppId?: string }[] = [];
-  readonly loads: { conversationId: string; botAppId?: string }[] = [];
+  readonly saves: { chatId: string; teamsType?: string; botAppId?: string }[] = [];
+  readonly loads: { chatId: string; botAppId?: string }[] = [];
   loadResult: { ref: Partial<ConversationReference>; teamsType?: string; botAppId?: string } | undefined;
 
-  async save(conversationId: string, _ref: Partial<ConversationReference>, teamsType?: string, botAppId?: string): Promise<void> {
-    this.saves.push({ conversationId, ...(teamsType !== undefined ? { teamsType } : {}), ...(botAppId !== undefined ? { botAppId } : {}) });
+  async save(chatId: string, _ref: Partial<ConversationReference>, teamsType?: string, botAppId?: string): Promise<void> {
+    this.saves.push({ chatId, ...(teamsType !== undefined ? { teamsType } : {}), ...(botAppId !== undefined ? { botAppId } : {}) });
   }
 
-  async load(conversationId: string, botAppId?: string): Promise<{ ref: Partial<ConversationReference>; teamsType?: string; botAppId?: string } | undefined> {
-    this.loads.push({ conversationId, ...(botAppId !== undefined ? { botAppId } : {}) });
+  async load(chatId: string, botAppId?: string): Promise<{ ref: Partial<ConversationReference>; teamsType?: string; botAppId?: string } | undefined> {
+    this.loads.push({ chatId, ...(botAppId !== undefined ? { botAppId } : {}) });
     return this.loadResult;
   }
 }
@@ -322,8 +322,8 @@ class RecordingPersistence implements TeamsConversationRefPersistence {
 describe('TeamsConversationReferenceCache — per-bot keying (#860 W0a)', () => {
   it('captures the same conversation once PER BOT (recipient 28:<appId>) and isolates lookups', () => {
     const cache = new TeamsConversationReferenceCache();
-    cache.capture(fakeContext({ conversationId: 'conv-1', teamsType: 'groupChat', recipientId: '28:AppA' }));
-    cache.capture(fakeContext({ conversationId: 'conv-1', teamsType: 'groupChat', recipientId: '28:AppB' }));
+    cache.capture(fakeContext({ chatId: 'conv-1', teamsType: 'groupChat', recipientId: '28:AppA' }));
+    cache.capture(fakeContext({ chatId: 'conv-1', teamsType: 'groupChat', recipientId: '28:AppB' }));
 
     const forA = cache.get('conv-1', 'appa');
     const forB = cache.get('conv-1', 'AppB'); // casing must not matter
@@ -337,7 +337,7 @@ describe('TeamsConversationReferenceCache — per-bot keying (#860 W0a)', () => 
 
   it('single-bot compatibility: lookups without a botAppId keep hitting when one bot holds the conversation', () => {
     const cache = new TeamsConversationReferenceCache();
-    cache.capture(fakeContext({ conversationId: 'conv-1', teamsType: 'personal' }));
+    cache.capture(fakeContext({ chatId: 'conv-1', teamsType: 'personal' }));
     const hit = cache.get('conv-1');
     assert.equal(hit?.teamsType, 'personal');
     assert.equal(hit?.ref.conversation?.id, 'conv-1');
@@ -346,8 +346,8 @@ describe('TeamsConversationReferenceCache — per-bot keying (#860 W0a)', () => 
   it('setDefaultBotAppId resolves no-bot-given lookups deterministically in multi-bot setups', () => {
     const cache = new TeamsConversationReferenceCache();
     cache.setDefaultBotAppId('AppB');
-    cache.capture(fakeContext({ conversationId: 'conv-1', recipientId: '28:AppA' }));
-    cache.capture(fakeContext({ conversationId: 'conv-1', recipientId: '28:AppB' }));
+    cache.capture(fakeContext({ chatId: 'conv-1', recipientId: '28:AppA' }));
+    cache.capture(fakeContext({ chatId: 'conv-1', recipientId: '28:AppB' }));
     assert.equal(cache.get('conv-1')?.ref.bot?.id, '28:AppB');
   });
 
@@ -356,13 +356,13 @@ describe('TeamsConversationReferenceCache — per-bot keying (#860 W0a)', () => 
     const persistence = new RecordingPersistence();
     cache.attachPersistence(persistence);
 
-    cache.capture(fakeContext({ conversationId: 'conv-1', teamsType: 'groupChat', recipientId: '28:AppA' }));
-    cache.capture(fakeContext({ conversationId: 'conv-1', teamsType: 'groupChat', recipientId: '28:AppA' })); // unchanged → deduped
-    cache.capture(fakeContext({ conversationId: 'conv-1', teamsType: 'groupChat', recipientId: '28:AppB' }));
+    cache.capture(fakeContext({ chatId: 'conv-1', teamsType: 'groupChat', recipientId: '28:AppA' }));
+    cache.capture(fakeContext({ chatId: 'conv-1', teamsType: 'groupChat', recipientId: '28:AppA' })); // unchanged → deduped
+    cache.capture(fakeContext({ chatId: 'conv-1', teamsType: 'groupChat', recipientId: '28:AppB' }));
 
     assert.deepEqual(persistence.saves, [
-      { conversationId: 'conv-1', teamsType: 'groupChat', botAppId: 'appa' },
-      { conversationId: 'conv-1', teamsType: 'groupChat', botAppId: 'appb' },
+      { chatId: 'conv-1', teamsType: 'groupChat', botAppId: 'appa' },
+      { chatId: 'conv-1', teamsType: 'groupChat', botAppId: 'appb' },
     ]);
   });
 
@@ -374,7 +374,7 @@ describe('TeamsConversationReferenceCache — per-bot keying (#860 W0a)', () => 
 
     const loaded = await cache.getOrLoad('conv-9', 'AppA');
     assert.equal(loaded?.teamsType, 'channel');
-    assert.deepEqual(persistence.loads, [{ conversationId: 'conv-9', botAppId: 'appa' }]);
+    assert.deepEqual(persistence.loads, [{ chatId: 'conv-9', botAppId: 'appa' }]);
 
     // Re-seeded under bot A: the next lookup is a cache hit, no second load.
     assert.equal(cache.get('conv-9', 'appa')?.teamsType, 'channel');
@@ -405,7 +405,7 @@ describe('TeamsConversationReferenceCache — per-bot keying (#860 W0a)', () => 
     assert.ok(cache.get('conv-r'), 'sentinel-seeded entry must be readable');
 
     // First inbound activity re-captures under the real bot key.
-    cache.capture(fakeContext({ conversationId: 'conv-r', teamsType: 'channel', recipientId: '28:AppA' }));
+    cache.capture(fakeContext({ chatId: 'conv-r', teamsType: 'channel', recipientId: '28:AppA' }));
 
     // The sync lookup must now hit the real entry — no ambiguity, no
     // permanent DB round-trips, no doubled capacity for the conversation.
@@ -430,20 +430,20 @@ describe('TeamsConversationReferenceCache — per-bot keying (#860 W0a)', () => 
     // Seeded under 'appa' (the owning bot), NOT under the '' sentinel.
     assert.ok(cache.get('conv-own', 'appa'), 'entry keyed under the owning bot');
     assert.ok(cache.get('conv-own'), 'unique-holder lookup resolves it too');
-    cache.capture(fakeContext({ conversationId: 'conv-own', teamsType: 'channel', recipientId: '28:AppA' }));
+    cache.capture(fakeContext({ chatId: 'conv-own', teamsType: 'channel', recipientId: '28:AppA' }));
     assert.equal(cache.get('conv-own')?.ref.bot?.id, '28:AppA');
   });
 
   it('eviction under the composite key drops the oldest (bot, conversation) entry only — never another bot\'s', () => {
     const cache = new TeamsConversationReferenceCache();
     // Oldest entry: bot A in the shared conversation.
-    cache.capture(fakeContext({ conversationId: 'conv-shared', recipientId: '28:AppA' }));
+    cache.capture(fakeContext({ chatId: 'conv-shared', recipientId: '28:AppA' }));
     // Fill to the 500-entry cap with distinct bot-A conversations.
     for (let i = 0; i < 499; i += 1) {
-      cache.capture(fakeContext({ conversationId: `conv-${i}`, recipientId: '28:AppA' }));
+      cache.capture(fakeContext({ chatId: `conv-${i}`, recipientId: '28:AppA' }));
     }
     // 501st entry: bot B in the SAME shared conversation → evicts A|conv-shared.
-    cache.capture(fakeContext({ conversationId: 'conv-shared', recipientId: '28:AppB' }));
+    cache.capture(fakeContext({ chatId: 'conv-shared', recipientId: '28:AppB' }));
 
     assert.equal(cache.get('conv-shared', 'appa'), undefined, 'oldest entry evicted');
     assert.equal(cache.get('conv-shared', 'appb')?.ref.bot?.id, '28:AppB', "other bot's entry for the same conversation survives");

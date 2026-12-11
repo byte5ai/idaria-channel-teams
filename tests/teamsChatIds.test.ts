@@ -2,9 +2,9 @@ import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 
 import {
-  bareConversationId,
-  isBotKeyPrefixedConversationId,
-  isChannelConversationId,
+  bareChatId,
+  isBotKeyPrefixedChatId,
+  isChannelChatId,
   teamsTurnOrigin,
   threadRootMessageId,
 } from '@idaria/channel-teams';
@@ -17,35 +17,35 @@ const BOT_KEY = '28:6e7d5e84-5216-408f-b74b-e299bbd0d947';
 
 describe('#2043 Teams conversation ids', () => {
   it('cuts the thread part off for Graph and leaves every other id alone', () => {
-    assert.equal(bareConversationId(THREAD), CHANNEL);
-    assert.equal(bareConversationId(CHANNEL), CHANNEL);
-    assert.equal(bareConversationId(MEETING_CHAT), MEETING_CHAT);
+    assert.equal(bareChatId(THREAD), CHANNEL);
+    assert.equal(bareChatId(CHANNEL), CHANNEL);
+    assert.equal(bareChatId(MEETING_CHAT), MEETING_CHAT);
     assert.equal(threadRootMessageId(THREAD), '1795023950656');
     assert.equal(threadRootMessageId(CHANNEL), undefined);
     assert.equal(threadRootMessageId(`${CHANNEL};messageid=`), undefined);
   });
 
   it('knows a channel by its id, with or without a thread', () => {
-    assert.equal(isChannelConversationId(THREAD), true);
-    assert.equal(isChannelConversationId(CHANNEL), true);
-    assert.equal(isChannelConversationId(MEETING_CHAT), false);
-    assert.equal(isChannelConversationId('19:5b1e2c3d_6c2f3d4e@unq.gbl.spaces'), false);
+    assert.equal(isChannelChatId(THREAD), true);
+    assert.equal(isChannelChatId(CHANNEL), true);
+    assert.equal(isChannelChatId(MEETING_CHAT), false);
+    assert.equal(isChannelChatId('19:5b1e2c3d_6c2f3d4e@unq.gbl.spaces'), false);
   });
 
   it('recognises an id that was cut out of a bot-qualified session scope', () => {
     // The live failure: `teams-28:<appId>-19:meeting_…` minus `teams-`.
-    assert.equal(isBotKeyPrefixedConversationId(`${BOT_KEY}-${MEETING_CHAT}`), true);
-    assert.equal(isBotKeyPrefixedConversationId(`${BOT_KEY.toUpperCase()}-${THREAD}`), true);
-    assert.equal(isBotKeyPrefixedConversationId(MEETING_CHAT), false);
-    assert.equal(isBotKeyPrefixedConversationId(THREAD), false);
-    assert.equal(isBotKeyPrefixedConversationId('a:1dRsHCobZ1AxURzY05Dc_personal'), false);
+    assert.equal(isBotKeyPrefixedChatId(`${BOT_KEY}-${MEETING_CHAT}`), true);
+    assert.equal(isBotKeyPrefixedChatId(`${BOT_KEY.toUpperCase()}-${THREAD}`), true);
+    assert.equal(isBotKeyPrefixedChatId(MEETING_CHAT), false);
+    assert.equal(isBotKeyPrefixedChatId(THREAD), false);
+    assert.equal(isBotKeyPrefixedChatId('a:1dRsHCobZ1AxURzY05Dc_personal'), false);
     // A bot key alone is not a conversation id either, but not this bug.
-    assert.equal(isBotKeyPrefixedConversationId(BOT_KEY), false);
+    assert.equal(isBotKeyPrefixedChatId(BOT_KEY), false);
   });
 });
 
 describe('#2043 teamsTurnOrigin — the channel-native conversation id', () => {
-  const channelIdOf = (origin: unknown): unknown => (origin as { channelConversationId?: unknown }).channelConversationId;
+  const channelIdOf = (origin: unknown): unknown => (origin as { channelChatId?: unknown }).channelChatId;
 
   it('states `activity.conversation.id` unchanged, whatever the session scope looks like', () => {
     const cases: [string, string, string][] = [
@@ -67,7 +67,7 @@ describe('#2043 teamsTurnOrigin — the channel-native conversation id', () => {
   it('states nothing for an activity without a conversation id', () => {
     for (const conversation of [{}, { id: '' }, { id: '   ' }]) {
       const origin = teamsTurnOrigin({ conversation }, 'teams-x', 'aad-oid-1');
-      assert.equal(Object.hasOwn(origin, 'channelConversationId'), false);
+      assert.equal(Object.hasOwn(origin, 'channelChatId'), false);
     }
   });
 });

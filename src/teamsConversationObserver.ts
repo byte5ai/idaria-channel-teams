@@ -13,7 +13,7 @@ import type { TurnContext } from 'botbuilder';
 
 export interface TeamsConversation {
   /** `activity.conversation.id` — opaque routing key. */
-  readonly conversationId: string;
+  readonly chatId: string;
   /** Teams-side conversation type if Bot Framework reported one: usually
    *  `'channel'` (Teams channel), `'personal'` (1:1), `'groupChat'`. */
   readonly conversationType?: string;
@@ -107,9 +107,9 @@ export class TeamsConversationObserver {
     try {
       let restored = 0;
       for (const conversation of await this.persistence.loadAll()) {
-        this.saved.set(conversation.conversationId, conversation);
-        if (this.seen.has(conversation.conversationId)) continue;
-        this.seen.set(conversation.conversationId, conversation);
+        this.saved.set(conversation.chatId, conversation);
+        if (this.seen.has(conversation.chatId)) continue;
+        this.seen.set(conversation.chatId, conversation);
         restored += 1;
       }
       return restored;
@@ -123,7 +123,7 @@ export class TeamsConversationObserver {
 
   private persist(entry: TeamsConversation): void {
     if (!this.persistence) return;
-    const saved = this.saved.get(entry.conversationId);
+    const saved = this.saved.get(entry.chatId);
     if (
       saved &&
       sameExceptLastSeen(saved, entry) &&
@@ -131,15 +131,15 @@ export class TeamsConversationObserver {
     ) {
       return;
     }
-    this.saved.set(entry.conversationId, entry);
+    this.saved.set(entry.chatId, entry);
     void this.persistence.save(entry).catch((err: unknown) => {
       // Forget the attempt, so the next activity writes again.
-      if (this.saved.get(entry.conversationId) === entry) {
-        if (saved) this.saved.set(entry.conversationId, saved);
-        else this.saved.delete(entry.conversationId);
+      if (this.saved.get(entry.chatId) === entry) {
+        if (saved) this.saved.set(entry.chatId, saved);
+        else this.saved.delete(entry.chatId);
       }
       this.log?.(
-        `[teams] observed conversation '${entry.conversationId}' was not saved (${err instanceof Error ? err.message : String(err)})`,
+        `[teams] observed conversation '${entry.chatId}' was not saved (${err instanceof Error ? err.message : String(err)})`,
       );
     });
   }
@@ -150,8 +150,8 @@ export class TeamsConversationObserver {
    * the channel/team name changed (rename in Teams).
    */
   observe(context: TurnContext): void {
-    const conversationId = context.activity.conversation?.id;
-    if (!conversationId) return;
+    const chatId = context.activity.conversation?.id;
+    if (!chatId) return;
 
     // `channelData` is Teams-specific and not typed by botbuilder. Cast
     // to a narrow shape locally; missing fields degrade to undefined.
@@ -180,14 +180,14 @@ export class TeamsConversationObserver {
         ? context.activity.from?.name?.trim() || undefined
         : undefined;
 
-    const previousEntry = this.seen.get(conversationId);
+    const previousEntry = this.seen.get(chatId);
     let label = buildLabel({
       channelName,
       teamName,
       conversationType,
       groupName,
       peerName,
-      fallbackId: conversationId,
+      fallbackId: chatId,
     });
     // A re-observe of an unnamed group chat must not regress a
     // roster-derived label back to the opaque-id fallback while the
@@ -206,7 +206,7 @@ export class TeamsConversationObserver {
       undefined;
 
     const entry: TeamsConversation = {
-      conversationId,
+      chatId,
       ...(conversationType ? { conversationType } : {}),
       label,
       ...(tenantId ? { tenantId } : {}),
@@ -222,7 +222,7 @@ export class TeamsConversationObserver {
         : {}),
       lastSeenAt: Date.now(),
     };
-    this.seen.set(conversationId, entry);
+    this.seen.set(chatId, entry);
     this.persist(entry);
     try {
       this.onObserved?.(entry);
@@ -236,7 +236,7 @@ export class TeamsConversationObserver {
       void this.fetchMembers(context)
         .then((members) => {
           if (members && members.names.length > 0) {
-            this.noteMembers(conversationId, members);
+            this.noteMembers(chatId, members);
           }
         })
         .catch(() => {
@@ -249,8 +249,8 @@ export class TeamsConversationObserver {
    *  label is still the opaque-id fallback (unnamed group chat), derive
    *  a human-readable one from the members — mirroring how Teams itself
    *  titles unnamed groups by their participant list. */
-  noteMembers(conversationId: string, members: ObservedMembers): void {
-    const current = this.seen.get(conversationId);
+  noteMembers(chatId: string, members: ObservedMembers): void {
+    const current = this.seen.get(chatId);
     if (!current) return;
     const label =
       current.conversationType === 'groupChat' &&
@@ -263,7 +263,7 @@ export class TeamsConversationObserver {
       members: members.names,
       memberCount: members.count,
     };
-    this.seen.set(conversationId, entry);
+    this.seen.set(chatId, entry);
     this.persist(entry);
   }
 

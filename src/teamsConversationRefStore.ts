@@ -1,9 +1,9 @@
 // #330 field report — the per-conversation ConversationReference cache is the
 // ONLY way to open a proactive turn (roster reads, group nudges via
-// conversationSend), and it was in-memory: every kernel restart made
+// chatSend), and it was in-memory: every kernel restart made
 // proactive delivery answer `no_binding` until the conversation happened to
 // produce a new inbound activity. This store write-throughs the cache into
-// `teams_conversation_refs` (kernel graph migration 0009) so references
+// `teams_chat_refs` (kernel graph migration 0009) so references
 // survive restarts. Best-effort by design: no pool, a missing table, or a
 // failing query degrade to the old cache-only behaviour — never a throw on
 // the message path.
@@ -11,12 +11,12 @@
 // #860 W0a — multi-bot: one row PER BOT per conversation. The kernel owns the
 // schema; migration 0010 (ships in the monorepo, NOT here) applies:
 //
-//   ALTER TABLE teams_conversation_refs
+//   ALTER TABLE teams_chat_refs
 //     ADD COLUMN bot_app_id TEXT NOT NULL DEFAULT '';
-//   ALTER TABLE teams_conversation_refs
-//     DROP CONSTRAINT teams_conversation_refs_pkey;
-//   ALTER TABLE teams_conversation_refs
-//     ADD PRIMARY KEY (conversation_id, bot_app_id);
+//   ALTER TABLE teams_chat_refs
+//     DROP CONSTRAINT teams_chat_refs_pkey;
+//   ALTER TABLE teams_chat_refs
+//     ADD PRIMARY KEY (chat_id, bot_app_id);
 //
 // Contract stated here once, relied on everywhere:
 //   * `bot_app_id` is the lower-cased Entra app id of the bot that captured
@@ -36,13 +36,13 @@ import type { Pool } from 'pg';
 
 export interface TeamsConversationRefPersistence {
   /** `botAppId` undefined = the default bot (legacy single-bot call sites). */
-  save(conversationId: string, ref: Partial<ConversationReference>, teamsType?: string, botAppId?: string): Promise<void>;
+  save(chatId: string, ref: Partial<ConversationReference>, teamsType?: string, botAppId?: string): Promise<void>;
   /** `botAppId` undefined = the default bot (legacy single-bot call sites).
    *  The returned `botAppId` is the OWNING bot of the served row (lowercase,
    *  `undefined` for legacy/sentinel rows) — cache re-seeding must key on it
    *  so a restart-loaded entry lands under the same composite key a
    *  subsequent `capture()` of the same conversation would use. */
-  load(conversationId: string, botAppId?: string): Promise<{ ref: Partial<ConversationReference>; teamsType?: string; botAppId?: string } | undefined>;
+  load(chatId: string, botAppId?: string): Promise<{ ref: Partial<ConversationReference>; teamsType?: string; botAppId?: string } | undefined>;
 }
 
 /** Sentinel `bot_app_id` of rows written before migration 0010 backfilled
@@ -114,44 +114,44 @@ export class PgTeamsConversationRefStore implements TeamsConversationRefPersiste
     return normalizeTeamsBotAppId(botAppId) ?? this.defaultBotAppId ?? LEGACY_BOT_APP_ID;
   }
 
-  async save(conversationId: string, ref: Partial<ConversationReference>, teamsType?: string, botAppId?: string): Promise<void> {
+  async save(chatId: string, ref: Partial<ConversationReference>, teamsType?: string, botAppId?: string): Promise<void> {
     const refJson = JSON.stringify(ref);
     if (this.schemaMode !== 'legacy') {
       try {
         await this.pool.query(
-          `INSERT INTO teams_conversation_refs (conversation_id, bot_app_id, ref, teams_type, updated_at)
+          `INSERT INTO teams_chat_refs (chat_id, bot_app_id, ref, teams_type, updated_at)
            VALUES ($1, $2, $3, $4, now())
-           ON CONFLICT (conversation_id, bot_app_id)
+           ON CONFLICT (chat_id, bot_app_id)
            DO UPDATE SET ref = EXCLUDED.ref, teams_type = EXCLUDED.teams_type, updated_at = now()`,
-          [conversationId, this.effectiveBotKey(botAppId), refJson, teamsType ?? null],
+          [chatId, this.effectiveBotKey(botAppId), refJson, teamsType ?? null],
         );
         this.schemaMode = 'per-bot';
         return;
       } catch (err) {
         if (!isPreMigrationSchemaError(err)) throw err;
         this.schemaMode = 'legacy';
-        this.log?.('[teams] teams_conversation_refs has no bot_app_id column (kernel migration 0010 pending) — falling back to single-bot keying');
+        this.log?.('[teams] teams_chat_refs has no bot_app_id column (kernel migration 0010 pending) — falling back to single-bot keying');
       }
     }
     // Pre-migration kernel: the single row per conversation IS the default
     // bot's row; a non-default bot cannot be isolated on this schema.
     await this.pool.query(
-      `INSERT INTO teams_conversation_refs (conversation_id, ref, teams_type, updated_at)
+      `INSERT INTO teams_chat_refs (chat_id, ref, teams_type, updated_at)
        VALUES ($1, $2, $3, now())
-       ON CONFLICT (conversation_id)
+       ON CONFLICT (chat_id)
        DO UPDATE SET ref = EXCLUDED.ref, teams_type = EXCLUDED.teams_type, updated_at = now()`,
-      [conversationId, refJson, teamsType ?? null],
+      [chatId, refJson, teamsType ?? null],
     );
   }
 
-  async load(conversationId: string, botAppId?: string): Promise<{ ref: Partial<ConversationReference>; teamsType?: string; botAppId?: string } | undefined> {
+  async load(chatId: string, botAppId?: string): Promise<{ ref: Partial<ConversationReference>; teamsType?: string; botAppId?: string } | undefined> {
     try {
       const row = this.schemaMode === 'legacy'
-        ? await this.loadLegacy(conversationId, botAppId)
-        : await this.loadPerBot(conversationId, botAppId);
+        ? await this.loadLegacy(chatId, botAppId)
+        : await this.loadPerBot(chatId, botAppId);
       if (!row) return undefined;
       if (!isAllowedServiceUrl(row.ref.serviceUrl)) {
-        this.log?.(`[teams] persisted conversation ref for '${conversationId}' dropped — serviceUrl outside Bot Framework domains`);
+        this.log?.(`[teams] persisted conversation ref for '${chatId}' dropped — serviceUrl outside Bot Framework domains`);
         return undefined;
       }
       const owningBotAppId = normalizeTeamsBotAppId(row.bot_app_id ?? undefined);
@@ -167,19 +167,19 @@ export class PgTeamsConversationRefStore implements TeamsConversationRefPersiste
     }
   }
 
-  private async loadPerBot(conversationId: string, botAppId: string | undefined): Promise<PersistedRefRow | undefined> {
+  private async loadPerBot(chatId: string, botAppId: string | undefined): Promise<PersistedRefRow | undefined> {
     let rows: PersistedRefRow[];
     try {
       const r = await this.pool.query<PersistedRefRow>(
-        `SELECT ref, teams_type, bot_app_id FROM teams_conversation_refs WHERE conversation_id = $1`,
-        [conversationId],
+        `SELECT ref, teams_type, bot_app_id FROM teams_chat_refs WHERE chat_id = $1`,
+        [chatId],
       );
       this.schemaMode = 'per-bot';
       rows = r.rows;
     } catch (err) {
       if (!isPreMigrationSchemaError(err)) throw err;
       this.schemaMode = 'legacy';
-      return this.loadLegacy(conversationId, botAppId);
+      return this.loadLegacy(chatId, botAppId);
     }
     const wanted = this.effectiveBotKey(botAppId);
     const exact = rows.find((row) => (row.bot_app_id ?? LEGACY_BOT_APP_ID) === wanted);
@@ -200,14 +200,14 @@ export class PgTeamsConversationRefStore implements TeamsConversationRefPersiste
   /** "Missing column = default bot": on a pre-migration schema the single
    *  row is served to the default bot; an explicitly NON-default bot gets
    *  nothing rather than another bot's credentials context. */
-  private async loadLegacy(conversationId: string, botAppId: string | undefined): Promise<PersistedRefRow | undefined> {
+  private async loadLegacy(chatId: string, botAppId: string | undefined): Promise<PersistedRefRow | undefined> {
     const wanted = normalizeTeamsBotAppId(botAppId);
     if (wanted !== undefined && this.defaultBotAppId !== undefined && wanted !== this.defaultBotAppId) {
       return undefined;
     }
     const r = await this.pool.query<PersistedRefRow>(
-      `SELECT ref, teams_type FROM teams_conversation_refs WHERE conversation_id = $1`,
-      [conversationId],
+      `SELECT ref, teams_type FROM teams_chat_refs WHERE chat_id = $1`,
+      [chatId],
     );
     return r.rows[0];
   }
@@ -239,11 +239,11 @@ export class PgTeamsConversationRefStore implements TeamsConversationRefPersiste
     if (!target) return;
     try {
       await this.pool.query(
-        `UPDATE teams_conversation_refs SET bot_app_id = $1
+        `UPDATE teams_chat_refs SET bot_app_id = $1
          WHERE bot_app_id = ''
            AND NOT EXISTS (
-             SELECT 1 FROM teams_conversation_refs t2
-             WHERE t2.conversation_id = teams_conversation_refs.conversation_id
+             SELECT 1 FROM teams_chat_refs t2
+             WHERE t2.chat_id = teams_chat_refs.chat_id
                AND t2.bot_app_id = $1
            )`,
         [target],

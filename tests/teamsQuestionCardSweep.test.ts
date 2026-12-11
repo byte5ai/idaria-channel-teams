@@ -5,7 +5,7 @@ import type { TurnContext } from 'botbuilder';
 
 import {
   createOverdueCardSweep,
-  createTeamsConversationSendAdapter,
+  createTeamsChatSendAdapter,
   OVERDUE_GRACE_MS,
   QUESTION_CARD_ANSWER_VERB,
   TeamsConversationReferenceCache,
@@ -106,13 +106,13 @@ function harness() {
   function start() {
     const cards = new TeamsQuestionCards({ now: () => clock.now, persistence: table });
     sim.bot.attachQuestionCards(cards);
-    const provider = createTeamsConversationSendAdapter({ refs, sendProactive: connector.sendProactive, cards });
+    const provider = createTeamsChatSendAdapter({ refs, sendProactive: connector.sendProactive, cards });
     const sweep = createOverdueCardSweep({ cards, refs, sendProactive: connector.sendProactive, log: (m) => logged.push(m) });
     return { provider, sweep };
   }
 
   async function post(provider: ReturnType<typeof start>['provider'], card: QuestionCard): Promise<{ content: Json; messageId: string }> {
-    const outcome = await provider.sendToConversation(GROUP_CHAT_ID, { text: '', card } as never, { asChannelKey: MIRA.key });
+    const outcome = await provider.sendToChat(GROUP_CHAT_ID, { text: '', card } as never, { asChannelKey: MIRA.key });
     assert.equal(outcome.outcome, 'delivered', JSON.stringify(outcome));
     const content = (connector.sent.at(-1)?.activity['attachments'] as { content: Json }[])[0]?.content as Json;
     return { content, messageId: (outcome as { cardMessageId?: string }).cardMessageId ?? '' };
@@ -120,7 +120,7 @@ function harness() {
 
   async function click(messageId: string, data: Json): Promise<{ type: string; value: unknown }> {
     const before = sim.sent.length;
-    await sim.deliver(cardExecuteActivity({ bot: MIRA, from: ANNA, conversationId: GROUP_CHAT_ID, cardMessageId: messageId, verb: QUESTION_CARD_ANSWER_VERB, data }));
+    await sim.deliver(cardExecuteActivity({ bot: MIRA, from: ANNA, chatId: GROUP_CHAT_ID, cardMessageId: messageId, verb: QUESTION_CARD_ANSWER_VERB, data }));
     const response = (sim.sent.slice(before) as Json[]).find((activity) => activity['type'] === 'invokeResponse');
     assert.ok(response, 'the click was answered');
     return (response['value'] as { body: { type: string; value: unknown } }).body;

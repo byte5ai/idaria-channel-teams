@@ -17,7 +17,7 @@ import type { TurnContext } from 'botbuilder';
  * the routine id, so a replayed or hand-crafted `value` payload reached
  * `pause` / `resume` / `trigger_now` / `delete` for any row. `trigger_now` is
  * the worst of the four, because it delivers into the routine's OWN
- * `conversationRef` — a message pushed into someone else's conversation.
+ * `chatRef` — a message pushed into someone else's conversation.
  *
  * Why the kernel could not just read its own per-turn context: this branch is
  * dispatched out-of-band and `return`s long before `runOrchestratorTurn`,

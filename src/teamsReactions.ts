@@ -1,7 +1,7 @@
 // A bot's own reaction on a message (spec 2043 §5.14, idaria #2061).
 //
 // Teams lets an agent attach reactions to any message of a conversation it is
-// in: `PUT {serviceUrl}/v3/conversations/{conversationId}/activities/
+// in: `PUT {serviceUrl}/v3/conversations/{chatId}/activities/
 // {activityId}/reactions/{reactionType}` on the Bot Connector, with the bot's
 // own token, no body.
 //   https://learn.microsoft.com/en-us/microsoftteams/platform/agents-in-teams/agent-reactions
@@ -19,12 +19,12 @@
 
 import type { TurnContext } from 'botbuilder';
 
-import type { ConversationReaction } from './kernel-types.js';
+import type { ChatReaction } from './kernel-types.js';
 import { platformErrorText } from './teamsPlatformErrorText.js';
 import { isAllowedProactiveServiceUrl } from './teamsServiceUrl.js';
 
 /** The Teams reaction id of each kernel reaction: `like` is the thumbs-up. */
-export const TEAMS_REACTION_TYPES: Readonly<Record<ConversationReaction, string>> = Object.freeze({
+export const TEAMS_REACTION_TYPES: Readonly<Record<ChatReaction, string>> = Object.freeze({
   acknowledge: 'like',
 });
 
@@ -58,9 +58,9 @@ export class TeamsReactionError extends Error {
 
 /** The Bot Connector URL of one reaction. Ids are encoded the way botbuilder's
  *  own connector client encodes them (a thread id carries `;messageid=`). */
-export function teamsReactionUrl(serviceUrl: string, conversationId: string, activityId: string, reactionType: string): string {
+export function teamsReactionUrl(serviceUrl: string, chatId: string, activityId: string, reactionType: string): string {
   const base = serviceUrl.endsWith('/') ? serviceUrl : `${serviceUrl}/`;
-  return `${base}v3/conversations/${encodeURIComponent(conversationId)}/activities/${encodeURIComponent(activityId)}/reactions/${encodeURIComponent(reactionType)}`;
+  return `${base}v3/conversations/${encodeURIComponent(chatId)}/activities/${encodeURIComponent(activityId)}/reactions/${encodeURIComponent(reactionType)}`;
 }
 
 /** What a request signer needs: botbuilder's `ServiceClientCredentials`. */
@@ -106,7 +106,7 @@ async function platformErrorDetail(response: { status: number; text(): Promise<s
  */
 export async function putTeamsReaction(
   turnContext: TurnContext,
-  request: { botAppId: string; conversationId: string; messageId: string; reactionType: string },
+  request: { botAppId: string; chatId: string; messageId: string; reactionType: string },
   fetchImpl: TeamsReactionFetch,
 ): Promise<void> {
   const serviceUrl = turnContext.activity.serviceUrl;
@@ -126,7 +126,7 @@ export async function putTeamsReaction(
       'not_permitted',
     );
   }
-  const url = teamsReactionUrl(serviceUrl, request.conversationId, request.messageId, request.reactionType);
+  const url = teamsReactionUrl(serviceUrl, request.chatId, request.messageId, request.reactionType);
   const response = await fetchImpl(url, { method: 'PUT', headers: await signedHeaders(credentials), signal: AbortSignal.timeout(TEAMS_REACTION_TIMEOUT_MS) });
   if (!response.ok) {
     throw new TeamsReactionError(

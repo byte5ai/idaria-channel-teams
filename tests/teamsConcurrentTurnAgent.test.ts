@@ -54,7 +54,7 @@ describe('two bots resolving in one process', () => {
     const resolve = resolverFor();
     const pick = (botKey: string) =>
       pickTurnDecision({
-        conversationId: '19:group@thread.skype',
+        chatId: '19:group@thread.skype',
         botKey,
         resolve: resolve as never,
       })?.chatAgent as unknown as { slug: string } | undefined;

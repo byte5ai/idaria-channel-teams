@@ -52,8 +52,8 @@ function harness(): Harness {
     emit: (event) => {
       events.push(event);
     },
-    onLifecycleChange: (conversationId, botKey) => {
-      pushes.push(`${botKey}|${conversationId}`);
+    onLifecycleChange: (chatId, botKey) => {
+      pushes.push(`${botKey}|${chatId}`);
     },
   });
   const h = {
@@ -84,8 +84,8 @@ function harness(): Harness {
   return h;
 }
 
-const inputsOf = async (h: Harness, conversationId = MEETING_CHAT_ID, bot = MIRA): Promise<readonly string[] | undefined> =>
-  (await h.source.snapshot(conversationId, { asChannelKey: bot.key }))?.inputs;
+const inputsOf = async (h: Harness, chatId = MEETING_CHAT_ID, bot = MIRA): Promise<readonly string[] | undefined> =>
+  (await h.source.snapshot(chatId, { asChannelKey: bot.key }))?.inputs;
 
 describe('#44 meeting start and end', () => {
   it('emits session_started and session_ended with the meeting id from channelData', async () => {
@@ -98,7 +98,7 @@ describe('#44 meeting start and end', () => {
       {
         channelId: 'de.byte5.channel.teams',
         channelType: 'teams',
-        conversationId: MEETING_CHAT_ID,
+        chatId: MEETING_CHAT_ID,
         sessionRef: MEETING_ID,
         kind: 'session_started',
         occurredAt: '2026-11-18T10:00:00.000Z',
@@ -106,7 +106,7 @@ describe('#44 meeting start and end', () => {
       {
         channelId: 'de.byte5.channel.teams',
         channelType: 'teams',
-        conversationId: MEETING_CHAT_ID,
+        chatId: MEETING_CHAT_ID,
         sessionRef: MEETING_ID,
         kind: 'session_ended',
         occurredAt: '2026-11-18T10:45:00.000Z',
@@ -233,7 +233,7 @@ describe('#44 capability snapshot: presence only when it is proven', () => {
   it('does not declare presence for Meet-now or a call', async () => {
     for (const meetingType of ['MeetNow', 'GroupCall', 'OneToOneCall']) {
       const h = harness();
-      await h.deliver(meetingLifecycleActivity({ bot: MIRA, from: ANNA, phase: 'start', meetingType, conversationId: GROUP_CHAT_ID }));
+      await h.deliver(meetingLifecycleActivity({ bot: MIRA, from: ANNA, phase: 'start', meetingType, chatId: GROUP_CHAT_ID }));
 
       const snapshot = await h.source.snapshot(GROUP_CHAT_ID, { asChannelKey: MIRA.key });
       assert.deepEqual(snapshot?.inputs, ['text', 'message_edits', 'card_answers'], meetingType);

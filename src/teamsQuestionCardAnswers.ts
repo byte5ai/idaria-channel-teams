@@ -101,7 +101,7 @@ function readQuestion(
           : { answer: { questionId, kind: 'assignment', assignee: 'self' } };
       }
       if (value.length === 0) return isRequired ? { error: texts.pickSomeone } : {};
-      if (question.candidates === 'conversation_members') {
+      if (question.candidates === 'chat_members') {
         // The people picker returns the Entra object id of the person.
         return ENTRA_OBJECT_ID.test(value)
           ? { answer: { questionId, kind: 'assignment', assignee: { kind: 'teams-aad', id: value.toLowerCase() } } }

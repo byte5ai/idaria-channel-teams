@@ -4,19 +4,19 @@ import { strict as assert } from 'node:assert';
 import type { TurnContext } from 'botbuilder';
 
 import {
-  createTeamsConversationSendAdapter,
+  createTeamsChatSendAdapter,
   createTeamsMeetingSource,
   createTeamsReadinessProvider,
   createTeamsTargetedSendAdapter,
   registerTeamsSendProviders,
   stampChannel,
   TEAMS_CHANNEL_TYPE,
-  TeamsConversationMessages,
+  TeamsChatMessages,
   TeamsConversationReferenceCache,
   TeamsMeetingSessions,
   TeamsQuestionCards,
 } from '@idaria/channel-teams';
-import type { ConversationMessageEvent, SessionEvent } from '../src/kernel-types.js';
+import type { ChatMessageEvent, SessionEvent } from '../src/kernel-types.js';
 
 import {
   ANNA,
@@ -47,7 +47,7 @@ function register(withCards = false): {
       registerTargetedSendProvider: (channelId, provider) => {
         registered.push({ kind: 'targeted', channelId, provider: provider as unknown as Record<string, unknown> });
       },
-      registerConversationSendProvider: (channelId, provider) => {
+      registerChatSendProvider: (channelId, provider) => {
         registered.push({ kind: 'conversation', channelId, provider: provider as unknown as Record<string, unknown> });
       },
     },
@@ -111,10 +111,10 @@ describe('declared send capabilities on the registered providers', () => {
   it('what is declared is what the registered objects do: a post and a DM as the named bot', async () => {
     const { registered, connector, refs } = register();
     refs.capture({ activity: messageActivity({ bot: MIRA, from: ANNA, text: 'hi' }) } as unknown as TurnContext);
-    const conversation = registered.find((entry) => entry.kind === 'conversation')?.provider as unknown as ReturnType<typeof createTeamsConversationSendAdapter>;
+    const conversation = registered.find((entry) => entry.kind === 'conversation')?.provider as unknown as ReturnType<typeof createTeamsChatSendAdapter>;
     const targeted = registered.find((entry) => entry.kind === 'targeted')?.provider as unknown as ReturnType<typeof createTeamsTargetedSendAdapter>;
 
-    const post = await conversation.sendToConversation(
+    const post = await conversation.sendToChat(
       GROUP_CHAT_ID,
       { text: 'Abstimmung', poll: { pollId: 'p', question: 'q', options: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }] } },
       { asChannelKey: MIRA.key },
@@ -137,7 +137,7 @@ describe('declared send capabilities on the registered providers', () => {
       asChannelKey: false,
       aiLabel: false,
     });
-    assert.deepEqual(createTeamsConversationSendAdapter({ refs, sendProactive: connector.sendProactive }).supports, {
+    assert.deepEqual(createTeamsChatSendAdapter({ refs, sendProactive: connector.sendProactive }).supports, {
       asChannelKey: true,
       mentions: false,
       poll: true,
@@ -149,8 +149,8 @@ describe('declared send capabilities on the registered providers', () => {
 
 describe('everything handed to the kernel carries this plugin\'s catalog id and channel type', () => {
   it('message events', () => {
-    const emitted: ConversationMessageEvent[] = [];
-    const messages = new TeamsConversationMessages({
+    const emitted: ChatMessageEvent[] = [];
+    const messages = new TeamsChatMessages({
       isAllMessagesSubscribed: () => true,
       emit: (event) => {
         emitted.push(stampChannel(event, CATALOG_ID));

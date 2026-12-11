@@ -4,7 +4,7 @@ import { strict as assert } from 'node:assert';
 import { paceAckText } from '@idaria/channel-sdk';
 import { SYSTEM_NOTICE_LABEL } from '@idaria/channel-teams';
 
-import { NO_AGENT_FOR_CONVERSATION_TEXT } from '../src/teamsBot.js';
+import { NO_AGENT_FOR_CHAT_TEXT } from '../src/teamsBot.js';
 
 import {
   ANNA,
@@ -117,7 +117,7 @@ describe('reject: the management layer answers, as system', () => {
 
     await sim.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'hallo', mention: true }));
 
-    assert.deepEqual(sim.sent, [NO_AGENT_FOR_CONVERSATION_TEXT]);
+    assert.deepEqual(sim.sent, [NO_AGENT_FOR_CHAT_TEXT]);
     assert.deepEqual(sim.turns, []);
   });
 
@@ -132,7 +132,7 @@ describe('reject: the management layer answers, as system', () => {
 
     await sim.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'hallo', mention: true }));
 
-    assert.deepEqual(sim.sent, [NO_AGENT_FOR_CONVERSATION_TEXT]);
+    assert.deepEqual(sim.sent, [NO_AGENT_FOR_CHAT_TEXT]);
     assert.deepEqual(sim.turns, []);
   });
 
@@ -229,7 +229,7 @@ describe('/agent and /agents reach the management layer as the whole message', (
     const sim = groupBot(async () => systemAnswer('ok'));
 
     await sim.deliver(
-      messageActivity({ bot: MIRA, from: ANNA, text: '/agents', conversationType: 'personal', conversationId: 'a:1personalchat' }),
+      messageActivity({ bot: MIRA, from: ANNA, text: '/agents', conversationType: 'personal', chatId: 'a:1personalchat' }),
     );
 
     assert.deepEqual(sim.turns, ['/agents']);
@@ -466,7 +466,7 @@ describe('/agent is stored under the narrowest key and the singleton never answe
 
     await sim.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'hallo', mention: true }));
 
-    assert.deepEqual(sim.sent, [NO_AGENT_FOR_CONVERSATION_TEXT]);
+    assert.deepEqual(sim.sent, [NO_AGENT_FOR_CHAT_TEXT]);
     assert.deepEqual(sim.turns, [], 'the singleton agent did not run');
   });
 

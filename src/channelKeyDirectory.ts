@@ -83,7 +83,7 @@ export function buildTeamsChannelKeyDirectory(opts: {
       ];
       for (const conv of opts.conversationObserver.list()) {
         resolver?.prime(conv);
-        const resolved = resolver?.get(conv.conversationId);
+        const resolved = resolver?.get(conv.chatId);
         // Member precedence: Graph (topic-aware, uncached-fresh) wins,
         // then the Bot-Framework roster captured by the observer — the
         // only source for `@thread.skype` group chats, which Graph
@@ -92,7 +92,7 @@ export function buildTeamsChannelKeyDirectory(opts: {
           resolved?.members ?? conv.members?.slice(0, MEMBER_CAP);
         const memberCount = resolved?.memberCount ?? conv.memberCount;
         entries.push({
-          key: conv.conversationId,
+          key: conv.chatId,
           label: resolved?.label ?? conv.label,
           hint:
             conv.conversationType === 'channel'
