@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import type { QuestionCard } from '../src/kernel-types.js';
 import type { StoredQuestionCard, TeamsQuestionCardPersistence } from '../src/teamsQuestionCardStore.js';
 import { readCardAnswerFields } from './support/kernelCardAnswers.js';
+import { kernelSourceFile } from './support/kernelCheckout.js';
 
 import {
   ANNA,
@@ -976,9 +977,9 @@ describe('#2089 question cards: what is emitted passes the kernel\'s check', () 
   it('the copy is the kernel\'s code, where a kernel checkout with the contract is present', () => {
     // CI has no kernel checkout; then the copy stands as written.
     const here = dirname(fileURLToPath(import.meta.url));
-    const kernelFile = join(here, '..', '..', 'odoo-bot', 'middleware', 'src', 'channels', 'questionCard.ts');
+    const kernelFile = kernelSourceFile(join(here, '..'), 'src', 'channels', 'questionCard.ts');
     const copyFile = join(here, '..', 'tests', 'support', 'kernelCardAnswers.ts');
-    if (!existsSync(kernelFile) || !existsSync(copyFile)) return;
+    if (!kernelFile || !existsSync(copyFile)) return;
     const kernel = readFileSync(kernelFile, 'utf8');
     const copy = readFileSync(copyFile, 'utf8');
     const source = (text: string, name: string): string | undefined => {

@@ -18,6 +18,7 @@ import {
   readZipEntries,
   UI_BUNDLE_EXTENSIONS,
 } from './support/kernelZipIngest.js';
+import { kernelSourceFile } from './support/kernelCheckout.js';
 
 /**
  * #19 (epic byte5ai/idaria#860, W0) — versioned Teams appPackage template.
@@ -578,9 +579,10 @@ describe('#860 W0a — release artifact ships the appPackage template', () => {
 
   it('the ingest mirror states the same sets as the kernel source, where a kernel checkout is present', () => {
     // CI has no kernel checkout: then there is nothing to compare and the
-    // mirror stands as written. Locally the sibling `../odoo-bot` is the
+    // mirror stands as written. Locally a sibling kernel checkout is the
     // kernel this plugin is built against.
-    const rules = kernelIngestRules(join(pkgRoot, '..', 'odoo-bot', 'middleware', 'src', 'plugins', 'zipExtractor.ts'));
+    const kernelFile = kernelSourceFile(pkgRoot, 'src', 'plugins', 'zipExtractor.ts');
+    const rules = kernelFile ? kernelIngestRules(kernelFile) : undefined;
     if (!rules) return;
     const sorted = (list: readonly string[]) => [...list].sort();
     assert.deepEqual(sorted(rules.extensionAllowlist), sorted(EXTENSION_ALLOWLIST));

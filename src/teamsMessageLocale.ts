@@ -10,7 +10,7 @@
  * when the message shows no language ("?", a name, a link).
  *
  * The rule mirrors the kernel's `detectAnswerLocale` (idaria ADR-0331,
- * `harness-orchestrator/src/answerLanguage.ts`): frequent function words of
+ * `harness-agent-runtime/src/answerLanguage.ts`): frequent function words of
  * each language, counted outside code, links and markup; deterministic, no
  * model call (ADR-0021). It lives here because a plugin takes runtime values
  * only from the channel SDK, not from the agent runtime package.

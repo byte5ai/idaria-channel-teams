@@ -1,10 +1,11 @@
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { teamsSessionScope, teamsTurnOrigin } from '@idaria/channel-teams';
+import { kernelSourceFile } from './support/kernelCheckout.js';
 
 /**
  * W5 memory-ACL (#870 §4, Teams row) — the Teams channel states WHERE a turn
@@ -13,7 +14,7 @@ import { teamsSessionScope, teamsTurnOrigin } from '@idaria/channel-teams';
  * ## What this suite is actually guarding
  *
  * The kernel's `memoryAxesForOrigin` decides which memory tiers a turn reaches;
- * `middleware/test/memoryAxesForOrigin.test.ts` proves that decision against the
+ * `kernel/test/memoryAxesForOrigin.test.ts` proves that decision against the
  * §2 table. It proves it for *literal shapes written by hand in that file*. This
  * suite is the other half of the seam: that the shapes this plugin really emits
  * are those shapes. Neither suite alone catches a producer that builds a correct
@@ -292,7 +293,7 @@ describe('W5 teamsTurnOrigin — fail-closed inputs', () => {
  * did not.
  *
  * `kernelIsGroupTurn` is the kernel's `isGroupTurn`
- * (`middleware/packages/harness-agent-runtime/src/moderatorAgent.ts`),
+ * (`kernel/packages/harness-agent-runtime/src/moderatorAgent.ts`),
  * copied. The last test compares the copy with the kernel source when a
  * kernel checkout sits next to this repo.
  */
@@ -356,8 +357,8 @@ describe('#2043 teamsTurnOrigin — group or direct, as Teams states it', () => 
   it('the copied kernel rule is the kernel rule, where a kernel checkout is present', () => {
     // CI has no kernel checkout; then the copy stands as written.
     const pkgRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
-    const kernelFile = join(pkgRoot, '..', 'odoo-bot', 'middleware', 'packages', 'harness-agent-runtime', 'src', 'moderatorAgent.ts');
-    if (!existsSync(kernelFile)) return;
+    const kernelFile = kernelSourceFile(pkgRoot, 'packages', 'harness-agent-runtime', 'src', 'moderatorAgent.ts');
+    if (!kernelFile) return;
     const body = /export function isGroupTurn\(input: ChatTurnInput\): boolean \{([\s\S]*?)\n\}/.exec(readFileSync(kernelFile, 'utf8'))?.[1];
     assert.ok(body, 'isGroupTurn not found in the kernel source');
     const lines = body.split('\n').map((line) => line.trim()).filter((line) => line.length > 0 && !line.startsWith('//'));

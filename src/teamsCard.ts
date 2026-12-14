@@ -1161,7 +1161,7 @@ export function buildSlotPickerCard(input: BuildSlotPickerCardInput): Attachment
  * smart-card the bot delivers when a cron-triggered routine fires. Mirror
  * of `RoutineCardActionPayload` in the routines plugin — kept duplicated
  * here so the Teams package stays free of cross-package source imports
- * into `middleware/src`. The shape is stable and validated structurally.
+ * into `kernel/src`. The shape is stable and validated structurally.
  */
 export const ROUTINE_ACTION_VALUE_KIND = 'routine.action';
 export const ROUTINE_LIST_FILTER_VALUE_KIND = 'routine.list.filter';

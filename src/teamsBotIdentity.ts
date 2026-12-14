@@ -66,7 +66,7 @@ export interface TeamsBotIdentity {
   /** Per-bot app registration type — see {@link TeamsBotAppType}. */
   readonly appType: TeamsBotAppType;
   /** Human-readable name — the channel-directory catch-all row label and
-   *  the name administrators see in `/operator/channels`. */
+   *  the name administrators see on the channels page of idaria Admin. */
   readonly displayName: string;
 }
 

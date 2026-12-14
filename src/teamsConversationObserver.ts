@@ -2,7 +2,7 @@
  * Observer for the Teams conversations the bot has been messaged in.
  * Populated lazily — every inbound activity that lands in
  * `TeamsBot.handleMessage` records the conversation here so the
- * `/operator/channels` dashboard can show it as a bindable target.
+ * channels page of idaria Admin can show it as a bindable target.
  *
  * The list is held in memory and, when a persistence is attached, written
  * through to it and read back at activation (`restore`). Without one a

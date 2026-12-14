@@ -13,8 +13,8 @@ const PLUGIN_ID = '@idaria/channel-teams';
 const MEMBER_CAP = 8;
 
 /**
- * Build the directory contribution for the administrator `/operator/channels`
- * dashboard. Composes:
+ * Build the directory contribution for the channels page of idaria
+ * Admin. Composes:
  *
  *   1. A bot-level catch-all entry  — `key='28:<app_id>'`. Routes every
  *      Teams turn whose conversation has no specific binding. This is
@@ -39,7 +39,7 @@ export function buildTeamsChannelKeyDirectory(opts: {
   readonly displayLabel?: string;
   /** Observer that records every inbound conversation. Asked at
    *  `listKeys()` time for the live set — the kernel calls listKeys()
-   *  once per `/operator/channels` page render. */
+   *  once per render of the channels page. */
   readonly conversationObserver: TeamsConversationObserver;
   /** Optional Graph resolver. When present, `listKeys()` merges its
    *  cached names/members (group-chat topic, member display names,

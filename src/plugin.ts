@@ -220,7 +220,7 @@ export async function activate(
 
   // --- Channels-directory contribution (A+B) ---------------------------
   // Register this Teams bot with the kernel's channel-directory registry
-  // so the administrator dashboard at /operator/channels can show it as a
+  // so the channels page of idaria Admin can show it as a
   // pickable target instead of asking the administrator to memorise the
   // 28:<app-id> key. The registry is optional: a host that has not
   // landed the A+B platform change degrades to "no entry" gracefully.
@@ -303,7 +303,7 @@ export async function activate(
     graphResolver,
   });
   // #860 W0a — one catch-all row PER BOT: every configured bot must be a
-  // bindable `/operator/channels` target under its own `28:<appId>` key,
+  // bindable target on the channels page of idaria Admin under its own `28:<appId>` key,
   // labelled with its displayName. The non-default bots contribute their
   // catch-all rows only (conversation discovery is observer-based and the
   // observer is default-bot-scoped until issue #18 lands).
@@ -341,13 +341,13 @@ export async function activate(
     } else {
       core.log(
         'warn',
-        "channel-key directory refused: the channel type 'teams' is held by another plugin — skipping /operator/channels contribution",
+        "channel-key directory refused: the channel type 'teams' is held by another plugin — skipping the channels-page contribution",
       );
     }
   } else {
     core.log(
       'info',
-      'channelDirectoryRegistry@1 not published — skipping /operator/channels contribution',
+      'channelDirectoryRegistry@1 not published — skipping the channels-page contribution',
     );
   }
 
@@ -360,7 +360,7 @@ export async function activate(
   const chatAgentBundle = ctx.services.get<ChatAgentBundle>('chatAgent');
   if (!chatAgentBundle) {
     throw new Error(
-      'chatAgent@^1 capability not resolved — manifest declares it as required but ServicesAccessor returned undefined. Check that the harness-orchestrator plugin published the capability before channel activation.',
+      'chatAgent@^1 capability not resolved — manifest declares it as required but ServicesAccessor returned undefined. Check that the agent runtime (@idaria/orchestrator) published the capability before channel activation.',
     );
   }
   const chatAgent = chatAgentBundle.agent;
@@ -369,7 +369,7 @@ export async function activate(
   const turnContext = ctx.services.get<TurnContextModule>('turnContext');
   if (!turnContext) {
     throw new Error(
-      'turnContext service not published — kernel must publish it before channel activation (see middleware/src/index.ts).',
+      'turnContext service not published — kernel must publish it before channel activation (see kernel/src/index.ts).',
     );
   }
   const embeddingClient = ctx.services.get<EmbeddingClient>('embeddingClient');
@@ -592,7 +592,7 @@ export async function activate(
   // --- Per-turn Agent resolution (Phase A) -----------------------------
   // Late-resolved channelResolver@1: when the multi-agent registry
   // is active, each inbound turn is routed to the Agent that owns the key —
-  // either because the administrator bound it in /operator/channels, or because
+  // either because the administrator bound it on the channels page of idaria Admin, or because
   // the bot IS that Agent (provisioned identity, reported as `exclusive`).
   // Without the resolver service the bot falls back to the legacy
   // chatAgent@1 (the `chatAgent` constant captured above).
@@ -909,7 +909,7 @@ export async function activate(
   }
   core.log(
     'info',
-    `native facilitators (#2043): meetingSource=${typeof moderatorCore.registerMeetingSourceProvider === 'function' ? 'on' : 'kernel<2043'}, sessionEvents=${emitSessionEvent ? 'on' : 'kernel<K5'}, messageEvents=${emitChatMessage && isAllMessagesSubscribed ? (chatDelivery ? 'on (all/addressed)' : 'on (all only, kernel<K4.3)') : 'kernel<2043'}, readiness=${typeof moderatorCore.registerReadinessProvider === 'function' ? 'on' : 'kernel<2043'}`,
+    `native moderators (#2043): meetingSource=${typeof moderatorCore.registerMeetingSourceProvider === 'function' ? 'on' : 'kernel<2043'}, sessionEvents=${emitSessionEvent ? 'on' : 'kernel<K5'}, messageEvents=${emitChatMessage && isAllMessagesSubscribed ? (chatDelivery ? 'on (all/addressed)' : 'on (all only, kernel<K4.3)') : 'kernel<2043'}, readiness=${typeof moderatorCore.registerReadinessProvider === 'function' ? 'on' : 'kernel<2043'}`,
   );
   core.log(
     'info',
@@ -979,7 +979,7 @@ export async function activate(
   );
   if (!uiRouteCatalog) {
     throw new Error(
-      "channel-teams: required service 'uiRouteCatalog' not published — kernel must publish it before plugins activate (see middleware/src/index.ts).",
+      "channel-teams: required service 'uiRouteCatalog' not published — kernel must publish it before plugins activate (see kernel/src/index.ts).",
     );
   }
   const teamsShellRouter = createTeamsUiShellRouter({
@@ -1123,7 +1123,7 @@ export async function activate(
       disposeTeamsCatalog();
       disposeTeamsUi();
       disposeTeamsNotify();
-      // Drop our channel-directory contribution so /operator/channels
+      // Drop our channel-directory contribution so the channels page
       // stops surfacing this bot when the plugin is uninstalled or
       // re-activated with new config.
       channelDirectoryRegistry?.unregister('teams');

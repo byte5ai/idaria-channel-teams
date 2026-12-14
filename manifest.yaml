@@ -298,7 +298,7 @@ setup:
     - key: "teams_directory_label"
       type: "string"
       label: "Dashboard-Label für Channel-Routing"
-      help: "Optionales, für Administratoren lesbares Label für /operator/channels (statt 'Teams · <bot-app-id-short>'). Beispiel: 'Teams · Production · Marketing'. Leer lassen → generiertes Default-Label."
+      help: "Optionales, für Administratoren lesbares Label für die Kanalseite in idaria Admin (statt 'Teams · <bot-app-id-short>'). Beispiel: 'Teams · Production · Marketing'. Leer lassen → generiertes Default-Label."
       required: false
     - key: "teams_native_ai_label"
       type: "boolean"
@@ -437,7 +437,7 @@ requires:
 # DEGRADABLE — resolved, found `undefined`, and activate() carries on with a
 # narrower feature set:
 #   - `channelDirectoryRegistry@1` — logs "not published" and skips the
-#     /operator/channels contribution.
+#     contribution to the channels page of idaria Admin.
 #   - `channelResolver@1`          — per-turn Agent routing; absent means every
 #                                    turn goes to the default `chatAgent`.
 #   - `conductorAwaitResolver@2`   — in-process approve/reject of a Conductor
@@ -462,7 +462,7 @@ requires:
 # face of it they belong under `requires:`. They must not go there.
 # `resolveCapabilities` builds its provider index exclusively from other
 # plugins' `provides:` lists, and these three are published by the
-# kernel itself (`middleware/src/index.ts`), not by any plugin manifest. A
+# kernel itself (`kernel/src/index.ts`), not by any plugin manifest. A
 # `requires:` entry naming one of them is therefore permanently unresolved,
 # and an unresolved `requires:` DROPS the consumer from the eligible set — the
 # channel would silently never activate at all. `optional_requires:` grants the

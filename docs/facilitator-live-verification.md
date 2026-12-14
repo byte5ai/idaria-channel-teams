@@ -398,7 +398,7 @@ the fallback for every form is the chat ballot, which stays valid.
 
 ## Delivery modes and private messages (0.39.0): not run yet
 
-Needs a kernel with `conversationDelivery` (K4.3) and a moderation that reaches
+Needs a kernel with `chatDelivery` (K4.3, was `conversationDelivery`) and a moderation that reaches
 `following_up`. Set `TEAMS_LOG_OUTGOING_ACTIVITIES=1` for P3 to P5. Nothing below was
 seen in a Teams client; the tests run on the simulated transport.
 

@@ -210,11 +210,11 @@ upgrade call itself is Open → M5.*
 | Team channel | `19:…@thread.tacv2;messageid=<root message id>` | the same per-thread id | `/teams/{team.aadGroupId}` |
 
 - **One id towards the kernel.** The turn origin states `activity.conversation.id`
-  unchanged (`channelConversationId`). Conversation references, the subscription lookup,
+  unchanged (`channelChatId`). Conversation references, the subscription lookup,
   message events, session events and posts use exactly that id. The session scope is
   **not** that id: for a bot with its own identity it is `teams-<botKey>-<id>`, a storage
   key. An id that starts with `28:<appId>-` is refused by name
-  (`unsupported_conversation`).
+  (`unsupported_chat`).
 - **A moderation in a channel belongs to one thread.** Every root post of a channel is
   its own conversation id. A moderation started by a mention in a root post covers that
   thread: replies arrive under the same id, the moderator's posts go into the thread. A
@@ -241,7 +241,7 @@ Three things mark a message, and they were confused:
 |---|---|---|
 | Platform label | the `AIGeneratedContent` entity on the message activity | Teams: "AI Generated" next to the agent's name in the message header, tooltip "AI-generated content may be incorrect." |
 | Disclosure sentence | the instance's line, folded into the text by the kernel | plain text, always visible |
-| Card chip | "✨ AI-generated" inside this plugin's **answer card** (every answer of an ordinary turn: model answer, fixed refusal, private status). It stands in for the disclosure sentence, which is stripped from a card | the card itself, whenever the kernel's frequency setting asks for a visible marker on that answer (`aiDisclosure.markers.chip`, absent = `channel_default` = every card); no chip where the administrator turned the disclosure off (0.40.1) or where `per_conversation` says it is not due (0.41.0) |
+| Card chip | "✨ AI-generated" inside this plugin's **answer card** (every answer of an ordinary turn: model answer, fixed refusal, private status). It stands in for the disclosure sentence, which is stripped from a card | the card itself, whenever the kernel's frequency setting asks for a visible marker on that answer (`aiDisclosure.markers.chip`, absent = `channel_default` = every card); no chip where the administrator turned the disclosure off (0.40.1) or where `per_chat` says it is not due (0.41.0) |
 
 **What was observed.** With 0.37.0 the moderator's proactive posts (handshake, reminder,
 notice) showed no marking in the Teams web client. "✨ AI-generated" was seen on turn
@@ -389,7 +389,7 @@ step-by-step questionnaire, an own-answer view that survives a restart.
 ## 5d. Delivery modes and private messages (0.39.0)
 
 **What the kernel is handed.** Per bot and conversation the kernel answers
-`conversationDelivery` (channel-sdk 0.3.5, kernel K4.3): `all`, `addressed` or `none`. A
+`chatDelivery` (was `conversationDelivery`, channel-sdk 0.3.5, kernel K4.3): `all`, `addressed` or `none`. A
 kernel without it knows `all` (where `isAllMessagesSubscribed` says yes) and `none`.
 
 | Mode | Handed to the kernel as events | Turn |

@@ -624,7 +624,7 @@ export class TeamsBot extends TeamsActivityHandler {
     }) => TurnAgentDecision,
     /**
      * Observer that records every inbound conversation so the
-     * `/operator/channels` dashboard can list known Teams channels /
+     * channels page of idaria Admin can list known Teams channels /
      * DMs / group chats as bindable targets. Optional — without it,
      * routing falls back to bot-level (`recipient.id`) and the
      * dashboard only sees the catch-all entry.
@@ -1082,8 +1082,8 @@ export class TeamsBot extends TeamsActivityHandler {
    *
    * Both keys are matched by exact string equality, so they are normalized
    * through `teamsBotKey()` — the same helper the `ChannelKeyDirectory`
-   * contribution publishes with, so what the administrator picked in
-   * `/operator/channels` IS what the resolver matches at runtime.
+   * contribution publishes with, so what the administrator picked on
+   * the channels page IS what the resolver matches at runtime.
    */
   private async resolveChatAgentForTurn(context: TurnContext): Promise<TurnAgentResolution> {
     if (!this.resolveChatAgentForActivity) return {};
@@ -1178,7 +1178,7 @@ export class TeamsBot extends TeamsActivityHandler {
   }
 
   private async handleMessage(context: TurnContext): Promise<void> {
-    // Record this conversation so /operator/channels can list it as a
+    // Record this conversation so the channels page of idaria Admin can list it as a
     // bindable target — idempotent + cheap. Done BEFORE the mention
     // filter so administrators can pre-bind a chat even if nobody has
     // @-mentioned the bot yet (a "Mention me later" pre-config flow).

@@ -284,7 +284,7 @@ export type TeamsTurnOrigin = TurnOrigin & {
 /**
  * Channel-facing chat agent. `chat()` returns the SDK's SemanticAnswer —
  * Teams doesn't consume `chatStream` (that's HTTP-route territory), so the
- * shim omits it. The concrete kernel class (Orchestrator or VerifierService)
+ * shim omits it. The concrete kernel class (AgentRuntime or FactCheckService)
  * still implements both — the structural shim is intentionally narrower
  * than the real interface.
  */
