@@ -1,4 +1,4 @@
-// Live poll card for native facilitators (byte5ai/idaria#2043 §6.3, #44).
+// Live poll card for native moderators (byte5ai/idaria#2043 §6.3, #44).
 //
 // A poll is an Adaptive Card with one `Action.Execute` per option. A click
 // arrives as an `adaptiveCard/action` invoke whose `value.action.data` is a
@@ -70,7 +70,7 @@ export function validatePollInput(input: BuildPollCardInput): string | undefined
 }
 
 export function buildPollCard(input: BuildPollCardInput): Attachment {
-  assertTeamsDecoration(TEAMS_DECORATION_IDS.facilitationPoll);
+  assertTeamsDecoration(TEAMS_DECORATION_IDS.moderationPoll);
   const problem = validatePollInput(input);
   if (problem) throw new Error(`invalid poll: ${problem}`);
   const body: Record<string, unknown>[] = [

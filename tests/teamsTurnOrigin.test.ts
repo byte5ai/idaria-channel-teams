@@ -1,10 +1,11 @@
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { teamsSessionScope, teamsTurnOrigin } from '@idaria/channel-teams';
+import { kernelSourceFile } from './support/kernelCheckout.js';
 
 /**
  * W5 memory-ACL (#870 §4, Teams row) — the Teams channel states WHERE a turn
@@ -13,7 +14,7 @@ import { teamsSessionScope, teamsTurnOrigin } from '@idaria/channel-teams';
  * ## What this suite is actually guarding
  *
  * The kernel's `memoryAxesForOrigin` decides which memory tiers a turn reaches;
- * `middleware/test/memoryAxesForOrigin.test.ts` proves that decision against the
+ * `kernel/test/memoryAxesForOrigin.test.ts` proves that decision against the
  * §2 table. It proves it for *literal shapes written by hand in that file*. This
  * suite is the other half of the seam: that the shapes this plugin really emits
  * are those shapes. Neither suite alone catches a producer that builds a correct
@@ -40,7 +41,7 @@ describe('W5 teamsTurnOrigin — 1:1 chat', () => {
   it('names the PERSON, not the chat window', () => {
     // The user tier has to follow the human: the same person writing to the same
     // agent must reach one tree. `sessionScope` cannot say that — it stays
-    // `teams-<conversationId>` on purpose (#575 D7).
+    // `teams-<chatId>` on purpose (#575 D7).
     const origin = teamsTurnOrigin(
       { conversation: { conversationType: 'personal' } },
       'teams-a:1on1@thread.tacv2',
@@ -92,7 +93,7 @@ describe('W5 teamsTurnOrigin — 1:1 chat', () => {
       undefined,
     );
 
-    assert.deepEqual(origin.scope, { kind: 'conversation', conversationId: 'teams-conv-1' });
+    assert.deepEqual(origin.scope, { kind: 'chat', chatId: 'teams-conv-1' });
     assert.equal(origin.principal, undefined);
   });
 
@@ -103,7 +104,7 @@ describe('W5 teamsTurnOrigin — 1:1 chat', () => {
       '   ',
     );
 
-    assert.equal(origin.scope.kind, 'conversation');
+    assert.equal(origin.scope.kind, 'chat');
   });
 });
 
@@ -118,8 +119,8 @@ describe('W5 teamsTurnOrigin — group chat', () => {
     );
 
     assert.deepEqual(origin.scope, {
-      kind: 'conversation',
-      conversationId: 'teams-19:group@thread.v2',
+      kind: 'chat',
+      chatId: 'teams-19:group@thread.v2',
     });
     assert.equal(origin.container, undefined);
   });
@@ -131,7 +132,7 @@ describe('W5 teamsTurnOrigin — group chat', () => {
       'aad-oid-1',
     );
 
-    assert.equal(origin.scope.kind, 'conversation');
+    assert.equal(origin.scope.kind, 'chat');
   });
 });
 
@@ -152,8 +153,8 @@ describe('W5 teamsTurnOrigin — team channel', () => {
 
     assert.deepEqual(origin.container, { kind: 'team', id: '19:team-a@thread.tacv2' });
     assert.deepEqual(origin.scope, {
-      kind: 'conversation',
-      conversationId: 'teams-19:general@thread.tacv2',
+      kind: 'chat',
+      chatId: 'teams-19:general@thread.tacv2',
     });
   });
 
@@ -284,15 +285,15 @@ describe('W5 teamsTurnOrigin — fail-closed inputs', () => {
 /**
  * byte5ai/idaria#2043 — GROUP OR DIRECT, STATED ON THE ORIGIN.
  *
- * 0.36.0 to 0.36.2 built the origin without `conversationType`. The kernel's
- * facilitator wrapper tells a group turn from a private request by exactly
- * that field, so every mention of a facilitator in a channel or a group chat
+ * 0.36.0 to 0.36.2 built the origin without `chatType`. The kernel's
+ * moderator wrapper tells a group turn from a private request by exactly
+ * that field, so every mention of a moderator in a channel or a group chat
  * was refused before the model ran ("I am a moderator, not an assistant").
  * The simulated channel of the integration runs set the field; this adapter
  * did not.
  *
  * `kernelIsGroupTurn` is the kernel's `isGroupTurn`
- * (`middleware/packages/harness-orchestrator/src/facilitatorAgent.ts`),
+ * (`kernel/packages/harness-agent-runtime/src/moderatorAgent.ts`),
  * copied. The last test compares the copy with the kernel source when a
  * kernel checkout sits next to this repo.
  */
@@ -300,14 +301,14 @@ const KERNEL_IS_GROUP_TURN_BODY = [
   'const origin = input.origin;',
   'if (!origin) return false;',
   "if (origin.scope.kind === 'group') return true;",
-  "return origin.scope.kind === 'conversation' && origin.conversationType === 'group';",
+  "return origin.scope.kind === 'chat' && origin.chatType === 'group';",
 ];
 
 function kernelIsGroupTurn(input: { origin?: ReturnType<typeof teamsTurnOrigin> }): boolean {
   const origin = input.origin;
   if (!origin) return false;
   if ((origin.scope.kind as string) === 'group') return true;
-  return origin.scope.kind === 'conversation' && origin.conversationType === 'group';
+  return origin.scope.kind === 'chat' && origin.chatType === 'group';
 }
 
 describe('#2043 teamsTurnOrigin — group or direct, as Teams states it', () => {
@@ -338,8 +339,8 @@ describe('#2043 teamsTurnOrigin — group or direct, as Teams states it', () => 
         'aad-oid-1',
       );
 
-      assert.equal(origin.conversationType, c.expected);
-      assert.equal(Object.hasOwn(origin, 'conversationType'), c.expected !== undefined, 'no `conversationType: undefined` key');
+      assert.equal(origin.chatType, c.expected);
+      assert.equal(Object.hasOwn(origin, 'chatType'), c.expected !== undefined, 'no `chatType: undefined` key');
       assert.equal(kernelIsGroupTurn({ origin }), c.isGroupTurn, 'what the kernel decides from this origin');
     });
   }
@@ -348,16 +349,16 @@ describe('#2043 teamsTurnOrigin — group or direct, as Teams states it', () => 
     // The case the kernel's rule exists for: scope `conversation`, yet private.
     const origin = teamsTurnOrigin({ conversation: { conversationType: 'personal' } }, 'teams-a:1on1', undefined);
 
-    assert.equal(origin.scope.kind, 'conversation');
-    assert.equal(origin.conversationType, 'direct');
+    assert.equal(origin.scope.kind, 'chat');
+    assert.equal(origin.chatType, 'direct');
     assert.equal(kernelIsGroupTurn({ origin }), false);
   });
 
   it('the copied kernel rule is the kernel rule, where a kernel checkout is present', () => {
     // CI has no kernel checkout; then the copy stands as written.
     const pkgRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
-    const kernelFile = join(pkgRoot, '..', 'odoo-bot', 'middleware', 'packages', 'harness-orchestrator', 'src', 'facilitatorAgent.ts');
-    if (!existsSync(kernelFile)) return;
+    const kernelFile = kernelSourceFile(pkgRoot, 'packages', 'harness-agent-runtime', 'src', 'moderatorAgent.ts');
+    if (!kernelFile) return;
     const body = /export function isGroupTurn\(input: ChatTurnInput\): boolean \{([\s\S]*?)\n\}/.exec(readFileSync(kernelFile, 'utf8'))?.[1];
     assert.ok(body, 'isGroupTurn not found in the kernel source');
     const lines = body.split('\n').map((line) => line.trim()).filter((line) => line.length > 0 && !line.startsWith('//'));

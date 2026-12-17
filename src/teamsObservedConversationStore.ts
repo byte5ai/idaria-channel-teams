@@ -1,6 +1,6 @@
 // The conversations the bot has been messaged in, kept across restarts.
 //
-// WHY. The operator's channel list is built from what the observer has seen,
+// WHY. The administrator's channel list is built from what the observer has seen,
 // and that lived in memory. The instance restarts on every deploy; after one,
 // every conversation but the catch-all was gone from the list until somebody
 // wrote in it again, and a binding on such a conversation was shown as stale
@@ -39,7 +39,7 @@ const optionalString = (value: unknown): string | undefined =>
 /** A stored row as a conversation, or `undefined` when it is not one. The
  *  row's own id and time win over what the JSON says. */
 export function parseObservedConversation(
-  conversationId: string,
+  chatId: string,
   stored: unknown,
   seenAt: number,
 ): TeamsConversation | undefined {
@@ -59,7 +59,7 @@ export function parseObservedConversation(
       ? row['memberCount']
       : undefined;
   return {
-    conversationId,
+    chatId,
     ...(conversationType !== undefined ? { conversationType } : {}),
     label,
     ...(tenantId !== undefined ? { tenantId } : {}),
@@ -109,7 +109,7 @@ export class PgTeamsObservedConversationStore implements TeamsObservedConversati
        ON CONFLICT (conversation_id) DO UPDATE SET
          conversation = EXCLUDED.conversation, seen_at = EXCLUDED.seen_at`,
       [
-        conversation.conversationId,
+        conversation.chatId,
         JSON.stringify(conversation),
         new Date(conversation.lastSeenAt).toISOString(),
       ],

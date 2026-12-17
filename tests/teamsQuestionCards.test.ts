@@ -4,7 +4,7 @@ import { strict as assert } from 'node:assert';
 import type { TurnContext } from 'botbuilder';
 
 import {
-  createTeamsConversationSendAdapter,
+  createTeamsChatSendAdapter,
   QUESTION_CARD_ANSWER_VERB,
   QUESTION_CARD_CHANGE_VERB,
   QUESTION_CARD_VIEW_VERB,
@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import type { QuestionCard } from '../src/kernel-types.js';
 import type { StoredQuestionCard, TeamsQuestionCardPersistence } from '../src/teamsQuestionCardStore.js';
 import { readCardAnswerFields } from './support/kernelCardAnswers.js';
+import { kernelSourceFile } from './support/kernelCheckout.js';
 
 import {
   ANNA,
@@ -95,21 +96,21 @@ function harness(opts: { subscribed?: boolean; table?: CardTable } = {}) {
   for (const bot of [MIRA, JONAS]) {
     refs.capture({ activity: messageActivity({ bot, from: ANNA, text: 'hi' }) } as unknown as TurnContext);
   }
-  const state = { provider: createTeamsConversationSendAdapter({ refs, sendProactive: connector.sendProactive, cards }) };
+  const state = { provider: createTeamsChatSendAdapter({ refs, sendProactive: connector.sendProactive, cards }) };
   const provider = state.provider;
 
   /** The Teams channel restarts: every in-memory map is new; Teams, the
    *  kernel's subscriptions and the tables stay. Returns the new provider. */
-  function restart(): ReturnType<typeof createTeamsConversationSendAdapter> {
+  function restart(): ReturnType<typeof createTeamsChatSendAdapter> {
     const registry = newRegistry();
     sim.bot.attachQuestionCards(registry);
-    state.provider = createTeamsConversationSendAdapter({ refs, sendProactive: connector.sendProactive, cards: registry });
+    state.provider = createTeamsChatSendAdapter({ refs, sendProactive: connector.sendProactive, cards: registry });
     return state.provider;
   }
 
   /** Post a card as Mira; returns the posted Adaptive Card and its message id. */
   async function post(card: QuestionCard, text = ''): Promise<{ content: Json; messageId: string }> {
-    const outcome = await provider.sendToConversation(GROUP_CHAT_ID, { text, card } as never, { asChannelKey: MIRA.key });
+    const outcome = await provider.sendToChat(GROUP_CHAT_ID, { text, card } as never, { asChannelKey: MIRA.key });
     assert.equal(outcome.outcome, 'delivered', JSON.stringify(outcome));
     const sent = connector.sent.at(-1);
     const attachment = (sent?.activity['attachments'] as { content: Json }[] | undefined)?.[0];
@@ -130,14 +131,14 @@ function harness(opts: { subscribed?: boolean; table?: CardTable } = {}) {
     from: SimUser,
     messageId: string,
     data: Json,
-    extra: { verb?: string; conversationId?: string; anonymous?: boolean; bot?: SimBot } = {},
+    extra: { verb?: string; chatId?: string; anonymous?: boolean; bot?: SimBot } = {},
   ): Promise<{ type: string; value: unknown }> {
     const before = sim.sent.length;
     await sim.deliver(
       cardExecuteActivity({
         bot: extra.bot ?? MIRA,
         from,
-        conversationId: extra.conversationId ?? GROUP_CHAT_ID,
+        chatId: extra.chatId ?? GROUP_CHAT_ID,
         cardMessageId: messageId,
         verb: extra.verb ?? QUESTION_CARD_ANSWER_VERB,
         data,
@@ -213,14 +214,14 @@ describe('#2089 question cards: what is posted and declared', () => {
     assert.equal(h.provider.supports.card?.maxQuestions, 5);
     assert.equal(h.provider.supports.card?.update, true);
 
-    const plain = createTeamsConversationSendAdapter({ refs: h.refs, sendProactive: h.connector.sendProactive });
+    const plain = createTeamsChatSendAdapter({ refs: h.refs, sendProactive: h.connector.sendProactive });
     assert.equal(plain.supports.card, undefined);
   });
 
   it('refuses a card it cannot render, before anything is posted', async () => {
     const h = harness();
     const send = (card: unknown, extra: Json = {}) =>
-      h.provider.sendToConversation(GROUP_CHAT_ID, { text: 'x', card, ...extra } as never, { asChannelKey: MIRA.key });
+      h.provider.sendToChat(GROUP_CHAT_ID, { text: 'x', card, ...extra } as never, { asChannelKey: MIRA.key });
     const refused: [string, unknown, Json?][] = [
       ['a kind that is not built', { ...SINGLE, questions: [{ id: 'n', label: 'Wie viele?', kind: 'number' }] }],
       ['six questions', { ...SINGLE, questions: Array.from({ length: 6 }, (_, n) => ({ ...SINGLE.questions[0], id: `q${String(n)}` })) }],
@@ -241,8 +242,8 @@ describe('#2089 question cards: what is posted and declared', () => {
 
   it('refuses a card when the registry is not wired', async () => {
     const h = harness();
-    const plain = createTeamsConversationSendAdapter({ refs: h.refs, sendProactive: h.connector.sendProactive });
-    const outcome = await plain.sendToConversation(GROUP_CHAT_ID, { text: 'x', card: SINGLE } as never, { asChannelKey: MIRA.key });
+    const plain = createTeamsChatSendAdapter({ refs: h.refs, sendProactive: h.connector.sendProactive });
+    const outcome = await plain.sendToChat(GROUP_CHAT_ID, { text: 'x', card: SINGLE } as never, { asChannelKey: MIRA.key });
     assert.equal(outcome.outcome, 'unreachable');
     assert.deepEqual(h.connector.sent, []);
   });
@@ -356,7 +357,7 @@ describe('#2089 question cards: the six forms', () => {
     const card: QuestionCard = {
       cardId: 'c-assign',
       title: 'Wer übernimmt „Angebot einholen“ bis 28.11.?',
-      questions: [{ id: 'wer', label: 'Person', kind: 'assignment', candidates: 'conversation_members' }],
+      questions: [{ id: 'wer', label: 'Person', kind: 'assignment', candidates: 'chat_members' }],
     };
     const { content, messageId } = await h.post(card);
     const picker = (content['body'] as Json[]).find((element) => element['type'] === 'Input.ChoiceSet');
@@ -583,9 +584,9 @@ describe('#2089 question cards: clicks a client could forge', () => {
     h.kernel.subscribe(OTHER_GROUP_CHAT_ID, MIRA);
     const { content, messageId } = await h.post(SINGLE);
 
-    const body = await h.click(ANNA, messageId, { ...h.actionData(content), q0: 'a' }, { conversationId: OTHER_GROUP_CHAT_ID });
+    const body = await h.click(ANNA, messageId, { ...h.actionData(content), q0: 'a' }, { chatId: OTHER_GROUP_CHAT_ID });
 
-    assert.match(String(body.value), /gehört nicht in diese Unterhaltung/);
+    assert.match(String(body.value), /gehört nicht in diesen Chat/);
     assert.deepEqual(h.kernel.events, []);
   });
 
@@ -600,7 +601,7 @@ describe('#2089 question cards: clicks a client could forge', () => {
     assert.deepEqual(h.kernel.events, []);
   });
 
-  it('a click when no facilitation holds the conversation', async () => {
+  it('a click when no moderation holds the conversation', async () => {
     const h = harness({ subscribed: false });
     const { content, messageId } = await h.post(SINGLE);
     const body = await h.click(ANNA, messageId, { ...h.actionData(content), q0: 'a' });
@@ -661,12 +662,12 @@ describe('#2089 question cards: a restart of the Teams channel', () => {
     h.restart();
     const forged = { ...SINGLE, questions: [{ ...SINGLE.questions[0], options: [{ id: 'z', label: 'Erfunden' }, OPTIONS[0]] }] };
     const unknown = await h.click(ANNA, messageId, { ...h.actionData(content), card: forged, q0: 'z' });
-    const elsewhere = await h.click(ANNA, messageId, { ...h.actionData(content), q0: 'b' }, { conversationId: OTHER_GROUP_CHAT_ID });
+    const elsewhere = await h.click(ANNA, messageId, { ...h.actionData(content), q0: 'b' }, { chatId: OTHER_GROUP_CHAT_ID });
     const stale = await h.click(ANNA, messageId, { ...h.actionData(content), proposalVersion: 1, q0: 'b' });
     const ok = await h.click(ANNA, messageId, { ...h.actionData(content), q0: 'b' });
 
     assert.ok(textOf(unknown).includes('Diese Option gibt es auf dieser Karte nicht.'), 'checked against the stored options');
-    assert.match(String(elsewhere.value), /gehört nicht in diese Unterhaltung/, 'the stored conversation');
+    assert.match(String(elsewhere.value), /gehört nicht in diesen Chat/, 'the stored conversation');
     assert.ok(textOf(stale).includes('Der Vorschlag wurde inzwischen geändert'), 'the stored proposal version');
     assert.ok(isCard(ok) && textOf(ok).includes('Mittwoch'));
     assert.deepEqual(
@@ -825,7 +826,7 @@ describe('#2089 question cards: updateCard', () => {
     await h.post(SINGLE, 'Bitte stimmt ab.');
     const miraText = h.connector.sent[0]?.id ?? '';
     const miraCard = h.connector.sent[1]?.id ?? '';
-    const jonas = await h.provider.sendToConversation(GROUP_CHAT_ID, { text: '', card: { ...SINGLE, cardId: 'c-jonas' } } as never, { asChannelKey: JONAS.key });
+    const jonas = await h.provider.sendToChat(GROUP_CHAT_ID, { text: '', card: { ...SINGLE, cardId: 'c-jonas' } } as never, { asChannelKey: JONAS.key });
     const jonasCard = jonas.outcome === 'delivered' ? (jonas.cardMessageId ?? '') : '';
     assert.ok(miraText.length > 0 && miraCard.length > 0 && jonasCard.length > 0);
 
@@ -898,13 +899,13 @@ describe('#2089 question cards: what is emitted passes the kernel\'s check', () 
     },
     {
       name: 'assignment, volunteer',
-      card: { cardId: 'k-self', title: 't', questions: [{ id: 'q', label: 'l', kind: 'assignment', candidates: 'conversation_members' }] },
+      card: { cardId: 'k-self', title: 't', questions: [{ id: 'q', label: 'l', kind: 'assignment', candidates: 'chat_members' }] },
       data: {},
       action: 'Ich übernehme das',
     },
     {
       name: 'assignment, people picker',
-      card: { cardId: 'k-pick', title: 't', questions: [{ id: 'q', label: 'l', kind: 'assignment', candidates: 'conversation_members' }] },
+      card: { cardId: 'k-pick', title: 't', questions: [{ id: 'q', label: 'l', kind: 'assignment', candidates: 'chat_members' }] },
       data: { q0: BERT.aadObjectId },
     },
     {
@@ -976,9 +977,9 @@ describe('#2089 question cards: what is emitted passes the kernel\'s check', () 
   it('the copy is the kernel\'s code, where a kernel checkout with the contract is present', () => {
     // CI has no kernel checkout; then the copy stands as written.
     const here = dirname(fileURLToPath(import.meta.url));
-    const kernelFile = join(here, '..', '..', 'odoo-bot', 'middleware', 'src', 'channels', 'questionCard.ts');
+    const kernelFile = kernelSourceFile(join(here, '..'), 'src', 'channels', 'questionCard.ts');
     const copyFile = join(here, '..', 'tests', 'support', 'kernelCardAnswers.ts');
-    if (!existsSync(kernelFile) || !existsSync(copyFile)) return;
+    if (!kernelFile || !existsSync(copyFile)) return;
     const kernel = readFileSync(kernelFile, 'utf8');
     const copy = readFileSync(copyFile, 'utf8');
     const source = (text: string, name: string): string | undefined => {
@@ -1028,7 +1029,7 @@ describe('#2089 question cards: findings of the first live clicks (0.38.4)', () 
   it('one candidate WITHOUT the volunteer button is no choice and is refused; so is an empty list', async () => {
     const h = harness();
     const send = (card: unknown) =>
-      h.provider.sendToConversation(GROUP_CHAT_ID, { text: 'x', card } as never, { asChannelKey: MIRA.key });
+      h.provider.sendToChat(GROUP_CHAT_ID, { text: 'x', card } as never, { asChannelKey: MIRA.key });
     const refused: [string, unknown, RegExp][] = [
       ['allowVolunteer false', oneCandidate({ allowVolunteer: false }), /at least two options/],
       // The button is only rendered on a card whose single question is the
@@ -1114,7 +1115,7 @@ describe('#2089 question cards: findings of the first live clicks (0.38.4)', () 
   });
 });
 
-describe('#2089 question cards under addressed delivery (a facilitation in follow-up)', () => {
+describe('#2089 question cards under addressed delivery (a moderation in follow-up)', () => {
   it('a click is handed to the kernel in addressed mode, and gets "nicht mehr aktiv" once the kernel asks for nothing', async () => {
     const h = harness({ subscribed: false });
     h.kernel.subscribe(GROUP_CHAT_ID, MIRA, 'addressed');

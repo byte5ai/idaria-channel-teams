@@ -27,9 +27,9 @@ import {
 /**
  * byte5ai/idaria#2043 — THE ROSTER IS ONE BOT'S VIEW.
  *
- * First live facilitation (2026-11-18): the handshake listed no participants.
+ * First live moderation (2026-11-18): the handshake listed no participants.
  * The roster adapter looked the conversation up without a bot, i.e. as the
- * instance's DEFAULT bot, and that bot is not in the facilitator's chat. With
+ * instance's DEFAULT bot, and that bot is not in the moderator's chat. With
  * `asChannelKey` (channel-sdk 0.3.2) the roster is read as the asking agent's
  * own bot, or not at all.
  *
@@ -46,13 +46,13 @@ interface Room {
 }
 
 /** Who is where, as Teams knows it. */
-function teams(rooms: Record<string, Room>): { asked: { as: string; conversationId: string }[] } {
-  const asked: { as: string; conversationId: string }[] = [];
+function teams(rooms: Record<string, Room>): { asked: { as: string; chatId: string }[] } {
+  const asked: { as: string; chatId: string }[] = [];
   (TeamsInfo as unknown as { getPagedMembers: unknown }).getPagedMembers = async (context: TurnContext) => {
-    const conversationId = context.activity.conversation?.id ?? '';
+    const chatId = context.activity.conversation?.id ?? '';
     const as = context.activity.recipient?.id ?? '';
-    asked.push({ as, conversationId });
-    const room = rooms[conversationId];
+    asked.push({ as, chatId });
+    const room = rooms[chatId];
     if (!room || !room.bots.some((bot) => bot.key === as)) {
       throw Object.assign(new Error('The bot is not part of the conversation roster.'), { statusCode: 403 });
     }
@@ -69,7 +69,7 @@ function teams(rooms: Record<string, Room>): { asked: { as: string; conversation
 function harness(defaultBot: SimBot = JONAS): {
   refs: TeamsConversationReferenceCache;
   adapter: ReturnType<typeof createTeamsRosterAdapter>;
-  seen(bot: SimBot, conversationId: string, conversationType?: 'groupChat' | 'channel'): void;
+  seen(bot: SimBot, chatId: string, conversationType?: 'groupChat' | 'channel'): void;
 } {
   const refs = new TeamsConversationReferenceCache();
   refs.setDefaultBotAppId(defaultBot.appId);
@@ -78,15 +78,15 @@ function harness(defaultBot: SimBot = JONAS): {
   return {
     refs,
     adapter,
-    seen: (bot, conversationId, conversationType = 'groupChat') =>
-      refs.capture({ activity: messageActivity({ bot, from: ANNA, text: 'hi', conversationId, conversationType }) } as unknown as TurnContext),
+    seen: (bot, chatId, conversationType = 'groupChat') =>
+      refs.capture({ activity: messageActivity({ bot, from: ANNA, text: 'hi', chatId, conversationType }) } as unknown as TurnContext),
   };
 }
 
 const names = (roster: { participants: readonly { userRef: { displayName?: string } }[] } | undefined): (string | undefined)[] =>
   (roster?.participants ?? []).map((participant) => participant.userRef.displayName);
 
-describe('#2043 roster asked as the facilitator\'s own bot', () => {
+describe('#2043 roster asked as the moderator\'s own bot', () => {
   const lines: string[] = [];
   const originalError = console.error;
 
@@ -103,7 +103,7 @@ describe('#2043 roster asked as the facilitator\'s own bot', () => {
   });
 
   it('reads the members as that bot in a chat the default bot is not in', async () => {
-    // Mira is the facilitator's bot; Jonas is the instance's default bot and
+    // Mira is the moderator's bot; Jonas is the instance's default bot and
     // is not in this chat.
     const net = teams({ [GROUP_CHAT_ID]: { bots: [MIRA], people: [ANNA, BERT] } });
     const h = harness();
@@ -113,10 +113,10 @@ describe('#2043 roster asked as the facilitator\'s own bot', () => {
 
     assert.deepEqual(names(roster), [ANNA.name, BERT.name, MIRA.name]);
     assert.equal(roster?.partial, false);
-    assert.equal(roster?.conversationType, 'group');
+    assert.equal(roster?.chatType, 'group');
     assert.equal(roster?.self?.userRef.id, MIRA.key, 'self is the asking bot');
     assert.equal(roster?.self?.isBot, true);
-    assert.deepEqual(net.asked, [{ as: MIRA.key, conversationId: GROUP_CHAT_ID }]);
+    assert.deepEqual(net.asked, [{ as: MIRA.key, chatId: GROUP_CHAT_ID }]);
     assert.equal(roster?.status, 'complete');
     assert.ok(lines.some((line) => /\[teams-roster\] roster conv=.* as=28:[0-9a-f]{8}… status=complete count=3 readAt=/.test(line)), lines.join('\n'));
   });
@@ -155,7 +155,7 @@ describe('#2043 roster asked as the facilitator\'s own bot', () => {
     assert.deepEqual(names(asDefault), [], 'the default bot sees nobody');
     assert.equal(asDefault?.status, 'unknown', 'and says that this is not an answer');
     assert.equal(asDefault?.partial, true);
-    assert.match(asDefault?.statusDetail ?? '', /^HTTP 403: Teams did not return the member list of this conversation\. \(code roster_read_failed\)$/);
+    assert.match(asDefault?.statusDetail ?? '', /^HTTP 403: Teams did not return the member list of this chat\. \(code roster_read_failed\)$/);
     assert.deepEqual(names(asMira), [ANNA.name, BERT.name, MIRA.name], 'the cached empty read of the other bot is not reused');
     assert.deepEqual(net.asked.map((call) => call.as), [JONAS.key, MIRA.key]);
     assert.ok(lines.some((line) => /as=default-bot status=unknown count=0 http=403 detail=.*\(code roster_read_failed\)/.test(line)), lines.join('\n'));
@@ -172,7 +172,7 @@ describe('#2043 roster asked as the facilitator\'s own bot', () => {
 
     assert.deepEqual(names(roster), [ANNA.name, JONAS.name]);
     assert.equal(roster?.self?.userRef.id, JONAS.key);
-    assert.deepEqual(net.asked, [{ as: JONAS.key, conversationId: OTHER_GROUP_CHAT_ID }]);
+    assert.deepEqual(net.asked, [{ as: JONAS.key, chatId: OTHER_GROUP_CHAT_ID }]);
     assert.equal(await h.adapter.getRoster(GROUP_CHAT_ID), undefined, 'no reference: unknown, as before');
   });
 
@@ -219,7 +219,7 @@ describe('#2043 roster asked as the facilitator\'s own bot', () => {
     const roster = await h.adapter.getRoster(thread, { asChannelKey: MIRA.key });
 
     assert.deepEqual(names(roster), [ANNA.name, BERT.name, MIRA.name]);
-    assert.deepEqual(net.asked, [{ as: MIRA.key, conversationId: CHANNEL_ID }], 'the bare channel id, not the thread id');
+    assert.deepEqual(net.asked, [{ as: MIRA.key, chatId: CHANNEL_ID }], 'the bare channel id, not the thread id');
   });
 
   it('refuses an id cut out of a session scope and says so in the log', async () => {

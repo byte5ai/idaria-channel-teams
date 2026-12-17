@@ -2,7 +2,7 @@
 //
 // WHY. A posted card is closed by the engine's `updateCard`. That call can
 // fail to arrive for reasons this channel never sees: the kernel refuses the
-// action before it reaches the channel (an operator's kill switch, a spent
+// action before it reaches the channel (an administrator's kill switch, a spent
 // budget), or the engine is gone. The engine does not retry a card update.
 // The card then stays in the chat with live inputs and its row stays `open`
 // (rollout pass 6, observation O2).
@@ -58,7 +58,7 @@ export function createOverdueCardSweep(deps: OverdueCardSweepDeps): () => Promis
     try {
       return await deps.cards.closeOverdue(async (posted, closed) => {
         if (!posted.messageId) throw new Error('the id of the posted message is not known');
-        const cached = await deps.refs.getOrLoad(posted.conversationId, posted.botAppId);
+        const cached = await deps.refs.getOrLoad(posted.chatId, posted.botAppId);
         const ownerAppId = cached?.ref.bot?.id ? parseTeamsBotKey(cached.ref.bot.id) : undefined;
         if (!cached || (ownerAppId && ownerAppId !== posted.botAppId)) {
           throw new Error(`bot '${posted.botAppId}' has no Teams conversation reference for that conversation`);

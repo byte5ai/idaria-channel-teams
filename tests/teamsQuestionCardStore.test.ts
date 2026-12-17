@@ -39,7 +39,7 @@ const CARD: QuestionCard = {
   questions: [{ id: 'q', label: 'Termin', kind: 'single_choice', options: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }] }],
 };
 
-const RECORD: StoredQuestionCard = { botAppId: BOT, card: CARD, conversationId: '19:chat@thread.v2', messageId: '1795027571374' };
+const RECORD: StoredQuestionCard = { botAppId: BOT, card: CARD, chatId: '19:chat@thread.v2', messageId: '1795027571374' };
 
 function fakePool(opts: { failOn?: RegExp; rows?: Record<string, unknown>[] } = {}) {
   const statements: { sql: string; params: unknown[] }[] = [];
@@ -109,12 +109,26 @@ describe('#2089 question card store', () => {
     const byCard = await store.loadByCard(BOT, 'c-1');
     const byMessage = await store.loadByMessage(BOT, '1795027571374');
 
-    assert.deepEqual(byCard, { botAppId: BOT.toLowerCase(), card: CARD, conversationId: '19:chat@thread.v2', messageId: '1795027571374' });
+    assert.deepEqual(byCard, { botAppId: BOT.toLowerCase(), card: CARD, chatId: '19:chat@thread.v2', messageId: '1795027571374' });
     assert.deepEqual(byMessage, byCard);
     const selects = db.statements.filter((s) => s.sql.startsWith('SELECT'));
     assert.match(selects[0]?.sql ?? '', /WHERE bot_app_id = \$1 AND card_id = \$2 AND expires_at > now\(\)/);
     assert.match(selects[1]?.sql ?? '', /WHERE bot_app_id = \$1 AND message_id = \$2 AND expires_at > now\(\)/);
     assert.deepEqual(selects.map((s) => s.params), [[BOT.toLowerCase(), 'c-1'], [BOT.toLowerCase(), '1795027571374']]);
+  });
+
+  it('a card stored before plugin-api 2.0.0 is read with the current name of the people picker; the row is not rewritten', async () => {
+    const question = { id: 'q-1', label: 'Wer übernimmt das?', kind: 'assignment', candidates: 'conversation_members' };
+    const legacy = { ...CARD, questions: [question] } as unknown as QuestionCard;
+    const row = { bot_app_id: BOT.toLowerCase(), card: legacy, conversation_id: '19:chat@thread.v2', message_id: '1795027571374', state: 'open', closed: null };
+    const db = fakePool({ rows: [row] });
+    const store = new PgTeamsQuestionCardStore(db.pool, undefined, () => NOW);
+
+    const read = await store.loadByCard(BOT, 'c-1');
+
+    assert.deepEqual(read?.card.questions, [{ ...question, candidates: 'chat_members' }]);
+    assert.equal((row.card as unknown as { questions: { candidates: string }[] }).questions[0]?.candidates, 'conversation_members');
+    assert.equal(db.statements.some((s) => /^\s*(UPDATE|INSERT)/.test(s.sql) && !/CREATE/.test(s.sql)), false);
   });
 
   it('lists the cards that are still open past their closing time, oldest first, in one plain statement (0.40.2)', async () => {
@@ -124,7 +138,7 @@ describe('#2089 question card store', () => {
 
     const overdue = await store.listOverdueOpen(new Date('2026-11-20T16:05:00.000Z'), 50);
 
-    assert.deepEqual(overdue, [{ botAppId: BOT.toLowerCase(), card: CARD, conversationId: '19:chat@thread.v2', messageId: '1795027571374' }]);
+    assert.deepEqual(overdue, [{ botAppId: BOT.toLowerCase(), card: CARD, chatId: '19:chat@thread.v2', messageId: '1795027571374' }]);
     const select = db.statements.find((s) => s.sql.startsWith('SELECT'));
     assert.match(select?.sql ?? '', /WHERE state = 'open' AND closes_at <= \$1 AND expires_at > now\(\) ORDER BY closes_at LIMIT \$2/);
     assert.deepEqual(select?.params, ['2026-11-20T16:05:00.000Z', 50]);

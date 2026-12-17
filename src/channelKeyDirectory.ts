@@ -13,14 +13,14 @@ const PLUGIN_ID = '@idaria/channel-teams';
 const MEMBER_CAP = 8;
 
 /**
- * Build the directory contribution for the operator `/operator/channels`
- * dashboard. Composes:
+ * Build the directory contribution for the channels page of idaria
+ * Admin. Composes:
  *
  *   1. A bot-level catch-all entry  — `key='28:<app_id>'`. Routes every
  *      Teams turn whose conversation has no specific binding. This is
  *      the default "all of Teams → Agent X" lever.
  *   2. One entry per observed conversation — `key='<conversation.id>'`.
- *      Lets the operator bind individual Teams channels / DMs / group
+ *      Lets the administrator bind individual Teams channels / DMs / group
  *      chats to different Agents. Discovery is lazy: a conversation
  *      appears here as soon as the bot has been messaged in it once
  *      (after restart this list is empty until the first message lands).
@@ -28,18 +28,18 @@ const MEMBER_CAP = 8;
  * The runtime resolver in `TeamsBot.resolveChatAgentForTurn` tries the
  * conversation-id binding first, then the bot-level binding, then the
  * platform fallback. The keys we emit here are exactly the keys the
- * resolver looks up — what the operator picks IS what routes at
+ * resolver looks up — what the administrator picks IS what routes at
  * runtime.
  */
 export function buildTeamsChannelKeyDirectory(opts: {
   readonly microsoftAppId: string;
   readonly microsoftTenantId: string;
-  /** Optional operator-set label override for the bot-level entry,
+  /** Optional administrator-set label override for the bot-level entry,
    *  e.g. "Production · Marketing". Falls back to a generated label. */
   readonly displayLabel?: string;
   /** Observer that records every inbound conversation. Asked at
    *  `listKeys()` time for the live set — the kernel calls listKeys()
-   *  once per `/operator/channels` page render. */
+   *  once per render of the channels page. */
   readonly conversationObserver: TeamsConversationObserver;
   /** Optional Graph resolver. When present, `listKeys()` merges its
    *  cached names/members (group-chat topic, member display names,
@@ -68,7 +68,7 @@ export function buildTeamsChannelKeyDirectory(opts: {
     async listKeys(): Promise<readonly ChannelKeyEntry[]> {
       const resolver = opts.graphResolver;
       resolver?.primeOrg();
-      // Operator-set label wins; otherwise prefer the Graph org name over
+      // Administrator-set label wins; otherwise prefer the Graph org name over
       // the raw app-id fragment for the catch-all row.
       const orgName = resolver?.getOrgName();
       const catchAllLabel =
@@ -83,7 +83,7 @@ export function buildTeamsChannelKeyDirectory(opts: {
       ];
       for (const conv of opts.conversationObserver.list()) {
         resolver?.prime(conv);
-        const resolved = resolver?.get(conv.conversationId);
+        const resolved = resolver?.get(conv.chatId);
         // Member precedence: Graph (topic-aware, uncached-fresh) wins,
         // then the Bot-Framework roster captured by the observer — the
         // only source for `@thread.skype` group chats, which Graph
@@ -92,7 +92,7 @@ export function buildTeamsChannelKeyDirectory(opts: {
           resolved?.members ?? conv.members?.slice(0, MEMBER_CAP);
         const memberCount = resolved?.memberCount ?? conv.memberCount;
         entries.push({
-          key: conv.conversationId,
+          key: conv.chatId,
           label: resolved?.label ?? conv.label,
           hint:
             conv.conversationType === 'channel'

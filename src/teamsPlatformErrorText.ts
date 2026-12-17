@@ -9,11 +9,11 @@
  *  - **A stable code.** Lower snake case, one per failure class, never built
  *    from platform text. Where the contract has a `code` field, that field
  *    keeps its contract value; the code of this module rides in the sentence,
- *    so the operator finds the log line from what they see.
+ *    so the administrator finds the log line from what they see.
  *  - **A fixed sentence** written here, in English. It may carry the HTTP
  *    status. It never carries the platform's error text, a response body, a
  *    URL, a token or a platform id: the kernel hands these strings to models
- *    and into the operator UI.
+ *    and into the administrator UI.
  *  - **The original goes to the server log** with the same code
  *    ({@link logPlatformError}), from an allow-list of fields.
  *
@@ -32,9 +32,9 @@ export const PLATFORM_ERROR_TEXT = Object.freeze({
   /** The Bot Connector refused a reaction. */
   reaction_failed: 'Teams did not accept the reaction.',
   /** The member list of a conversation could not be read. */
-  roster_read_failed: 'Teams did not return the member list of this conversation.',
+  roster_read_failed: 'Teams did not return the member list of this chat.',
   /** No proactive turn could be opened to read the member list. */
-  roster_turn_failed: 'No turn could be opened in this conversation as this bot, so the member list was not read.',
+  roster_turn_failed: 'No turn could be opened in this chat as this bot, so the member list was not read.',
   /** A Microsoft Graph call failed. */
   graph_request_failed: 'Microsoft Graph did not complete the request.',
   /** Reading the Entra directory through Graph failed. */

@@ -1,5 +1,5 @@
 // The kernel's plugin zip ingest, mirrored (byte5ai/idaria
-// `middleware/src/plugins/zipExtractor.ts`, default plugin-package limits).
+// `kernel/src/plugins/zipExtractor.ts`, default plugin-package limits).
 //
 // 0.36.0 shipped `appPackage/TEMPLATE_REVISION`, a file without an extension,
 // and every kernel refused the package with `422 zip.forbidden_extension`.

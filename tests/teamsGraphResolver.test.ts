@@ -87,7 +87,7 @@ describe('TeamsGraphResolver', () => {
     });
 
     resolver.prime({
-      conversationId: '19:abc@thread.v2',
+      chatId: '19:abc@thread.v2',
       conversationType: 'groupChat',
     });
     await settled();
@@ -100,7 +100,7 @@ describe('TeamsGraphResolver', () => {
 
     // Second conversation: token endpoint must NOT be hit again.
     resolver.prime({
-      conversationId: '19:def@thread.v2',
+      chatId: '19:def@thread.v2',
       conversationType: 'groupChat',
     });
     await settled();
@@ -124,7 +124,7 @@ describe('TeamsGraphResolver', () => {
     });
 
     resolver.prime({
-      conversationId: '19:abc@thread.v2',
+      chatId: '19:abc@thread.v2',
       conversationType: 'groupChat',
     });
     await settled();
@@ -133,7 +133,7 @@ describe('TeamsGraphResolver', () => {
     const graphCallsAfterFirst = calls.length;
     // Within the TTL a re-prime must not refetch (negative cache).
     resolver.prime({
-      conversationId: '19:abc@thread.v2',
+      chatId: '19:abc@thread.v2',
       conversationType: 'groupChat',
     });
     await settled();
@@ -156,7 +156,7 @@ describe('TeamsGraphResolver', () => {
     });
 
     resolver.prime({
-      conversationId: '19:abc@thread.v2',
+      chatId: '19:abc@thread.v2',
       conversationType: 'groupChat',
     });
     await settled();
@@ -164,7 +164,7 @@ describe('TeamsGraphResolver', () => {
 
     clock += 11 * 60 * 1000; // beyond the 10-min TTL
     resolver.prime({
-      conversationId: '19:abc@thread.v2',
+      chatId: '19:abc@thread.v2',
       conversationType: 'groupChat',
     });
     await settled();
@@ -185,7 +185,7 @@ describe('TeamsGraphResolver', () => {
     });
 
     resolver.prime({
-      conversationId: '19:chan@thread.tacv2',
+      chatId: '19:chan@thread.tacv2',
       conversationType: 'channel',
       teamAadGroupId: 'aad-group-1',
     });
@@ -203,7 +203,7 @@ describe('TeamsGraphResolver', () => {
       routes: [TOKEN_ROUTE],
     });
     resolver.prime({
-      conversationId: '19:9cdb0cd5c91049ad99667e30b0795de6@thread.skype',
+      chatId: '19:9cdb0cd5c91049ad99667e30b0795de6@thread.skype',
       conversationType: 'groupChat',
     });
     await settled();
@@ -225,7 +225,7 @@ describe('TeamsGraphResolver', () => {
       ],
     });
     resolver.prime({
-      conversationId: '19:abc123@thread.v2',
+      chatId: '19:abc123@thread.v2',
       conversationType: 'groupChat',
     });
     await settled();
@@ -255,7 +255,7 @@ describe('TeamsConversationObserver Graph fields', () => {
   it('captures teamAadGroupId, peer name for DMs, and fires onObserved', () => {
     const observedIds: string[] = [];
     const observer = new TeamsConversationObserver((conv) =>
-      observedIds.push(conv.conversationId),
+      observedIds.push(conv.chatId),
     );
 
     observer.observe(
@@ -275,9 +275,9 @@ describe('TeamsConversationObserver Graph fields', () => {
     );
 
     const list = observer.list();
-    const chan = list.find((c) => c.conversationId === '19:chan@thread.tacv2');
+    const chan = list.find((c) => c.chatId === '19:chan@thread.tacv2');
     assert.equal(chan?.teamAadGroupId, 'aad-1');
-    const dm = list.find((c) => c.conversationId === 'a:dm1');
+    const dm = list.find((c) => c.chatId === 'a:dm1');
     assert.equal(dm?.peerName, 'Alice Adams');
     assert.equal(dm?.label, 'Teams · DM · Alice Adams');
     assert.deepEqual(observedIds, ['19:chan@thread.tacv2', 'a:dm1']);
@@ -301,13 +301,13 @@ describe('TeamsConversationObserver Graph fields', () => {
     observer.observe(groupTurn);
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    let conv = observer.list().find((c) => c.conversationId === '19:9cdb@thread.skype');
+    let conv = observer.list().find((c) => c.chatId === '19:9cdb@thread.skype');
     assert.deepEqual(conv?.members, ['Alice Adams', 'Bob Brown']);
     assert.equal(conv?.memberCount, 2);
 
     // Re-observe must not drop the roster while the refresh is in flight.
     observer.observe(groupTurn);
-    conv = observer.list().find((c) => c.conversationId === '19:9cdb@thread.skype');
+    conv = observer.list().find((c) => c.chatId === '19:9cdb@thread.skype');
     assert.deepEqual(conv?.members, ['Alice Adams', 'Bob Brown']);
 
     // Personal chats never trigger a roster fetch.
@@ -337,7 +337,7 @@ describe('TeamsConversationObserver Graph fields', () => {
     );
     const conv = observer
       .list()
-      .find((c) => c.conversationId === '19:9cdb@thread.skype');
+      .find((c) => c.chatId === '19:9cdb@thread.skype');
     assert.equal(conv?.label, 'Teams · Projekt Phoenix');
   });
 
@@ -359,7 +359,7 @@ describe('TeamsConversationObserver Graph fields', () => {
 
     let conv = observer
       .list()
-      .find((c) => c.conversationId === '19:9cdb@thread.skype');
+      .find((c) => c.chatId === '19:9cdb@thread.skype');
     assert.equal(
       conv?.label,
       'Teams · Group chat: Teresita, Christian, Christian +1',
@@ -370,7 +370,7 @@ describe('TeamsConversationObserver Graph fields', () => {
     observer.observe(groupTurn);
     conv = observer
       .list()
-      .find((c) => c.conversationId === '19:9cdb@thread.skype');
+      .find((c) => c.chatId === '19:9cdb@thread.skype');
     assert.equal(
       conv?.label,
       'Teams · Group chat: Teresita, Christian, Christian +1',
@@ -394,7 +394,7 @@ describe('TeamsConversationObserver Graph fields', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     const conv = observer
       .list()
-      .find((c) => c.conversationId === '19:9cdb@thread.skype');
+      .find((c) => c.chatId === '19:9cdb@thread.skype');
     assert.equal(conv?.label, 'Teams · Projekt Phoenix');
     assert.deepEqual(conv?.members, ['Alice']);
   });
@@ -417,14 +417,14 @@ describe('buildTeamsChannelKeyDirectory Graph merge', () => {
   }
 
   function observerWith(
-    convs: Array<{ conversationId: string; conversationType?: string }>,
+    convs: Array<{ chatId: string; conversationType?: string }>,
   ): TeamsConversationObserver {
     const observer = new TeamsConversationObserver();
     for (const c of convs) {
       observer.observe({
         activity: {
           conversation: {
-            id: c.conversationId,
+            id: c.chatId,
             ...(c.conversationType
               ? { conversationType: c.conversationType }
               : {}),
@@ -440,7 +440,7 @@ describe('buildTeamsChannelKeyDirectory Graph merge', () => {
       microsoftAppId: '737c6ddd-6d4e-4599-8dc3-260281ea906e',
       microsoftTenantId: 'tenant-1',
       conversationObserver: observerWith([
-        { conversationId: '19:abc@thread.v2', conversationType: 'groupChat' },
+        { chatId: '19:abc@thread.v2', conversationType: 'groupChat' },
       ]),
       graphResolver: fakeResolver({
         orgName: 'byte5',
@@ -524,7 +524,7 @@ describe('buildTeamsChannelKeyDirectory Graph merge', () => {
       microsoftTenantId: 'tenant-1',
       displayLabel: 'Production · Marketing',
       conversationObserver: observerWith([
-        { conversationId: '19:abc@thread.v2', conversationType: 'groupChat' },
+        { chatId: '19:abc@thread.v2', conversationType: 'groupChat' },
       ]),
       graphResolver: fakeResolver({ orgName: 'byte5' }),
     });

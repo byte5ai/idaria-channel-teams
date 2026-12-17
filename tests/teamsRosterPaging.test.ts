@@ -102,7 +102,7 @@ describe('ADR 0389: a roster is complete only when read to its end', () => {
 
     assert.equal(roster?.status, 'partial');
     assert.equal(roster?.participants.length, 200);
-    assert.equal(roster?.statusDetail, 'HTTP 429: Teams did not return the member list of this conversation. (code roster_read_failed)');
+    assert.equal(roster?.statusDetail, 'HTTP 429: Teams did not return the member list of this chat. (code roster_read_failed)');
   });
 
   it('a page without a member array: partial, not the end of the list', async () => {

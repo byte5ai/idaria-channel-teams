@@ -1,4 +1,4 @@
-// What this plugin hands to the kernel for native facilitators (#2043), in
+// What this plugin hands to the kernel for native moderators (#2043), in
 // one place so it can be tested on the very objects that get registered.
 //
 // The kernel does not take a provider's word for granted:
@@ -12,7 +12,7 @@ import type { CoreApi } from '@idaria/channel-sdk';
 
 import type { TeamsOpenDirectConversation, TeamsProactiveSend } from './messagesRouter.js';
 import {
-  createTeamsConversationSendAdapter,
+  createTeamsChatSendAdapter,
   createTeamsTargetedSendAdapter,
   type TeamsConversationReferenceCache,
 } from './teamsGroupPrimitives.js';
@@ -38,7 +38,7 @@ export interface TeamsSendProviderDeps {
   botLabel(botAppId: string): string | undefined;
   /** #2089 — the question cards registry the bot answers clicks from. */
   cards?: TeamsQuestionCards;
-  /** D24 — the platform AI label was confirmed in a Teams client (operator
+  /** D24 — the platform AI label was confirmed in a Teams client (administrator
    *  switch `teams_native_ai_label`). Only then do the providers declare
    *  `supports.aiLabel`. */
   nativeAiLabel?: boolean;
@@ -50,12 +50,12 @@ export interface TeamsSendProviderDeps {
  * DMs, the roster for mentions), so what they declare is what they do.
  */
 export function registerTeamsSendProviders(
-  core: Pick<CoreApi, 'registerTargetedSendProvider' | 'registerConversationSendProvider'>,
+  core: Pick<CoreApi, 'registerTargetedSendProvider' | 'registerChatSendProvider'>,
   channelId: string,
   deps: TeamsSendProviderDeps,
 ): {
   targeted: ReturnType<typeof createTeamsTargetedSendAdapter>;
-  conversation: ReturnType<typeof createTeamsConversationSendAdapter>;
+  conversation: ReturnType<typeof createTeamsChatSendAdapter>;
 } {
   const targeted = createTeamsTargetedSendAdapter({
     sendProactive: deps.sendProactive,
@@ -68,7 +68,7 @@ export function registerTeamsSendProviders(
     },
     nativeAiLabel: deps.nativeAiLabel === true,
   });
-  const conversation = createTeamsConversationSendAdapter({
+  const conversation = createTeamsChatSendAdapter({
     refs: deps.refs,
     sendProactive: deps.sendProactive,
     roster: deps.roster,
@@ -76,6 +76,6 @@ export function registerTeamsSendProviders(
     nativeAiLabel: deps.nativeAiLabel === true,
   });
   core.registerTargetedSendProvider?.(channelId, targeted);
-  core.registerConversationSendProvider?.(channelId, conversation);
+  core.registerChatSendProvider?.(channelId, conversation);
   return { targeted, conversation };
 }

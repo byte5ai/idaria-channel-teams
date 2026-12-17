@@ -9,7 +9,7 @@ import { ANNA, GROUP_CHAT_ID, JONAS, MEETING_CHAT_ID, messageActivity, MIRA } fr
 
 // byte5ai/idaria#2043 §6.1, issue #44 — the capability snapshot.
 
-function sourceWith(seen: { conversationId: string; personal?: boolean }[]): ReturnType<typeof createTeamsMeetingSource> {
+function sourceWith(seen: { chatId: string; personal?: boolean }[]): ReturnType<typeof createTeamsMeetingSource> {
   const refs = new TeamsConversationReferenceCache();
   for (const entry of seen) {
     refs.capture({
@@ -17,7 +17,7 @@ function sourceWith(seen: { conversationId: string; personal?: boolean }[]): Ret
         bot: MIRA,
         from: ANNA,
         text: 'hi',
-        conversationId: entry.conversationId,
+        chatId: entry.chatId,
         ...(entry.personal ? { conversationType: 'personal' as const } : {}),
       }),
     } as unknown as TurnContext);
@@ -27,13 +27,13 @@ function sourceWith(seen: { conversationId: string; personal?: boolean }[]): Ret
 
 describe('#44 Teams meeting source', () => {
   it('declares the chat-and-cards baseline for a meeting chat, as a chat while no meeting is known to run', async () => {
-    const source = sourceWith([{ conversationId: MEETING_CHAT_ID }]);
+    const source = sourceWith([{ chatId: MEETING_CHAT_ID }]);
 
     const snapshot = await source.snapshot(MEETING_CHAT_ID, { asChannelKey: MIRA.key, sessionRef: 'meeting-42' });
 
     assert.deepEqual(snapshot, {
       channelType: 'teams',
-      conversationId: MEETING_CHAT_ID,
+      chatId: MEETING_CHAT_ID,
       sessionRef: 'meeting-42',
       // The chat of a meeting is a chat. `online` would say "a meeting is
       // running", and nothing here has seen one start.
@@ -45,7 +45,7 @@ describe('#44 Teams meeting source', () => {
   });
 
   it('claims nothing the plugin does not implement', async () => {
-    const snapshot = await sourceWith([{ conversationId: MEETING_CHAT_ID }]).snapshot(MEETING_CHAT_ID, {
+    const snapshot = await sourceWith([{ chatId: MEETING_CHAT_ID }]).snapshot(MEETING_CHAT_ID, {
       asChannelKey: MIRA.key,
     });
     assert.ok(snapshot);
@@ -59,7 +59,7 @@ describe('#44 Teams meeting source', () => {
   });
 
   it('reports a group chat as chat and a 1:1 without group outputs', async () => {
-    const source = sourceWith([{ conversationId: GROUP_CHAT_ID }, { conversationId: 'a:1personal', personal: true }]);
+    const source = sourceWith([{ chatId: GROUP_CHAT_ID }, { chatId: 'a:1personal', personal: true }]);
 
     const group = await source.snapshot(GROUP_CHAT_ID, { asChannelKey: MIRA.key });
     const direct = await source.snapshot('a:1personal', { asChannelKey: MIRA.key });
@@ -70,7 +70,7 @@ describe('#44 Teams meeting source', () => {
   });
 
   it('knows nothing about a chat the asked bot is not in', async () => {
-    const source = sourceWith([{ conversationId: MEETING_CHAT_ID }]);
+    const source = sourceWith([{ chatId: MEETING_CHAT_ID }]);
 
     assert.equal(await source.snapshot(GROUP_CHAT_ID, { asChannelKey: MIRA.key }), undefined);
     assert.equal(await source.snapshot(MEETING_CHAT_ID, { asChannelKey: JONAS.key }), undefined);

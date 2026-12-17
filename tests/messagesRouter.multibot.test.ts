@@ -67,7 +67,7 @@ describe('createTeamsRouter — per-bot adapter/credential isolation (#860 W0a)'
     assert.equal(b.credentialsFactory.tenantId, 'tenant-b');
   });
 
-  it('resolves runtimes by appId case-insensitively (operator-pasted GUID casing)', () => {
+  it('resolves runtimes by appId case-insensitively (administrator-pasted GUID casing)', () => {
     const artifacts = createTeamsRouter(multiBotDeps());
     assert.equal(artifacts.getBotRuntimeByAppId(BOT_B.appId.toUpperCase())?.identity?.botSlug, 'accounting');
     assert.equal(artifacts.getBotRuntimeByAppId('99999999-0000-4000-8000-000000000000'), undefined);

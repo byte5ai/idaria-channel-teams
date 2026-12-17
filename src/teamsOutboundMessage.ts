@@ -4,7 +4,7 @@
 
 import type { Activity } from 'botbuilder';
 
-import type { FacilitatorDeliveryOutcome, TargetedMention, TargetedPoll } from './kernel-types.js';
+import type { ModeratorDeliveryOutcome, TargetedMention, TargetedPoll } from './kernel-types.js';
 import { aiLabelEntity } from './teamsCard.js';
 import type { MentionEntity } from './teamsMentions.js';
 import { platformErrorText } from './teamsPlatformErrorText.js';
@@ -156,12 +156,12 @@ export function readPollRequest(
  * channel's marking; no disclosure sentence is added to the text.
  */
 /**
- * The two builders below build EVERY activity of `sendToConversation` and
+ * The two builders below build EVERY activity of `sendToChat` and
  * `sendToUser` and attach the AI label entity to each.
  *
  * Attaching the entity is not the same as Teams SHOWING a label. Whether a
  * provider DECLARES `supports.aiLabel` (and the kernel then leaves the
- * disclosure sentence out) is decided by the operator switch
+ * disclosure sentence out) is decided by the administrator switch
  * `teams_native_ai_label`, off until the label was seen in a Teams client;
  * see `teamsAiMarkingMode.ts`.
  */
@@ -211,7 +211,7 @@ function errorHaystack(err: unknown): string {
 export function classifyDirectSendError(
   err: unknown,
   botLabel: string,
-): Extract<FacilitatorDeliveryOutcome, { outcome: 'unreachable' }> {
+): Extract<ModeratorDeliveryOutcome, { outcome: 'unreachable' }> {
   const status = connectorStatus(err);
   // The platform's text decides the class here and goes nowhere else: the
   // messages below are this plugin's own (ADR 0406, #104); the caller logs

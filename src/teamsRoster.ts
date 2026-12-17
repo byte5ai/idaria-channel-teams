@@ -16,7 +16,7 @@ export type TeamsRosterStatus = 'complete' | 'partial' | 'unknown';
  *             back empty; `participants` is empty and is NOT an answer
  *
  * An unreadable roster is never an empty list presented as the roster: the
- * first live facilitation listed no participants for exactly that reason.
+ * first live moderation listed no participants for exactly that reason.
  */
 export interface TeamsRosterRead {
   status: TeamsRosterStatus;
@@ -28,7 +28,7 @@ export interface TeamsRosterRead {
   fromCache: boolean;
   /** HTTP status of the failed call, for `partial` / `unknown`. */
   httpStatus?: number;
-  /** Operator-readable reason, for `partial` / `unknown`. */
+  /** Administrator-readable reason, for `partial` / `unknown`. */
   detail?: string;
 }
 
@@ -200,7 +200,7 @@ export class TeamsRosterProvider {
         status: 'unknown',
         participants: [],
         readAt,
-        detail: 'the platform answered with no members; every conversation has at least one',
+        detail: 'the platform answered with no members; every chat has at least one',
       };
     } else {
       entry = { status: 'complete', participants: members, readAt };
@@ -215,8 +215,8 @@ export class TeamsRosterProvider {
     return { ...entry, fromCache: false };
   }
 
-  private static key(botId: string, conversationId: string): string {
-    return `${botId}|${conversationId}`;
+  private static key(botId: string, chatId: string): string {
+    return `${botId}|${chatId}`;
   }
 
   /**
@@ -224,9 +224,9 @@ export class TeamsRosterProvider {
    * `membersRemoved` events so a stale roster doesn't persist across changes.
    * Optional; TTL bounds staleness either way.
    */
-  invalidate(conversationId: string): void {
+  invalidate(chatId: string): void {
     // Every bot's view of the conversation: a membership change concerns all.
-    const suffix = `|${conversationId}`;
+    const suffix = `|${chatId}`;
     for (const key of [...this.cache.keys()]) {
       if (key.endsWith(suffix)) this.cache.delete(key);
     }

@@ -8,8 +8,8 @@ import type { AgentSpeaker, ChatAgent, SystemNotice } from './kernel-types.js';
  *   - `activity.recipient.id` (`28:<appId>`) — WHICH BOT was addressed.
  *   - `activity.conversation.id` — WHERE it was said.
  *
- * For a deployment with one bot the conversation is the interesting key: the
- * operator binds each channel to a different agent and the bot key is a
+ * For an instance with one bot the conversation is the interesting key: the
+ * administrator binds each channel to a different agent and the bot key is a
  * catch-all. Provisioning inverts that. Once several agents each have their
  * OWN Entra app, Azure bot and app package, they all sit in the same group
  * chat — so the conversation identifies a room full of bots and cannot say
@@ -60,7 +60,7 @@ export interface PickedTurnDecision extends TurnAgentDecision {
 
 export interface PickTurnDecisionInput {
   /** `activity.conversation.id` — the chat the message arrived in. */
-  readonly conversationId?: string;
+  readonly chatId?: string;
   /** `activity.recipient.id`, normalized: `28:<appId>` lowercased. */
   readonly botKey?: string;
   /** Ask the platform about one key. Called at most once per distinct key. */
@@ -80,7 +80,7 @@ export interface PickTurnDecisionInput {
  * Returns `undefined` only when there is no key to ask about.
  */
 export function pickTurnDecision(input: PickTurnDecisionInput): PickedTurnDecision | undefined {
-  const { conversationId, botKey, resolve } = input;
+  const { chatId, botKey, resolve } = input;
 
   // The bot key is probed FIRST because only it can be exclusive — but a
   // non-exclusive hit here is still ranked below the conversation, so
@@ -89,7 +89,7 @@ export function pickTurnDecision(input: PickTurnDecisionInput): PickedTurnDecisi
   if (bot?.exclusive === true) return { ...bot, ...(bot.chatAgent ? { selectionAgent: bot.chatAgent } : {}) };
 
   const conversation =
-    conversationId && conversationId !== botKey ? resolve(conversationId) : undefined;
+    chatId && chatId !== botKey ? resolve(chatId) : undefined;
   const selectionAgent = conversation?.chatAgent ?? bot?.chatAgent;
   const withSelection = (decision: TurnAgentDecision): PickedTurnDecision => ({
     ...decision,

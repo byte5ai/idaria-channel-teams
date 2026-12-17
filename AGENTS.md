@@ -35,7 +35,7 @@ Rules for agents working in this repository.
   (`turnState[adapter.ConnectorClientKey].credentials.signRequest`), after
   checking those credentials belong to the requested app id. Path ids are
   URL-encoded as botbuilder's connector client does.
-- Addressing: `conversationId` and `messageId` exactly as the plugin's
+- Addressing: `chatId` and `messageId` exactly as the plugin's
   inbound message event stated them (`activity.conversation.id`,
   `inboundMessageId(activity)`), so a channel-thread message is addressed
   under its thread id.

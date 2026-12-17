@@ -4,7 +4,7 @@ import { strict as assert } from 'node:assert';
 import type { TurnContext } from 'botbuilder';
 
 import {
-  createTeamsConversationSendAdapter,
+  createTeamsChatSendAdapter,
   TEAMS_REACTION_TYPES,
   TeamsConversationReferenceCache,
   type TeamsReactionFetch,
@@ -25,7 +25,7 @@ import {
 /**
  * spec 2043 §5.14, idaria #2061 — the bot's own reaction on a message.
  *
- * Teams: `PUT {serviceUrl}/v3/conversations/{conversationId}/activities/
+ * Teams: `PUT {serviceUrl}/v3/conversations/{chatId}/activities/
  * {activityId}/reactions/{reactionType}` with the bot's own token
  * (learn.microsoft.com/microsoftteams/platform/agents-in-teams/agent-reactions;
  * microsoft/teams.ts ReactionClient.add). The thumbs-up is `like`.
@@ -61,7 +61,7 @@ function harness(answers?: Answer[]) {
   const connector = new SimulatedConnector();
   const http = fakeConnectorHttp(answers);
   const sleeps: number[] = [];
-  const provider = createTeamsConversationSendAdapter({
+  const provider = createTeamsChatSendAdapter({
     refs,
     sendProactive: connector.sendProactive,
     reactionFetch: http.fetch,
@@ -69,16 +69,16 @@ function harness(answers?: Answer[]) {
   });
   /** A person's message as the bot received it. Its activity id is the
    *  `messageId` of the plugin's message event (`inboundMessageId`). */
-  function inbound(bot: SimBot, conversationId = GROUP_CHAT_ID, conversationType = 'groupChat'): string {
-    const activity = messageActivity({ bot, from: ANNA, text: 'Mein Vorschlag', conversationId, conversationType });
+  function inbound(bot: SimBot, chatId = GROUP_CHAT_ID, conversationType = 'groupChat'): string {
+    const activity = messageActivity({ bot, from: ANNA, text: 'Mein Vorschlag', chatId, conversationType });
     refs.capture({ activity } as unknown as TurnContext);
     return String(activity.id);
   }
   return { refs, connector, http, sleeps, provider, inbound };
 }
 
-function reactionUrl(conversationId: string, messageId: string): string {
-  return `${SERVICE_URL}v3/conversations/${encodeURIComponent(conversationId)}/activities/${encodeURIComponent(messageId)}/reactions/like`;
+function reactionUrl(chatId: string, messageId: string): string {
+  return `${SERVICE_URL}v3/conversations/${encodeURIComponent(chatId)}/activities/${encodeURIComponent(messageId)}/reactions/like`;
 }
 
 describe('bot reactions: declaration', () => {
@@ -156,7 +156,7 @@ describe('bot reactions: identity', () => {
     const h = harness();
     const messageId = h.inbound(MIRA);
     // A transport that would continue the conversation as Jonas.
-    const provider = createTeamsConversationSendAdapter({
+    const provider = createTeamsChatSendAdapter({
       refs: h.refs,
       sendProactive: (reference, build) => h.connector.sendProactive(reference, build, { botAppId: JONAS.appId }),
       reactionFetch: h.http.fetch,
@@ -244,7 +244,7 @@ describe('bot reactions: platform errors are returned, never thrown', () => {
     const messageId = h.inbound(MIRA);
     const network = await h.provider.react(GROUP_CHAT_ID, messageId, 'acknowledge', { asChannelKey: MIRA.key });
 
-    const refused = createTeamsConversationSendAdapter({
+    const refused = createTeamsChatSendAdapter({
       refs: h.refs,
       sendProactive: async () => {
         throw new Error('[teams] proactive send refused — serviceUrl outside Bot Framework domains');

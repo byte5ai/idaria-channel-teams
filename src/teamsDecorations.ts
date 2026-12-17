@@ -23,14 +23,14 @@ export const TEAMS_DECORATION_IDS = Object.freeze({
   decisionCard: 'decision_card',
   consentCard: 'consent_card',
   routineList: 'routine_list',
-  facilitationPoll: 'facilitation_poll',
+  moderationPoll: 'moderation_poll',
   // idaria ADR-0404 — the collapsed details under a failed or incomplete turn.
   turnErrorDetails: 'turn_error_details',
 } as const);
 
 export type TeamsDecorationId = (typeof TEAMS_DECORATION_IDS)[keyof typeof TEAMS_DECORATION_IDS];
 
-/** Where refusals go: the operator log, once per refused decoration. */
+/** Where refusals go: the administrator log, once per refused decoration. */
 function reportRefusal(refusal: DecorationRefusal): void {
   console.warn(
     `[teams] decoration '${refusal.id}' refused by the channel SDK (${refusal.reason}); not rendered`,

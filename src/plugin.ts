@@ -13,7 +13,7 @@ import {
 } from '@idaria/plugin-api';
 import {
   CHANNEL_RESOLVER_SERVICE,
-  InMemoryConversationHistoryStore,
+  InMemoryChatHistoryStore,
   isNoReply,
   logNoReplyDrop,
   resolveChannelRoute,
@@ -32,7 +32,7 @@ import { attachmentKeyPrefixOf, registerChannelDirectory } from './kernelBoundSe
 import { buildTeamsChannelKeyDirectory } from './channelKeyDirectory.js';
 import { TeamsConversationObserver } from './teamsConversationObserver.js';
 import { TeamsGraphResolver } from './teamsGraphResolver.js';
-import { TeamsConversationMessages } from './teamsConversationMessages.js';
+import { TeamsChatMessages } from './teamsChatMessages.js';
 import { createTeamsReadinessProvider } from './teamsReadiness.js';
 import { readTeamsAppTemplateInfo } from './teamsAppTemplate.js';
 import { registerTeamsSendProviders, stampChannel } from './teamsKernelRegistration.js';
@@ -40,9 +40,9 @@ import { createTeamsMeetingSource } from './teamsMeetingSource.js';
 import { TeamsMeetingSessions, type TeamsSessionEvent } from './teamsMeetingSessions.js';
 import type { TurnAgentDecision } from './agentForTurn.js';
 import type {
-  ConversationMessageEvent,
+  ChatMessageEvent,
   DefaultChannelKeyCoreApi,
-  NativeFacilitatorCoreApi,
+  NativeModeratorCoreApi,
 } from './kernel-types.js';
 import { createTeamsDefaultChannelKeyProvider } from './teamsDefaultChannelKey.js';
 import { createTeamsDirectorySource } from './teamsDirectorySource.js';
@@ -116,7 +116,7 @@ const TEAMS_CATALOG_MOUNT_PATH = `${TEAMS_UI_MOUNT_PATH}/catalog`;
  * (tigrisStore, graphPool, graphTenantId,
  * embeddingClient, topicDetector, turnContext, microsoft365.graph,
  * chatAgent, routinesIntegration) or constructed in-package
- * (InMemoryConversationHistoryStore). This is the contract the
+ * (InMemoryChatHistoryStore). This is the contract the
  * plugin-store flow needs: the dynamic-channel-resolver imports
  * `dist/plugin.js` and calls `activate(ctx, core)` directly with no
  * knowledge of plugin-specific Deps shapes.
@@ -126,20 +126,20 @@ export async function activate(
   core: CoreApi,
 ): Promise<ChannelHandle> {
   // --- Bot identities: teams_bots[] with legacy scalar shim (#860 W0a) --
-  // Multi-bot deployments configure a `teams_bots` list (see manifest.yaml
+  // Multi-bot instances configure a `teams_bots` list (see manifest.yaml
   // and teamsBotsConfig.ts). Without one, the legacy scalar credentials
   // from the MS365 integration chain (`microsoft_app_id` /
   // `microsoft_tenant_id` / vault `microsoft_app_password`, app type from
   // the process-global MICROSOFT_APP_TYPE env knob) map onto teams_bots[0]
-  // — existing single-bot deployments keep working with zero changes.
+  // — existing single-bot instances keep working with zero changes.
   // `ctx.config.require` keeps the historical MissingConfigError when
   // neither surface is configured.
   const channelDirectoryDisplayLabel = ctx.config.get<string>(
     'teams_directory_label',
   );
   const configuredBots = parseTeamsBotsConfig(ctx.config.get('teams_bots'));
-  // The deployment's ORIGINAL bot, from the microsoft365 integration chain.
-  // With no `teams_bots[]` it IS the deployment, so the scalars are REQUIRED
+  // The instance's ORIGINAL bot, from the microsoft365 integration chain.
+  // With no `teams_bots[]` it IS the instance, so the scalars are REQUIRED
   // (unchanged MissingConfigError). Alongside `teams_bots[]` it is optional
   // and MERGED IN rather than discarded: dropping it is what orphaned the
   // bot already serving `/api/messages` the moment the first agent was
@@ -159,9 +159,9 @@ export async function activate(
   // carries the secret NAME (`appPasswordSecretRef`), never the value.
   //
   // The MERGED legacy bot is best-effort: it is inferred from integration
-  // config rather than named by the operator, so a deployment that has no
+  // config rather than named by the administrator, so an instance that has no
   // Teams bot password under that name must keep activating (it simply has
-  // no legacy bot). Every operator-listed bot stays strict — a missing
+  // no legacy bot). Every administrator-listed bot stays strict — a missing
   // secret there is a real misconfiguration and must still fail loudly.
   const resolvedBotCredentials: TeamsRouterBotCredentials[] = [];
   for (const identity of candidateBots) {
@@ -220,14 +220,14 @@ export async function activate(
 
   // --- Channels-directory contribution (A+B) ---------------------------
   // Register this Teams bot with the kernel's channel-directory registry
-  // so the operator dashboard at /operator/channels can show it as a
-  // pickable target instead of asking the operator to memorise the
+  // so the channels page of idaria Admin can show it as a
+  // pickable target instead of asking the administrator to memorise the
   // 28:<app-id> key. The registry is optional: a host that has not
   // landed the A+B platform change degrades to "no entry" gracefully.
   //
   // The observer is the SAME instance handed to TeamsBot below — the
   // bot records every inbound conversation into it, and the directory's
-  // `listKeys()` reads them at render time. That way the operator sees
+  // `listKeys()` reads them at render time. That way the administrator sees
   // every Teams channel the bot has been messaged in as a bindable
   // target, alongside the bot-level catch-all.
   // Graph resolver for human-readable directory rows: group-chat topics,
@@ -263,7 +263,7 @@ export async function activate(
   if (graphUnavailableReason) {
     core.log(
       'warn',
-      `[teams] Graph lookups run under bot ${teamsBotLogLabel(defaultBot)}, which usually holds no Graph permissions (directory sync and name lookups will answer 403), and facilitator readiness checks will answer graph_unavailable: ${graphUnavailableReason}`,
+      `[teams] Graph lookups run under bot ${teamsBotLogLabel(defaultBot)}, which usually holds no Graph permissions (directory sync and name lookups will answer 403), and moderator readiness checks will answer graph_unavailable: ${graphUnavailableReason}`,
     );
   }
   const graphResolver = graphResolverForBot(sharedGraphCredentials);
@@ -285,7 +285,7 @@ export async function activate(
     },
   );
   // Default bot's directory: catch-all row + observed conversations.
-  // Label precedence for its catch-all row: operator override, else (for
+  // Label precedence for its catch-all row: administrator override, else (for
   // list-configured bots) the bot's displayName, else the generated /
   // Graph-org label (legacy behaviour for the shimmed bot).
   const defaultBotDisplayLabel =
@@ -303,7 +303,7 @@ export async function activate(
     graphResolver,
   });
   // #860 W0a — one catch-all row PER BOT: every configured bot must be a
-  // bindable `/operator/channels` target under its own `28:<appId>` key,
+  // bindable target on the channels page of idaria Admin under its own `28:<appId>` key,
   // labelled with its displayName. The non-default bots contribute their
   // catch-all rows only (conversation discovery is observer-based and the
   // observer is default-bot-scoped until issue #18 lands).
@@ -341,13 +341,13 @@ export async function activate(
     } else {
       core.log(
         'warn',
-        "channel-key directory refused: the channel type 'teams' is held by another plugin — skipping /operator/channels contribution",
+        "channel-key directory refused: the channel type 'teams' is held by another plugin — skipping the channels-page contribution",
       );
     }
   } else {
     core.log(
       'info',
-      'channelDirectoryRegistry@1 not published — skipping /operator/channels contribution',
+      'channelDirectoryRegistry@1 not published — skipping the channels-page contribution',
     );
   }
 
@@ -360,7 +360,7 @@ export async function activate(
   const chatAgentBundle = ctx.services.get<ChatAgentBundle>('chatAgent');
   if (!chatAgentBundle) {
     throw new Error(
-      'chatAgent@^1 capability not resolved — manifest declares it as required but ServicesAccessor returned undefined. Check that the harness-orchestrator plugin published the capability before channel activation.',
+      'chatAgent@^1 capability not resolved — manifest declares it as required but ServicesAccessor returned undefined. Check that the agent runtime (@idaria/orchestrator) published the capability before channel activation.',
     );
   }
   const chatAgent = chatAgentBundle.agent;
@@ -369,7 +369,7 @@ export async function activate(
   const turnContext = ctx.services.get<TurnContextModule>('turnContext');
   if (!turnContext) {
     throw new Error(
-      'turnContext service not published — kernel must publish it before channel activation (see middleware/src/index.ts).',
+      'turnContext service not published — kernel must publish it before channel activation (see kernel/src/index.ts).',
     );
   }
   const embeddingClient = ctx.services.get<EmbeddingClient>('embeddingClient');
@@ -377,7 +377,7 @@ export async function activate(
   // The key space the kernel states for this plugin (ADR 0446), without its
   // trailing `/`; an older kernel states none and the configured prefix holds.
   const attachmentKeyPrefix = attachmentKeyPrefixOf(diagramStore?.keyPrefix, configuredKeyPrefix);
-  // idaria#838 — the pool needs the operator's `permissions.sql` grant (C7,
+  // idaria#838 — the pool needs the administrator's `permissions.sql` grant (C7,
   // ADR-0050). Without it the kernel refuses the pool with a
   // SqlPermissionError; the channel then runs without a database (cards,
   // meeting state and conversation references in memory) instead of failing
@@ -391,10 +391,10 @@ export async function activate(
   );
 
   // Per-channel in-memory history. Channel-prefixed scopes
-  // (`teams:<conversationId>`) are isolated by construction — but a
+  // (`teams:<chatId>`) are isolated by construction — but a
   // dedicated instance also keeps a Teams history wipe from clobbering
   // any other channel's state on the same process.
-  const conversationHistoryStore = new InMemoryConversationHistoryStore();
+  const chatHistoryStore = new InMemoryChatHistoryStore();
 
   if (topicDetector) {
     core.log('info', 'topic detector ready');
@@ -460,7 +460,7 @@ export async function activate(
   // kernel seams are feature-detected: on a pre-#330 kernel every optional
   // CoreApi method below is undefined and this plugin behaves exactly as
   // before.
-  // Observed conversations survive a restart: the operator's channel list
+  // Observed conversations survive a restart: the administrator's channel list
   // would otherwise be empty but for the catch-all rows after every deploy.
   if (graphPool) {
     conversationObserver.attachPersistence(
@@ -476,7 +476,7 @@ export async function activate(
   // instance's own bot when served).
   conversationRefs.setDefaultBotAppId(defaultBot.appId);
   // #330 field report — restart-proof proactive delivery: write the refs
-  // through to the kernel's `teams_conversation_refs` table when a pool is
+  // through to the kernel's `teams_chat_refs` table when a pool is
   // available. Pre-migration kernels degrade to cache-only (load fails soft).
   if (graphPool) {
     const refStore = new PgTeamsConversationRefStore(
@@ -490,7 +490,7 @@ export async function activate(
     // belong to the bot that ACTUALLY captured them — that is the legacy
     // scalar `microsoft_app_id` identity when one is configured (it was the
     // only bot that could have written pre-multi-bot rows), NOT whatever
-    // the operator happened to list first in teams_bots[]. Falls back to
+    // the administrator happened to list first in teams_bots[]. Falls back to
     // the default bot when no scalar identity exists. Best-effort by
     // contract (the store logs + swallows every failure mode); awaited so
     // the keying is settled before the first proactive read.
@@ -508,7 +508,7 @@ export async function activate(
     if (teamsBots.length > 1 && refStore.knownSchemaMode !== 'per-bot') {
       core.log(
         'warn',
-        `teams: ${String(teamsBots.length)} bots configured but the kernel's teams_conversation_refs table has no bot_app_id column (migration 0010 pending) — conversation references are NOT isolated per bot; proactive sends may cross bots until the kernel is upgraded`,
+        `teams: ${String(teamsBots.length)} bots configured but the kernel's teams_chat_refs table has no bot_app_id column (migration 0010 pending) — conversation references are NOT isolated per bot; proactive sends may cross bots until the kernel is upgraded`,
       );
     }
   }
@@ -519,30 +519,30 @@ export async function activate(
     );
   }
   // #2043 / #44 — set further down, once the meeting source exists.
-  let announceCapabilities: ((conversationId: string, asChannelKey: string) => void) | undefined;
+  let announceCapabilities: ((chatId: string, asChannelKey: string) => void) | undefined;
   const groupPrimitives = {
     captureConversationReference: (turnCtx: Parameters<TeamsConversationReferenceCache['capture']>[0]): void =>
       conversationRefs.capture(turnCtx),
-    emitMembershipEvent: (event: Parameters<NonNullable<CoreApi['emitConversationEvent']>>[0]): void => {
+    emitMembershipEvent: (event: Parameters<NonNullable<CoreApi['emitChatEvent']>>[0]): void => {
       // The catalog id is authoritative here — the bot cannot know it.
-      core.emitConversationEvent?.({ ...event, channelId: ctx.agentId });
+      core.emitChatEvent?.({ ...event, channelId: ctx.agentId });
       if (event.kind === 'bot_added') {
         const recipientId = (event.rawEvent as { recipient?: { id?: unknown } } | undefined)?.recipient?.id;
-        if (typeof recipientId === 'string') announceCapabilities?.(event.conversationId, recipientId);
+        if (typeof recipientId === 'string') announceCapabilities?.(event.chatId, recipientId);
       }
     },
   };
 
   // --- Routines wiring (only when the kernel published the integration)
   const captureRoutineTurn = routinesIntegration
-    ? (info: { tenant: string; userId: string; principalRef?: string; conversationRef: unknown }) =>
+    ? (info: { tenant: string; userId: string; principalRef?: string; chatRef: unknown }) =>
         routinesIntegration.captureRoutineTurn({
           tenant: info.tenant,
           userId: info.userId,
           // P2 identity-bridge: the user's email (when resolved) becomes the Conductor binding key.
           ...(info.principalRef ? { principalRef: info.principalRef } : {}),
           channel: 'teams',
-          conversationRef: info.conversationRef,
+          chatRef: info.chatRef,
         })
     : undefined;
 
@@ -590,9 +590,9 @@ export async function activate(
     : undefined;
 
   // --- Per-turn Agent resolution (Phase A) -----------------------------
-  // Late-resolved channelResolver@1: when the multi-orchestrator registry
+  // Late-resolved channelResolver@1: when the multi-agent registry
   // is active, each inbound turn is routed to the Agent that owns the key —
-  // either because the operator bound it in /operator/channels, or because
+  // either because the administrator bound it on the channels page of idaria Admin, or because
   // the bot IS that Agent (provisioned identity, reported as `exclusive`).
   // Without the resolver service the bot falls back to the legacy
   // chatAgent@1 (the `chatAgent` constant captured above).
@@ -607,7 +607,7 @@ export async function activate(
     ? (input: {
         channelType: 'teams';
         channelKey: string;
-        conversationId?: string;
+        chatId?: string;
         scopeId?: string;
         principal?: string;
         locale?: string;
@@ -616,7 +616,7 @@ export async function activate(
           ...(input.principal ? { principal: input.principal } : {}),
           // idaria ADR 0386 — where the turn happens: with an agent's own bot
           // the key is the bot, so the kernel learns the room only from here.
-          ...(input.conversationId && input.conversationId !== 'unknown' ? { conversationId: input.conversationId } : {}),
+          ...(input.chatId && input.chatId !== 'unknown' ? { chatId: input.chatId } : {}),
           ...(input.scopeId ? { scopeId: input.scopeId } : {}),
           ...(input.locale ? { locale: input.locale } : {}),
         });
@@ -654,7 +654,7 @@ export async function activate(
 
   const bot = new TeamsBot(
     chatAgent,
-    conversationHistoryStore,
+    chatHistoryStore,
     topicDetector,
     turnContext,
     teamsAttachmentStore,
@@ -711,38 +711,38 @@ export async function activate(
   });
 
   // Card-click early-ack (#330 field report): the bot needs the proactive
-  // sender to detach long orchestrator turns from Action.Submit HTTP turns.
+  // sender to detach long agent turns from Action.Submit HTTP turns.
   bot.attachProactiveSend(sendProactive);
 
-  // #2043 — authenticated inbound messages for native facilitators. Both
+  // #2043 — authenticated inbound messages for native moderators. Both
   // kernel members are needed: without the subscription lookup the adapter
   // cannot tell which bot moderates which conversation, and it then keeps the
   // mention gate for everybody.
-  const facilitatorCore: NativeFacilitatorCoreApi = core;
-  const emitConversationMessage = facilitatorCore.emitConversationMessage?.bind(facilitatorCore);
-  const reportConversationMessage = facilitatorCore.reportConversationMessage?.bind(facilitatorCore);
-  const isAllMessagesSubscribed = facilitatorCore.isAllMessagesSubscribed?.bind(facilitatorCore);
+  const moderatorCore: NativeModeratorCoreApi = core;
+  const emitChatMessage = moderatorCore.emitChatMessage?.bind(moderatorCore);
+  const reportChatMessage = moderatorCore.reportChatMessage?.bind(moderatorCore);
+  const isAllMessagesSubscribed = moderatorCore.isAllMessagesSubscribed?.bind(moderatorCore);
   // #2089 — all / addressed / none per bot and conversation (channel-sdk
   // 0.3.5). Without it the adapter knows `all` and `none` only, and a
   // process in follow-up gets nothing from Teams.
-  const conversationDelivery = facilitatorCore.conversationDelivery?.bind(facilitatorCore);
-  if (emitConversationMessage && isAllMessagesSubscribed) {
-    bot.attachConversationMessages(
-      new TeamsConversationMessages({
-        isAllMessagesSubscribed: (conversationId, channelKey) =>
-          isAllMessagesSubscribed('teams', conversationId, channelKey),
-        ...(conversationDelivery
+  const chatDelivery = moderatorCore.chatDelivery?.bind(moderatorCore);
+  if (emitChatMessage && isAllMessagesSubscribed) {
+    bot.attachChatMessages(
+      new TeamsChatMessages({
+        isAllMessagesSubscribed: (chatId, channelKey) =>
+          isAllMessagesSubscribed('teams', chatId, channelKey),
+        ...(chatDelivery
           ? {
-              conversationDelivery: (conversationId: string, channelKey: string) =>
-                conversationDelivery('teams', conversationId, channelKey),
+              chatDelivery: (chatId: string, channelKey: string) =>
+                chatDelivery('teams', chatId, channelKey),
             }
           : {}),
         // The catalog id is authoritative here — the bot cannot know it.
-        emit: (event) => emitConversationMessage(stampChannel(event, ctx.agentId)),
+        emit: (event) => emitChatMessage(stampChannel(event, ctx.agentId)),
         // #2086 — a message this adapter answers with a turn of its own: the
         // kernel says whether it consumed it as an answer to an open question.
-        ...(reportConversationMessage
-          ? { report: (event: ConversationMessageEvent) => reportConversationMessage(stampChannel(event, ctx.agentId)) }
+        ...(reportChatMessage
+          ? { report: (event: ChatMessageEvent) => reportChatMessage(stampChannel(event, ctx.agentId)) }
           : {}),
       }),
     );
@@ -834,10 +834,10 @@ export async function activate(
   // asked with the INSTANCE's registration (the Microsoft 365 integration's
   // app, `microsoft_app_id`): the per-agent bot registrations hold no Graph
   // application permissions. That is the pre-provisioning bot's credential
-  // set when it is served here; a deployment without it reports
+  // set when it is served here; an instance without it reports
   // `graph_unavailable` instead of asking under some agent's identity, with
-  // `graphUnavailableReason` (above) as the text an operator acts on: the
-  // kernel refuses a facilitation whose readiness check does not pass.
+  // `graphUnavailableReason` (above) as the text an administrator acts on: the
+  // kernel refuses a moderation whose readiness check does not pass.
   const appTemplate = readTeamsAppTemplateInfo();
   if (!appTemplate) {
     core.log('warn', 'teams: appPackage/TEMPLATE_REVISION.txt or manifest.json.template could not be read — installs from an earlier app package will not be reported as outdated');
@@ -850,9 +850,9 @@ export async function activate(
     ...(graphUnavailableReason ? { graphUnavailableReason } : {}),
     ...(appTemplate ? { template: appTemplate } : {}),
   });
-  facilitatorCore.registerReadinessProvider?.(ctx.agentId, readinessProvider);
-  // The deployment's default Teams bot, for the kernel's Conductor (the only
-  // unknown bot key it routes to a binding or the fallback agent). A kernel
+  moderatorCore.registerReadinessProvider?.(ctx.agentId, readinessProvider);
+  // The instance's default Teams bot, for the kernel's Conductor (the only
+  // unknown bot key it routes to a binding or the default agent). A kernel
   // without the seam still derives it from the Microsoft 365 config itself.
   const defaultKeyCore: typeof core & DefaultChannelKeyCoreApi = core;
   defaultKeyCore.registerDefaultChannelKeyProvider?.(
@@ -871,7 +871,7 @@ export async function activate(
   // passed to the kernel as session events, and the reason to push a fresh
   // snapshot. Every event is emitted; the kernel filters by subscription and
   // removes the per-bot duplicates.
-  const emitSessionEvent = facilitatorCore.emitSessionEvent?.bind(facilitatorCore);
+  const emitSessionEvent = moderatorCore.emitSessionEvent?.bind(moderatorCore);
   const meetingSessions = new TeamsMeetingSessions({
     ...(emitSessionEvent
       ? {
@@ -879,7 +879,7 @@ export async function activate(
           emit: (event: TeamsSessionEvent): void => emitSessionEvent(stampChannel(event, ctx.agentId)),
         }
       : {}),
-    onLifecycleChange: (conversationId, botKey) => announceCapabilities?.(conversationId, botKey),
+    onLifecycleChange: (chatId, botKey) => announceCapabilities?.(chatId, botKey),
   },
   // Whether a meeting runs is what the bot saw; written down so that a
   // deploy during a meeting does not turn it into a plain chat (D26).
@@ -888,17 +888,17 @@ export async function activate(
   const meetingSource = createTeamsMeetingSource({
     refs: conversationRefs,
     sessions: meetingSessions,
-    grantedPermissions: (conversationId, asChannelKey) =>
-      readinessProvider.grantedPermissions(conversationId, { asChannelKey }),
+    grantedPermissions: (chatId, asChannelKey) =>
+      readinessProvider.grantedPermissions(chatId, { asChannelKey }),
   });
-  facilitatorCore.registerMeetingSourceProvider?.(ctx.agentId, meetingSource);
+  moderatorCore.registerMeetingSourceProvider?.(ctx.agentId, meetingSource);
   // A bot that joins a chat changes what that chat offers its agent: report
   // the snapshot once, the kernel reads it on demand afterwards.
-  const emitSessionCapabilities = facilitatorCore.emitSessionCapabilities?.bind(facilitatorCore);
+  const emitSessionCapabilities = moderatorCore.emitSessionCapabilities?.bind(moderatorCore);
   if (emitSessionCapabilities) {
-    announceCapabilities = (conversationId, asChannelKey): void => {
+    announceCapabilities = (chatId, asChannelKey): void => {
       void meetingSource
-        .snapshot(conversationId, { asChannelKey })
+        .snapshot(chatId, { asChannelKey })
         .then((snapshot) => {
           if (snapshot) emitSessionCapabilities(snapshot);
         })
@@ -909,11 +909,11 @@ export async function activate(
   }
   core.log(
     'info',
-    `native facilitators (#2043): meetingSource=${typeof facilitatorCore.registerMeetingSourceProvider === 'function' ? 'on' : 'kernel<2043'}, sessionEvents=${emitSessionEvent ? 'on' : 'kernel<K5'}, messageEvents=${emitConversationMessage && isAllMessagesSubscribed ? (conversationDelivery ? 'on (all/addressed)' : 'on (all only, kernel<K4.3)') : 'kernel<2043'}, readiness=${typeof facilitatorCore.registerReadinessProvider === 'function' ? 'on' : 'kernel<2043'}`,
+    `native moderators (#2043): meetingSource=${typeof moderatorCore.registerMeetingSourceProvider === 'function' ? 'on' : 'kernel<2043'}, sessionEvents=${emitSessionEvent ? 'on' : 'kernel<K5'}, messageEvents=${emitChatMessage && isAllMessagesSubscribed ? (chatDelivery ? 'on (all/addressed)' : 'on (all only, kernel<K4.3)') : 'kernel<2043'}, readiness=${typeof moderatorCore.registerReadinessProvider === 'function' ? 'on' : 'kernel<2043'}`,
   );
   core.log(
     'info',
-    `group primitives (#330): roster=${typeof core.registerRosterProvider === 'function' ? 'on' : 'kernel<B1'}, targetedSend=${typeof core.registerTargetedSendProvider === 'function' ? 'on' : 'kernel<B1'}, membershipEvents=${typeof core.emitConversationEvent === 'function' ? 'on' : 'kernel<B1'}, conversationSend=${typeof core.registerConversationSendProvider === 'function' ? 'on' : 'kernel<C3'}, peopleDirectory=${typeof core.registerPeopleDirectoryProvider === 'function' ? 'on' : 'kernel<people-directory'}`,
+    `group primitives (#330): roster=${typeof core.registerRosterProvider === 'function' ? 'on' : 'kernel<B1'}, targetedSend=${typeof core.registerTargetedSendProvider === 'function' ? 'on' : 'kernel<B1'}, membershipEvents=${typeof core.emitChatEvent === 'function' ? 'on' : 'kernel<B1'}, chatSend=${typeof core.registerChatSendProvider === 'function' ? 'on' : 'kernel<C3'}, peopleDirectory=${typeof core.registerPeopleDirectoryProvider === 'function' ? 'on' : 'kernel<people-directory'}`,
   );
   // Endpoint-active lines: one per bot, secret-free by construction —
   // slug + display name only (teamsBotLogLabel), never appId or secrets.
@@ -964,7 +964,7 @@ export async function activate(
 
   // --- Teams bridge uiRoutes (Hub + Tab-Config) -----------------------
   // Mount at /p/channel-teams via ctx.routes.register so the URLs are
-  // browser-reachable through web-ui's /p/:path* rewrite. The Teams
+  // browser-reachable through idaria Admin's /p/:path* rewrite. The Teams
   // App-Manifest's staticTabs[] points at /p/channel-teams/hub and
   // configurableTabs[].configurationUrl at /p/channel-teams/tab-config.
   //
@@ -979,7 +979,7 @@ export async function activate(
   );
   if (!uiRouteCatalog) {
     throw new Error(
-      "channel-teams: required service 'uiRouteCatalog' not published — kernel must publish it before plugins activate (see middleware/src/index.ts).",
+      "channel-teams: required service 'uiRouteCatalog' not published — kernel must publish it before plugins activate (see kernel/src/index.ts).",
     );
   }
   const teamsShellRouter = createTeamsUiShellRouter({
@@ -992,7 +992,7 @@ export async function activate(
       uiRouteCatalog
         .list()
         // Don't list channel-teams' OWN surfaces in the Hub/Tab-Config —
-        // the operator pins those via the App-Manifest's staticTabs[]
+        // the administrator pins those via the App-Manifest's staticTabs[]
         // entry, not as targets-of-itself.
         .filter((r) => r.pluginId !== '@idaria/channel-teams')
         .map((r) => ({
@@ -1123,7 +1123,7 @@ export async function activate(
       disposeTeamsCatalog();
       disposeTeamsUi();
       disposeTeamsNotify();
-      // Drop our channel-directory contribution so /operator/channels
+      // Drop our channel-directory contribution so the channels page
       // stops surfacing this bot when the plugin is uninstalled or
       // re-activated with new config.
       channelDirectoryRegistry?.unregister('teams');
@@ -1143,7 +1143,7 @@ export async function activate(
  * pair cannot describe a bot.
  *
  * `mergeLegacyTeamsBot` decides whether the result is actually adopted (it is
- * skipped when the operator already lists that appId or took the slug).
+ * skipped when the administrator already lists that appId or took the slug).
  */
 function optionalLegacyTeamsBot(
   ctx: PluginContext,

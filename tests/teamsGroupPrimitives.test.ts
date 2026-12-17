@@ -6,11 +6,11 @@ import type { TurnContext } from 'botbuilder';
 import { PgTeamsConversationRefStore } from '@idaria/channel-teams';
 import {
   attributeGroupMessage,
-  createTeamsConversationSendAdapter,
+  createTeamsChatSendAdapter,
   createTeamsRosterAdapter,
   createTeamsTargetedSendAdapter,
   TeamsConversationReferenceCache,
-  toSdkConversationType,
+  toSdkChatType,
 } from '@idaria/channel-teams';
 import type { TeamsRosterProvider } from '@idaria/channel-teams';
 import type { TeamsProactiveSend } from '../src/messagesRouter.js';
@@ -18,33 +18,33 @@ import type { ChatParticipant } from '../src/kernel-types.js';
 
 // #330 B2 — Teams adapters for the kernel group-conversation seams.
 
-function fakeContext(input: { conversationId: string; teamsType?: string }): TurnContext {
+function fakeContext(input: { chatId: string; teamsType?: string }): TurnContext {
   return {
     activity: {
       type: 'message',
       channelId: 'msteams',
       serviceUrl: 'https://smba.example',
-      conversation: { id: input.conversationId, ...(input.teamsType ? { conversationType: input.teamsType } : {}) },
+      conversation: { id: input.chatId, ...(input.teamsType ? { conversationType: input.teamsType } : {}) },
       from: { id: '29:user', name: 'User' },
       recipient: { id: '28:bot', name: 'idaria' },
     },
   } as unknown as TurnContext;
 }
 
-describe('toSdkConversationType', () => {
+describe('toSdkChatType', () => {
   it("maps personal→direct, groupChat/channel→group, unknown→undefined", () => {
-    assert.equal(toSdkConversationType('personal'), 'direct');
-    assert.equal(toSdkConversationType('groupChat'), 'group');
-    assert.equal(toSdkConversationType('channel'), 'group');
-    assert.equal(toSdkConversationType('weird'), undefined);
-    assert.equal(toSdkConversationType(undefined), undefined);
+    assert.equal(toSdkChatType('personal'), 'direct');
+    assert.equal(toSdkChatType('groupChat'), 'group');
+    assert.equal(toSdkChatType('channel'), 'group');
+    assert.equal(toSdkChatType('weird'), undefined);
+    assert.equal(toSdkChatType(undefined), undefined);
   });
 });
 
 describe('TeamsConversationReferenceCache', () => {
   it('captures per conversation and serves the reference + teams type back', () => {
     const cache = new TeamsConversationReferenceCache();
-    cache.capture(fakeContext({ conversationId: 'conv-1', teamsType: 'groupChat' }));
+    cache.capture(fakeContext({ chatId: 'conv-1', teamsType: 'groupChat' }));
 
     const hit = cache.get('conv-1');
     assert.ok(hit);
@@ -61,9 +61,9 @@ const MEMBERS: ChatParticipant[] = [
 
 function rosterAdapterHarness(members: ChatParticipant[]): ReturnType<typeof createTeamsRosterAdapter> {
   const cache = new TeamsConversationReferenceCache();
-  cache.capture(fakeContext({ conversationId: 'conv-1', teamsType: 'groupChat' }));
+  cache.capture(fakeContext({ chatId: 'conv-1', teamsType: 'groupChat' }));
   const sendProactive: TeamsProactiveSend = async (_ref, build) => {
-    await build(fakeContext({ conversationId: 'conv-1' }));
+    await build(fakeContext({ chatId: 'conv-1' }));
   };
   const roster = { list: async () => members } as unknown as TeamsRosterProvider;
   return createTeamsRosterAdapter({ refs: cache, roster, sendProactive });
@@ -75,7 +75,7 @@ describe('createTeamsRosterAdapter', () => {
     const roster = await adapter.getRoster('conv-1');
 
     assert.ok(roster);
-    assert.equal(roster.conversationType, 'group');
+    assert.equal(roster.chatType, 'group');
     assert.equal(roster.partial, false);
     assert.deepEqual(
       roster.participants.map((p) => ({ id: p.userRef.id, isBot: p.isBot })),
@@ -117,7 +117,7 @@ describe('createTeamsTargetedSendAdapter', () => {
       } as unknown as TurnContext);
     };
     const adapter = createTeamsTargetedSendAdapter({ sendProactive });
-    const outcome = await adapter.sendToUser({ principalId: 'jane@co.com', conversationRef: { c: 1 } }, { text: 'report' });
+    const outcome = await adapter.sendToUser({ principalId: 'jane@co.com', chatRef: { c: 1 } }, { text: 'report' });
 
     assert.deepEqual(outcome, { outcome: 'delivered' });
     assert.deepEqual(sent, ['report']);
@@ -129,15 +129,15 @@ describe('createTeamsTargetedSendAdapter', () => {
         throw new Error('BF token expired');
       },
     });
-    const outcome = await adapter.sendToUser({ principalId: 'jane@co.com', conversationRef: {} }, { text: 'x' });
+    const outcome = await adapter.sendToUser({ principalId: 'jane@co.com', chatRef: {} }, { text: 'x' });
     assert.equal(outcome.outcome === 'unreachable' ? outcome.code : '', 'channel_error');
   });
 });
 
-describe('createTeamsConversationSendAdapter (#330 C3b)', () => {
+describe('createTeamsChatSendAdapter (#330 C3b)', () => {
   it('delivers into a conversation with a cached reference via the proactive path', async () => {
     const cache = new TeamsConversationReferenceCache();
-    cache.capture(fakeContext({ conversationId: 'conv-1', teamsType: 'groupChat' }));
+    cache.capture(fakeContext({ chatId: 'conv-1', teamsType: 'groupChat' }));
     const sent: string[] = [];
     const sendProactive: TeamsProactiveSend = async (_ref, build) => {
       await build({
@@ -147,25 +147,25 @@ describe('createTeamsConversationSendAdapter (#330 C3b)', () => {
         },
       } as unknown as TurnContext);
     };
-    const adapter = createTeamsConversationSendAdapter({ refs: cache, sendProactive });
-    const out = await adapter.sendToConversation('conv-1', { text: 'nudge: wer fehlt noch?' });
+    const adapter = createTeamsChatSendAdapter({ refs: cache, sendProactive });
+    const out = await adapter.sendToChat('conv-1', { text: 'nudge: wer fehlt noch?' });
     assert.deepEqual(out, { outcome: 'delivered' });
     assert.deepEqual(sent, ['nudge: wer fehlt noch?']);
   });
 
   it("returns 'no_binding' without a cached reference and 'channel_error' on a proactive throw", async () => {
     const cache = new TeamsConversationReferenceCache();
-    const adapter = createTeamsConversationSendAdapter({
+    const adapter = createTeamsChatSendAdapter({
       refs: cache,
       sendProactive: async () => {
         throw new Error('BF token expired');
       },
     });
-    const missing = await adapter.sendToConversation('conv-never-seen', { text: 'x' });
+    const missing = await adapter.sendToChat('conv-never-seen', { text: 'x' });
     assert.equal(missing.outcome === 'unreachable' ? missing.code : '', 'no_binding');
 
-    cache.capture(fakeContext({ conversationId: 'conv-1' }));
-    const threw = await adapter.sendToConversation('conv-1', { text: 'x' });
+    cache.capture(fakeContext({ chatId: 'conv-1' }));
+    const threw = await adapter.sendToChat('conv-1', { text: 'x' });
     assert.equal(threw.outcome === 'unreachable' ? threw.code : '', 'channel_error');
   });
 });
@@ -174,18 +174,18 @@ describe('createTeamsConversationSendAdapter (#330 C3b)', () => {
 // bots, each agent's turn must appear under ITS OWN bot. Posting through a
 // different identity is indistinguishable, in the chat, from that agent having
 // said it — so an identity that cannot be honoured is refused, never swapped.
-describe('createTeamsConversationSendAdapter — speaking as a named bot', () => {
+describe('createTeamsChatSendAdapter — speaking as a named bot', () => {
   const HR_BOT = '11111111-1111-1111-1111-111111111111';
   const FIBU_BOT = '22222222-2222-2222-2222-222222222222';
 
   /** A reference captured by a specific bot (what `capture()` persists). */
-  function refFor(conversationId: string, botAppId: string): TurnContext {
+  function refFor(chatId: string, botAppId: string): TurnContext {
     return {
       activity: {
         type: 'message',
         channelId: 'msteams',
         serviceUrl: 'https://smba.example',
-        conversation: { id: conversationId, conversationType: 'groupChat' },
+        conversation: { id: chatId, conversationType: 'groupChat' },
         from: { id: '29:user', name: 'User' },
         recipient: { id: `28:${botAppId}`, name: 'Bot' },
       },
@@ -203,13 +203,13 @@ describe('createTeamsConversationSendAdapter — speaking as a named bot', () =>
         },
       } as unknown as TurnContext);
     };
-    return { cache, calls, adapter: createTeamsConversationSendAdapter({ refs: cache, sendProactive }) };
+    return { cache, calls, adapter: createTeamsChatSendAdapter({ refs: cache, sendProactive }) };
   }
 
   it('routes the send through the NAMED bot’s adapter', async () => {
     const { cache, calls, adapter } = harness();
     cache.capture(refFor('conv-1', HR_BOT));
-    const out = await adapter.sendToConversation('conv-1', { text: 'Aus HR-Sicht …' }, { asChannelKey: `28:${HR_BOT}` });
+    const out = await adapter.sendToChat('conv-1', { text: 'Aus HR-Sicht …' }, { asChannelKey: `28:${HR_BOT}` });
     assert.deepEqual(out, { outcome: 'delivered' });
     assert.deepEqual(calls, [{ text: 'Aus HR-Sicht …', botAppId: HR_BOT }]);
   });
@@ -218,8 +218,8 @@ describe('createTeamsConversationSendAdapter — speaking as a named bot', () =>
     const { cache, calls, adapter } = harness();
     cache.capture(refFor('conv-1', HR_BOT));
     cache.capture(refFor('conv-1', FIBU_BOT));
-    await adapter.sendToConversation('conv-1', { text: 'HR sagt A.' }, { asChannelKey: `28:${HR_BOT}` });
-    await adapter.sendToConversation('conv-1', { text: 'FiBu sagt B.' }, { asChannelKey: `28:${FIBU_BOT}` });
+    await adapter.sendToChat('conv-1', { text: 'HR sagt A.' }, { asChannelKey: `28:${HR_BOT}` });
+    await adapter.sendToChat('conv-1', { text: 'FiBu sagt B.' }, { asChannelKey: `28:${FIBU_BOT}` });
     assert.deepEqual(
       calls.map((c) => c.botAppId),
       [HR_BOT, FIBU_BOT],
@@ -234,7 +234,7 @@ describe('createTeamsConversationSendAdapter — speaking as a named bot', () =>
   it("REFUSES with 'no_binding' when the named bot was never added to that chat", async () => {
     const { cache, calls, adapter } = harness();
     cache.capture(refFor('conv-1', HR_BOT));
-    const out = await adapter.sendToConversation('conv-1', { text: 'x' }, { asChannelKey: `28:${FIBU_BOT}` });
+    const out = await adapter.sendToChat('conv-1', { text: 'x' }, { asChannelKey: `28:${FIBU_BOT}` });
     assert.equal(out.outcome, 'unreachable');
     assert.equal(out.outcome === 'unreachable' ? out.code : '', 'no_binding');
     assert.deepEqual(calls, [], 'nothing may be delivered under a substituted identity');
@@ -243,7 +243,7 @@ describe('createTeamsConversationSendAdapter — speaking as a named bot', () =>
   it("refuses a malformed identity key rather than falling back to 'some' bot", async () => {
     const { cache, calls, adapter } = harness();
     cache.capture(refFor('conv-1', HR_BOT));
-    const out = await adapter.sendToConversation('conv-1', { text: 'x' }, { asChannelKey: 'not-a-bot-key' });
+    const out = await adapter.sendToChat('conv-1', { text: 'x' }, { asChannelKey: 'not-a-bot-key' });
     assert.equal(out.outcome === 'unreachable' ? out.code : '', 'not_permitted');
     assert.deepEqual(calls, []);
   });
@@ -251,7 +251,7 @@ describe('createTeamsConversationSendAdapter — speaking as a named bot', () =>
   it('keeps the old two-argument behaviour when no identity is named', async () => {
     const { cache, calls, adapter } = harness();
     cache.capture(refFor('conv-1', HR_BOT));
-    const out = await adapter.sendToConversation('conv-1', { text: 'nudge' });
+    const out = await adapter.sendToChat('conv-1', { text: 'nudge' });
     assert.deepEqual(out, { outcome: 'delivered' });
     assert.equal(calls[0]?.botAppId, undefined, 'the reference’s own bot still decides, as before');
   });
@@ -288,12 +288,12 @@ describe('TeamsConversationReferenceCache persistence', () => {
     return {
       saves: [] as string[],
       rows,
-      async save(conversationId: string, ref: unknown, teamsType?: string) {
-        this.saves.push(conversationId);
-        rows.set(conversationId, { ref, ...(teamsType ? { teamsType } : {}) });
+      async save(chatId: string, ref: unknown, teamsType?: string) {
+        this.saves.push(chatId);
+        rows.set(chatId, { ref, ...(teamsType ? { teamsType } : {}) });
       },
-      async load(conversationId: string) {
-        return rows.get(conversationId) as { ref: Partial<import('botbuilder').ConversationReference>; teamsType?: string } | undefined;
+      async load(chatId: string) {
+        return rows.get(chatId) as { ref: Partial<import('botbuilder').ConversationReference>; teamsType?: string } | undefined;
       },
     };
   }
@@ -302,8 +302,8 @@ describe('TeamsConversationReferenceCache persistence', () => {
     const store = fakeStore();
     const before = new TeamsConversationReferenceCache();
     before.attachPersistence(store);
-    before.capture(fakeContext({ conversationId: 'conv-1', teamsType: 'groupChat' }));
-    before.capture(fakeContext({ conversationId: 'conv-1', teamsType: 'groupChat' }));
+    before.capture(fakeContext({ chatId: 'conv-1', teamsType: 'groupChat' }));
+    before.capture(fakeContext({ chatId: 'conv-1', teamsType: 'groupChat' }));
     await Promise.resolve();
     assert.deepEqual(store.saves, ['conv-1'], 'identical re-captures must not re-write');
 
@@ -317,17 +317,17 @@ describe('TeamsConversationReferenceCache persistence', () => {
     assert.ok(after.get('conv-1'));
   });
 
-  it('conversationSend delivers after a restart via the persisted reference', async () => {
+  it('chatSend delivers after a restart via the persisted reference', async () => {
     const store = fakeStore();
     const before = new TeamsConversationReferenceCache();
     before.attachPersistence(store);
-    before.capture(fakeContext({ conversationId: 'conv-1', teamsType: 'groupChat' }));
+    before.capture(fakeContext({ chatId: 'conv-1', teamsType: 'groupChat' }));
     await Promise.resolve();
 
     const after = new TeamsConversationReferenceCache();
     after.attachPersistence(store);
     const sent: string[] = [];
-    const adapter = createTeamsConversationSendAdapter({
+    const adapter = createTeamsChatSendAdapter({
       refs: after,
       sendProactive: async (_ref, build) => {
         await build({
@@ -338,7 +338,7 @@ describe('TeamsConversationReferenceCache persistence', () => {
         } as unknown as TurnContext);
       },
     });
-    const out = await adapter.sendToConversation('conv-1', { text: 'nudge nach neustart' });
+    const out = await adapter.sendToChat('conv-1', { text: 'nudge nach neustart' });
     assert.deepEqual(out, { outcome: 'delivered' });
     assert.deepEqual(sent, ['nudge nach neustart']);
   });

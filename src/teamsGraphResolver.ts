@@ -38,7 +38,7 @@ export interface ResolvedConversation {
 }
 
 export interface ConversationToResolve {
-  readonly conversationId: string;
+  readonly chatId: string;
   readonly conversationType?: string;
   /** AAD group id of the owning team — Teams-channel conversations only. */
   readonly teamAadGroupId?: string;
@@ -153,8 +153,8 @@ export class TeamsGraphResolver {
    *  both for "never resolved" and for a cached negative result (the
    *  caller keeps its Bot-Framework label either way); `prime()` reads
    *  the raw cache, so negative entries still suppress refetching. */
-  get(conversationId: string): ResolvedConversation | undefined {
-    const value = this.fresh(this.cache.get(conversationId))?.value;
+  get(chatId: string): ResolvedConversation | undefined {
+    const value = this.fresh(this.cache.get(chatId))?.value;
     if (!value) return undefined;
     if (value.label === undefined && value.members === undefined) {
       return undefined;
@@ -174,7 +174,7 @@ export class TeamsGraphResolver {
    * entries.
    */
   prime(conv: ConversationToResolve): void {
-    const id = conv.conversationId;
+    const id = conv.chatId;
     if (this.fresh(this.cache.get(id)) || this.inflight.has(id)) return;
     if (conv.conversationType !== 'groupChat' && !conv.teamAadGroupId) {
       return; // personal / unknown — nothing Graph can add in v1
@@ -229,7 +229,7 @@ export class TeamsGraphResolver {
     conv: ConversationToResolve,
   ): Promise<ResolvedConversation> {
     if (conv.conversationType === 'groupChat') {
-      return this.resolveGroupChat(conv.conversationId);
+      return this.resolveGroupChat(conv.chatId);
     }
     if (conv.teamAadGroupId) {
       return this.resolveTeamMembers(conv.teamAadGroupId);
@@ -491,10 +491,10 @@ export class TeamsGraphResolver {
 /** Graph's /chats/{id} only accepts Teams-native thread ids. Classic
  *  Bot-Framework group chats end in `@thread.skype` and are rejected
  *  with 400 — they must never reach Graph. */
-function isGraphChatId(conversationId: string): boolean {
+function isGraphChatId(chatId: string): boolean {
   return (
-    conversationId.endsWith('@thread.v2') ||
-    conversationId.endsWith('@unq.gbl.spaces')
+    chatId.endsWith('@thread.v2') ||
+    chatId.endsWith('@unq.gbl.spaces')
   );
 }
 

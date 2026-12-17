@@ -6,7 +6,7 @@ import { ANNA, GROUP_CHAT_ID, messageActivity, MIRA, SimulatedKernel, simulatedB
 /**
  * Kernel #2086 (28da9b54a): a reply that answers an open question ("2") must
  * not also start the turn the channel runs for an addressed message. In the
- * `addressed` mode Teams reports the message with `reportConversationMessage`
+ * `addressed` mode Teams reports the message with `reportChatMessage`
  * before the turn and starts none when the kernel consumed it. A slow or
  * failing kernel never delays or blocks the turn.
  */
@@ -61,7 +61,7 @@ describe('a typed answer to an open question starts no turn (#2086)', () => {
     assert.equal(sim.turns.length, 1);
   });
 
-  it('a kernel without reportConversationMessage: the message is emitted and the turn runs, as before', async () => {
+  it('a kernel without reportChatMessage: the message is emitted and the turn runs, as before', async () => {
     const { kernel, sim } = setup(undefined);
 
     await sim.deliver(mention('2'));
@@ -77,7 +77,7 @@ describe('a typed answer to an open question starts no turn (#2086)', () => {
     kernel.subscribe('a:1personalchat', MIRA, 'addressed');
     const sim = simulatedBot(kernel, { captureConversationReference: () => {}, emitMembershipEvent: () => {} });
 
-    await sim.deliver(messageActivity({ bot: MIRA, from: ANNA, text: '2', conversationType: 'personal', conversationId: 'a:1personalchat' }));
+    await sim.deliver(messageActivity({ bot: MIRA, from: ANNA, text: '2', conversationType: 'personal', chatId: 'a:1personalchat' }));
 
     assert.equal(kernel.reported[0]?.addressedToBot, true);
     assert.deepEqual(sim.turns, []);

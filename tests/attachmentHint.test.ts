@@ -9,7 +9,7 @@ const HINT = [
   '[attachments-info] 1 Datei(en) in diesem Turn hochgeladen + persistiert:',
   '- Beleg Hotel.pdf (application/pdf, 12 KB) · storage_key=teams-attachments/t/c/1-beleg.pdf · signed_url=https://store.example/x',
   '',
-  'Wenn der User diese Datei als **Brand-Asset** markiert …',
+  'Wenn der Nutzer diese Datei als **Brand-Asset** markiert …',
 ].join('\n');
 
 describe('idaria ADR 0433 · the attachment hint stays out of side channels', () => {
@@ -31,7 +31,7 @@ describe('idaria ADR 0433 · the attachment hint stays out of side channels', ()
       '- a.pdf (application/pdf, 1 KB) · storage_key=teams-attachments/t/c/1-a.pdf · signed_url=https://s.example/a',
       '- b.jpg (image/jpeg, 2 KB) · storage_key=teams-attachments/t/c/2-b.jpg',
       '',
-      'Wenn der User diese Datei als **Brand-Asset** markiert …',
+      'Wenn der Nutzer diese Datei als **Brand-Asset** markiert …',
       '```yaml',
       'storage_key: <storage_key von oben>',
       '```',

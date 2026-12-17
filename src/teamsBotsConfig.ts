@@ -19,12 +19,12 @@
  *      string field) into a `TeamsBotIdentity[]`.
  *   2. {@link legacyTeamsBotFromScalars} — map the legacy scalar
  *      credentials onto `teams_bots[0]` so every existing single-bot
- *      deployment keeps working with zero config changes.
+ *      instance keeps working with zero config changes.
  *
  * SECURITY: entries carry `appPasswordSecretRef` — the NAME of a secret in
  * this plugin's vault namespace, resolved via `ctx.secrets.require(...)` by
  * the wiring layer. Passwords are never accepted inline in config; a raw
- * `appPassword` key in an entry is rejected loudly so an operator cannot
+ * `appPassword` key in an entry is rejected loudly so an administrator cannot
  * accidentally persist a credential into the (non-secret) config store.
  *
  * Deliberately side-effect-free: no ctx access, no env reads, no logging —
@@ -46,11 +46,11 @@ import {
  */
 export const LEGACY_TEAMS_BOT_SLUG = 'default';
 
-/** Secret name the legacy scalar deployment stores its app password under
+/** Secret name the legacy scalar instance stores its app password under
  *  (the `microsoft_app_password` vault key the plugin has always read). */
 export const LEGACY_TEAMS_BOT_SECRET_REF = 'microsoft_app_password';
 
-/** Display name of the shimmed legacy bot when the operator set no
+/** Display name of the shimmed legacy bot when the administrator set no
  *  `teams_directory_label`. */
 export const LEGACY_TEAMS_BOT_DISPLAY_NAME = 'Microsoft Teams Bot';
 
@@ -75,7 +75,7 @@ function asTrimmedString(value: unknown): string | undefined {
 }
 
 /** Config-shape error. Thrown at activate() time — a malformed bot list is
- *  an operator mistake that must fail loudly, never a silently-empty list. */
+ *  an administrator mistake that must fail loudly, never a silently-empty list. */
 export class TeamsBotsConfigError extends Error {
   constructor(message: string) {
     super(`teams_bots config invalid: ${message}`);
@@ -207,7 +207,7 @@ export interface LegacyTeamsBotScalars {
   readonly tenantId: string;
   /** `process.env.MICROSOFT_APP_TYPE` — raw, unvalidated. */
   readonly appTypeEnv?: string | undefined;
-  /** Operator label (`teams_directory_label`) reused as the shimmed bot's
+  /** Administrator label (`teams_directory_label`) reused as the shimmed bot's
    *  display name when present. */
   readonly displayName?: string | undefined;
 }
@@ -218,7 +218,7 @@ export interface LegacyTeamsBotScalars {
  * appType keeps the historical `readTeamsConfigFromEnv` semantics for THIS
  * bot only: `MICROSOFT_APP_TYPE` of SingleTenant / UserAssignedMSI is
  * honoured, anything else (unset, unknown) falls back to MultiTenant —
- * existing single-bot deployments were provisioned under that default and
+ * existing single-bot instances were provisioned under that default and
  * must keep authenticating unchanged. New bots (list entries above) default
  * SingleTenant instead.
  */
@@ -245,7 +245,7 @@ export function legacyTeamsBotFromScalars(
  *
  * Before this existed the two surfaces were mutually exclusive: a non-empty
  * `teams_bots[]` discarded the scalar identity outright. That silently broke
- * every deployment whose ORIGINAL Azure bot predates provisioning — the first
+ * every instance whose ORIGINAL Azure bot predates provisioning — the first
  * provisioned agent filled `teams_bots[]`, the legacy bot lost its credential
  * set, and each of its turns died in Bot-Framework authentication with
  * `Invalid AppId passed on token: <legacy appId>` (byte5 tenant, 2026-08-31).
@@ -253,15 +253,15 @@ export function legacyTeamsBotFromScalars(
  * already treats it as "the only bot that could have written pre-multi-bot
  * rows".
  *
- * APPENDED, never prepended — the operator's list keeps its own order. Which
+ * APPENDED, never prepended — the administrator's list keeps its own order. Which
  * served bot is the channel's DEFAULT (no-slug aliases, proactive-send
  * fallback for unattributed references, directory rows) is decided after the
  * passwords are resolved, by {@link orderInstanceBotFirst}: the instance's bot
  * whenever it is served, never whichever agent happens to be listed first.
  *
  * Skipped (list returned unchanged) when the legacy bot would collide with
- * operator config, because the operator's explicit list always wins:
- *   - the same `appId` is already configured (the operator listed it), or
+ * administrator config, because the administrator's explicit list always wins:
+ *   - the same `appId` is already configured (the administrator listed it), or
  *   - the legacy `botSlug` is already taken — appending would throw
  *     `duplicate botSlug` at router construction and take the channel down.
  */
@@ -272,7 +272,7 @@ export function mergeLegacyTeamsBot(
   if (legacy === undefined) return [...configured];
   if (configured.length === 0) return [legacy];
 
-  // Case-insensitive: Azure serialises app ids lowercase, operator-pasted
+  // Case-insensitive: Azure serialises app ids lowercase, administrator-pasted
   // config may differ. Same normalization the bot keys use.
   const legacyAppId = legacy.appId.trim().toLowerCase();
   const alreadyConfigured = configured.some(
@@ -296,7 +296,7 @@ export function mergeLegacyTeamsBot(
  * check) must use it and never whichever bot happens to be first in
  * `teams_bots[]`.
  *
- * Without operator-listed bots the one served bot IS the instance's. With
+ * Without administrator-listed bots the one served bot IS the instance's. With
  * them, `undefined` means the instance's registration is not served here.
  */
 export function pickInstanceCredentials<T extends { readonly identity: { readonly appId: string } }>(
@@ -322,9 +322,9 @@ export function pickInstanceCredentials<T extends { readonly identity: { readonl
  * no configured bot, continues unattributed conversation references, owns the
  * channel directory's conversation rows and is logged as the alias bot. Taken
  * straight from `teams_bots[]`, that default was the FIRST PROVISIONED AGENT's
- * bot: the merged instance bot is appended behind the operator's list
- * ({@link mergeLegacyTeamsBot}), so on a deployment whose agents got their own
- * Teams identities the deployment's own bot silently stopped being the default
+ * bot: the merged instance bot is appended behind the administrator's list
+ * ({@link mergeLegacyTeamsBot}), so on an instance whose agents got their own
+ * Teams identities the instance's own bot silently stopped being the default
  * (idaria.byte5.net, 2026-12-04: the aliases were reported as Belegbert's).
  * The default must be the instance's bot whatever order the agents were
  * provisioned in, and never an agent's bot while the instance's is served.

@@ -14,7 +14,7 @@ const ACCOUNTING = bot('accounting', 'bbbb-accounting');
 const HR = bot('hr', 'cccc-hr');
 
 describe('pickInstanceCredentials: who asks Graph for the instance', () => {
-  it('is the one bot of a deployment without operator-listed bots', () => {
+  it('is the one bot of an instance without administrator-listed bots', () => {
     const only = creds(INSTANCE);
     assert.equal(pickInstanceCredentials([only], 'aaaa-instance', 0), only);
     // The legacy shim guarantees that bot; an unset app id changes nothing there.

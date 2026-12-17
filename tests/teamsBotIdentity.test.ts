@@ -49,7 +49,7 @@ describe('teamsBotKey', () => {
   });
 
   it('normalizes the appId to lowercase — mixed-casing config can never split routing', () => {
-    // Operator pastes the GUID uppercase into teams_bots[]; Azure delivers
+    // Administrator pastes the GUID uppercase into teams_bots[]; Azure delivers
     // activity.recipient.id lowercase. Both must produce the SAME key, or
     // the directory row and the runtime lookup drift apart.
     const configCased = teamsBotKey('A1B2C3D4-1111-4222-8333-B4C5D6E7F8A9');
@@ -135,7 +135,7 @@ describe('DEFAULT_TEAMS_BOT_APP_TYPE', () => {
 describe('directory publication ↔ runtime resolution casing (#860 W0a review A)', () => {
   it('an UPPERCASE-configured appId publishes the same catch-all key the lowercase recipient.id resolves to', async () => {
     const directory = buildTeamsChannelKeyDirectory({
-      microsoftAppId: 'A1B2C3D4-1111-4222-8333-B4C5D6E7F8A9', // operator-pasted casing
+      microsoftAppId: 'A1B2C3D4-1111-4222-8333-B4C5D6E7F8A9', // administrator-pasted casing
       microsoftTenantId: 'tenant-1',
       conversationObserver: { list: () => [] } as unknown as Parameters<
         typeof buildTeamsChannelKeyDirectory
