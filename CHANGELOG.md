@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Changed: a turn whose Teams client sends no `localTimezone` no longer states `Europe/Berlin` as the person's zone. It states none, so the kernel reads the turn's clock in the instance zone (`PROACTIVE_TIMEZONE`), the same zone the routines and triggers the turn creates run in (byte5ai/idaria#3204). A reported `localTimezone` is still passed on. No new `compat.core` floor; update together with the idaria core release that carries byte5ai/idaria#3204: an older kernel reads such a turn's clock in its built-in `Europe/Berlin` while the routines it creates use `PROACTIVE_TIMEZONE`.
+
 ## 0.58.0 (ships with the idaria core release that publishes `@idaria/plugin-api` 1.139.0)
 
 - **Approvals in the chat go through `conductorAwaitResolver@2`** (idaria ADR 0446, version 0.58.0). A click on an approve/reject card names the Teams user who clicked (`teams-aad`, the Entra object id; a click without one is answered `not_a_holder` without asking the kernel); the kernel resolves the person through its directory or an operator's account link and checks them against the await's holders. The channel no longer looks up the person's e-mail address for it (that lookup stays for the Conductor binding of a turn). A Teams user the kernel cannot match to a person gets `not_a_holder`, now worded as "not listed as an approver, or idaria cannot match your Teams account to a person yet"; the answer can still be given in the admin UI. The kernel release that brings `@2` no longer answers the first major: this version and that kernel ship as one package. On an older kernel a card click answers that the Conductor is not available.

@@ -15,6 +15,7 @@ export {
   TeamsBot,
   teamsSessionScope,
   teamsTurnOrigin,
+  clientTimeZone,
   toStoredTurnAttachments,
   topicDecisionUploads,
 } from './teamsBot.js';

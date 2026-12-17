@@ -350,6 +350,17 @@ function teamsContainerTeamId(channelData: unknown): string | undefined {
  * Exported so the mapping is testable without standing up a Bot Framework
  * adapter; the parameter is structurally typed for the same reason.
  */
+/**
+ * The person's zone as the Teams client reported it (`localTimezone`), as the
+ * `userTimeZone` field of a turn. Without one the field is left out, so the
+ * kernel reads the turn's clock in its instance zone, the zone the routines
+ * and triggers of the turn run in. The plugin never states a zone of its own.
+ */
+export function clientTimeZone(activity: unknown): { userTimeZone?: string } {
+  const zone = (activity as { localTimezone?: unknown } | null | undefined)?.localTimezone;
+  return typeof zone === 'string' && zone.trim().length > 0 ? { userTimeZone: zone } : {};
+}
+
 export function teamsTurnOrigin(
   activity: {
     readonly conversation?:
@@ -1021,8 +1032,7 @@ export class TeamsBot extends TeamsActivityHandler {
             userMessage: input.userMessage,
             sessionScope: input.sessionScope,
             ...(input.userId ? { userId: input.userId } : {}),
-            userTimeZone:
-              (context.activity as { localTimezone?: string }).localTimezone ?? 'Europe/Berlin',
+            ...clientTimeZone(context.activity),
             origin: input.origin ?? teamsTurnOrigin(context.activity, input.sessionScope, input.userId),
           })
         : notice
@@ -2255,9 +2265,7 @@ export class TeamsBot extends TeamsActivityHandler {
         `[teams] turn start conv=${input.conversationId} user=${input.userId ?? 'anon'} history=${String(input.priorTurns.length)} roster=${rosterProvider ? 'on' : 'off'} sso=${ssoAssertion ? 'yes' : 'no'}`,
       );
       try {
-        const userTimeZone =
-          (context.activity as { localTimezone?: string }).localTimezone ??
-          'Europe/Berlin';
+        const timeZoneField = clientTimeZone(context.activity);
         // Routines-feature hook: install the kernel's per-turn ALS so the
         // `manage_routine` tool can attribute `create` to this (tenant,
         // user) and capture the channel-native delivery handle. Cheap +
@@ -2344,7 +2352,7 @@ export class TeamsBot extends TeamsActivityHandler {
             ...(input.userId ? { userId: input.userId } : {}),
             ...(input.priorTurns.length > 0 ? { priorTurns: input.priorTurns } : {}),
               ...(ssoAssertion ? { ssoAssertion } : {}),
-              userTimeZone,
+              ...timeZoneField,
               origin,
             }),
           TEAMS_PACE_PROFILE,
