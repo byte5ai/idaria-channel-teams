@@ -300,6 +300,17 @@ function teamsContainerTeamId(channelData: unknown): string | undefined {
 }
 
 /**
+ * The person's zone as the Teams client reported it (`localTimezone`), as the
+ * `userTimeZone` field of a turn. Without one the field is left out, so the
+ * kernel reads the turn's clock in its instance zone, the zone the routines
+ * and triggers of the turn run in. The plugin never states a zone of its own.
+ */
+export function clientTimeZone(activity: unknown): { userTimeZone?: string } {
+  const zone = (activity as { localTimezone?: unknown } | null | undefined)?.localTimezone;
+  return typeof zone === 'string' && zone.trim().length > 0 ? { userTimeZone: zone } : {};
+}
+
+/**
  * W5 memory-ACL — the turn's `TurnOrigin` (design #870 §4, the Teams row).
  *
  * ## What this is
@@ -350,17 +361,6 @@ function teamsContainerTeamId(channelData: unknown): string | undefined {
  * Exported so the mapping is testable without standing up a Bot Framework
  * adapter; the parameter is structurally typed for the same reason.
  */
-/**
- * The person's zone as the Teams client reported it (`localTimezone`), as the
- * `userTimeZone` field of a turn. Without one the field is left out, so the
- * kernel reads the turn's clock in its instance zone, the zone the routines
- * and triggers of the turn run in. The plugin never states a zone of its own.
- */
-export function clientTimeZone(activity: unknown): { userTimeZone?: string } {
-  const zone = (activity as { localTimezone?: unknown } | null | undefined)?.localTimezone;
-  return typeof zone === 'string' && zone.trim().length > 0 ? { userTimeZone: zone } : {};
-}
-
 export function teamsTurnOrigin(
   activity: {
     readonly conversation?:
