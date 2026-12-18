@@ -2536,6 +2536,7 @@ export class TeamsBot extends TeamsActivityHandler {
             // of its notice: the next turn reads the tools as already run.
             assistantAnswer: degraded ? turnIncompleteMarker(degraded) : answerText,
             at: Date.now(),
+            ...(result.speaker?.kind === 'agent' ? { speaker: result.speaker } : {}),
           });
         }
 

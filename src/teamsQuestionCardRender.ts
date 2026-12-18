@@ -199,7 +199,7 @@ function header(card: QuestionCard, texts: QuestionCardTexts): Element[] {
     elements.push({ type: 'TextBlock', text: card.intro, wrap: true, spacing: 'Small' });
   }
   const facts = [
-    ...(card.closesAt ? [texts.openUntil(formatCardTime(card.closesAt, card.locale))] : []),
+    ...(card.closesAt ? [texts.openUntil(formatCardTime(card.closesAt))] : []),
     ...(card.changeable !== false ? [texts.changeableUntilClose] : []),
   ];
   if (facts.length > 0) {
@@ -310,7 +310,7 @@ export function buildOwnAnswerCardContent(card: QuestionCard, own: OwnAnswerView
     }
   }
   const facts = [
-    texts.answeredAt(formatCardTime(own.answeredAt, card.locale)),
+    texts.answeredAt(formatCardTime(own.answeredAt)),
     ...(card.changeable !== false && !isAppend ? [texts.changeableUntilClose] : []),
   ];
   body.push({ type: 'TextBlock', text: facts.join(' '), isSubtle: true, size: 'Small', wrap: true });
@@ -344,7 +344,7 @@ export function buildClosedCardContent(closed: ClosedCardView): Record<string, u
   return adaptiveCard(
     [
       { type: 'TextBlock', text: closed.title, weight: 'Bolder', size: 'Medium', wrap: true },
-      { type: 'TextBlock', text: texts.closedAt(formatCardTime(closed.closedAt, closed.locale)), isSubtle: true, size: 'Small', spacing: 'Small', wrap: true },
+      { type: 'TextBlock', text: texts.closedAt(formatCardTime(closed.closedAt)), isSubtle: true, size: 'Small', spacing: 'Small', wrap: true },
       ...closed.resultLines.map((line) => ({ type: 'TextBlock', text: line, wrap: true, spacing: 'Small' })),
     ],
     [],

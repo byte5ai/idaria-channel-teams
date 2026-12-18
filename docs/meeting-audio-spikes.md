@@ -142,7 +142,7 @@ The prototype is `spikes/meeting-audio/src/participantIdentity.ts` and `speakerA
 - **Cloud-only test user**, with one unused Teams (EEA) seat (service plan `TEAMS1`). Nothing was bought.
 - **App registration** "idaria meeting-audio spike (#584)": a single-tenant public client with `Teams.ManageCalls` and `Teams.ManageChats`. Consent is per user (`consentType: Principal`) for the test user only, not tenant-wide.
 - **ACS resource** with data location Europe, in its own resource group.
-- **Secrets** (password, ACS key, refresh token, ACS token) live only in the operator's macOS keychain. `sidecar/live-token.ts` reads and writes them there.
+- **Secrets** (password, ACS key, refresh token, ACS token) live only in the administrator's macOS keychain. `sidecar/live-token.ts` reads and writes them there.
 
 **A-S1.**
 

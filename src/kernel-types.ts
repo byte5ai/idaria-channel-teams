@@ -106,7 +106,7 @@ export interface TurnContextModule {
 }
 
 // ---------------------------------------------------------------------------
-// Conversation history — mirror of src/services/chatHistory.ts
+// Chat history — mirror of the SDK's ChatHistoryTurn
 // ---------------------------------------------------------------------------
 
 export interface ChatHistoryTurn {
@@ -114,6 +114,13 @@ export interface ChatHistoryTurn {
   assistantAnswer: string;
   /** Unix millis of the user message. */
   at: number;
+  /**
+   * The agent that gave `assistantAnswer`. One history serves every agent of
+   * the chat (`/agent` switches, @-mentions of other agents), so the agent
+   * answering next must learn which earlier answers were not its own; the
+   * kernel reads it as `PriorTurn.speaker` (channel-sdk 0.6.0 and later).
+   */
+  speaker?: Speaker;
 }
 
 export interface PendingTopicDecision {
@@ -192,7 +199,7 @@ export interface ChatTurnInput {
   userMessage: string;
   sessionScope?: string;
   userId?: string;
-  priorTurns?: Array<{ userMessage: string; assistantAnswer: string }>;
+  priorTurns?: Array<{ userMessage: string; assistantAnswer: string; speaker?: Speaker }>;
   extraSystemHint?: string;
   ssoAssertion?: string;
   userTimeZone?: string;

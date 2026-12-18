@@ -18,6 +18,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { QuestionCard } from '../src/kernel-types.js';
+import { formatCardTime } from '../src/teamsQuestionCardTexts.js';
 import type { StoredQuestionCard, TeamsQuestionCardPersistence } from '../src/teamsQuestionCardStore.js';
 import { readCardAnswerFields } from './support/kernelCardAnswers.js';
 import { kernelSourceFile } from './support/kernelCheckout.js';
@@ -1133,5 +1134,16 @@ describe('#2089 question cards under addressed delivery (a moderation in follow-
 
     assert.equal(late.value, 'Diese Abstimmung ist nicht mehr aktiv.');
     assert.equal(h.kernel.events.length, 1);
+  });
+});
+
+describe('card times', () => {
+  it('leave the zone to the reader: Teams date and time functions in RFC 3339', () => {
+    assert.equal(
+      formatCardTime('2026-11-19T10:05:00.000Z'),
+      '{{DATE(2026-11-19T10:05:00Z, SHORT)}} {{TIME(2026-11-19T10:05:00Z)}}',
+    );
+    assert.equal(formatCardTime('2026-11-19T11:05:00+01:00'), '{{DATE(2026-11-19T10:05:00Z, SHORT)}} {{TIME(2026-11-19T10:05:00Z)}}');
+    assert.equal(formatCardTime('not a time'), 'not a time');
   });
 });

@@ -365,6 +365,20 @@ describe('the speaker is known before the answer', () => {
     assert.deepEqual(acks, [`Mira: ${paceAckText('de')}`], 'one acknowledgement, in the new speaker\'s name');
   });
 
+  it('the history keeps the agent that gave each answer, for the next turn\'s priorTurns', async () => {
+    let answering: unknown = JONAS_SPEAKER;
+    const { sim, speak } = sharedBot(async () => ({ text: 'Fertig.', speaker: answering }));
+    await sim.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'erste frage', mention: true }));
+    speak(MIRA_SPEAKER);
+    answering = MIRA_SPEAKER;
+    await sim.deliver(messageActivity({ bot: MIRA, from: ANNA, text: 'zweite frage', mention: true }));
+
+    assert.deepEqual(
+      sim.appended.map((turn) => (turn as { speaker?: unknown }).speaker),
+      [JONAS_SPEAKER, MIRA_SPEAKER],
+    );
+  });
+
   it('on the agent\'s own bot the acknowledgement is the bare template: the bot is the speaker', async () => {
     mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
     const sim = simulatedBot(new SimulatedKernel(), {

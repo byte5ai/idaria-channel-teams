@@ -122,17 +122,17 @@ export function questionCardTexts(locale: string | undefined): QuestionCardTexts
   return locale !== undefined && locale.toLowerCase().startsWith('en') ? EN : DE;
 }
 
-/** A time for a card line, in the card's language. */
-export function formatCardTime(iso: string, locale: string | undefined): string {
+/**
+ * A time for a card line. Teams fills in the date and time functions of an
+ * Adaptive Card text block on the reader's device, in the reader's time zone
+ * and date format, so the card names no zone of its own: the kernel states
+ * none on a question card, and one fixed zone would be wrong for everyone
+ * elsewhere. The functions take RFC 3339 without fractions of a second.
+ * Works only inside a `TextBlock` text, where every caller puts it.
+ */
+export function formatCardTime(iso: string): string {
   const time = new Date(iso);
   if (Number.isNaN(time.getTime())) return iso;
-  try {
-    return new Intl.DateTimeFormat(locale?.toLowerCase().startsWith('en') ? 'en-GB' : 'de-DE', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-      timeZone: 'Europe/Berlin',
-    }).format(time);
-  } catch {
-    return iso;
-  }
+  const rfc3339 = time.toISOString().replace(/\.\d{3}Z$/, 'Z');
+  return `{{DATE(${rfc3339}, SHORT)}} {{TIME(${rfc3339})}}`;
 }
