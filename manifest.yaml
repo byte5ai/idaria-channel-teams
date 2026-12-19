@@ -50,9 +50,9 @@ compat:
   # this plugin writes are called `teams_chat_refs` and
   # `teams_attachments.chat_id` from that kernel on, so this version does not
   # run on a 1.x kernel and an older version does not run on 2.x. The bound
-  # is 2.4.0, the plugin-api of the first kernel release after the rename,
-  # which this version builds against (channel-sdk 0.6.2).
-  core: ">=2.4.0 <3.0"
+  # is 2.6.0, the plugin-api of the first kernel release after the rename,
+  # which this version builds against (channel-sdk 0.6.3).
+  core: ">=2.6.0 <3.0"
   node: ">=20"
 
 lifecycle:
